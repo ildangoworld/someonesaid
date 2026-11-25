@@ -1,5 +1,5 @@
 import { icon } from './icons.js';
-
+import { initCommunity } from './community.js';
 
 const $ = (selector) => document.querySelector(selector);
 document.querySelectorAll('[data-icon]').forEach((node) => { node.innerHTML = icon(node.dataset.icon); });
@@ -16,17 +16,11 @@ try {
 } catch {}
 let page, index = 0, quotes = [], loadedDate = '', currentUser = null;
 let requestSerial = 0, savedSerial = 0;
-const dialog = $('#community-dialog');
-dialog.querySelector('[data-close]').onclick = () => dialog.close();
-const community = { async openDetail(id) {
-  const quote = (await json('/api/quotes/' + encodeURIComponent(id)));
-  const title = make('h2', 'dialog-title', '문장 상세');
-  title.id = 'public-detail';
-  dialog.setAttribute('aria-labelledby', title.id);
-  $('#dialog-content').replaceChildren(title, make('p','detail-quote',quote.text),
-    make('p','detail-byline',quote.author));
-  if (!dialog.open) dialog.showModal();
-} };
+const community = initCommunity({ onChange(user) {
+  currentUser = user;
+  $('#account span').textContent = user?.name || '로그인';
+  $('#account').setAttribute('aria-label', user ? user.name + ' 계정' : '로그인');
+} });
 
 function make(tag, className, text) {
   const el = document.createElement(tag);
@@ -98,13 +92,6 @@ function selectQuote(i, scroll = false) {
   if (scroll) { $('#quote').tabIndex = -1; $('#quote').focus({ preventScroll: true }); $('.hero').scrollIntoView({block:'nearest'}); }
 }
 async function json(path) {
-  if (path.startsWith('/api/daily')) throw new Error('Use bundled daily rotation');
-  if (path.startsWith('/api/quotes/')) {
-    const id = path.split('/').pop();
-    const quote = (await json('/seeds.json')).find((entry) => entry.id === id);
-    if (!quote) throw Object.assign(new Error('문장을 찾을 수 없어요.'), {status:404});
-    return quote;
-  }
   const response = await fetch(path);
   if (!response.ok) throw Object.assign(new Error('불러올 수 없어요.'), {status:response.status});
   return response.json();
@@ -119,7 +106,7 @@ async function loadDaily() {
     } catch {
       const seeds = await json('/seeds.json');
       const ordinal = Math.floor(Date.parse(key + 'T00:00:00Z') / 86400000);
-      entries = seeds.slice(0,3).map((_, offset) => seeds[((ordinal + offset) % seeds.length + seeds.length) % seeds.length]);
+      entries = seeds.slice(0,3).map((_, offset) => seeds[(ordinal + offset) % seeds.length]);
     }
     if (version !== requestSerial) return;
     const prior = loadedDate === key && quotes[index]?.id;
@@ -202,13 +189,15 @@ $('#save').onclick = () => {
     $('#page-status').textContent = included ? '보관함에서 뺐어요.' : '문장을 이 기기 보관함에 담았어요.';
   }
 };
+$('#account').onclick = () => currentUser ? community.openAccount() : community.openAuth();
+$('#submit-header').onclick = $('#submit-card').onclick = () => community.openSubmit();
 $('#community-dialog').addEventListener('close', () => {
   if (/^\/q\//.test(location.pathname)) history.replaceState(null,'','/');
   loadDaily();
   if (page === 'saved') paintSaved();
 });
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden) { clockTick(); loadDaily(); }
+  if (!document.hidden) { clockTick(); loadDaily(); community.refreshUser().catch(() => {}); }
 });
 clockTick();
 setInterval(clockTick, 15000);
