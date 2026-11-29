@@ -21,7 +21,6 @@ struct HomeView: View {
     @State private var reload = UUID()
     @State private var selectedID: String?
     @State private var showSettings = false
-    @State private var showToday = false
     @State private var webFailed = false
 
     private var address: String { addressOverride ?? DailyQuotes.defaultServer?.absoluteString ?? "" }
@@ -53,39 +52,7 @@ struct HomeView: View {
                 }
             }
             .background(HaruDesign.paper)
-            .navigationTitle("하루한문장")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    if selectedID != nil {
-                        Button {
-                            selectedID = nil
-                            webFailed = false
-                        } label: {
-                            Image(systemName: "house")
-                                .frame(minWidth: 44, minHeight: 44)
-                        }
-                        .accessibilityLabel("처음으로")
-                    } else if page != nil {
-                        Button {
-                            showToday = true
-                        } label: {
-                            Image(systemName: "book")
-                                .frame(minWidth: 44, minHeight: 44)
-                        }
-                        .accessibilityLabel("오늘의 문장")
-                    }
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button {
-                        showSettings = true
-                    } label: {
-                        Image(systemName: "gearshape")
-                            .frame(minWidth: 44, minHeight: 44)
-                    }
-                    .accessibilityLabel("서버 설정")
-                }
-            }
+            .toolbar(.hidden, for: .navigationBar)
             .sheet(isPresented: $showSettings) {
                 ServerSettings(currentAddress: address) { newAddress in
                     addressOverride = newAddress
@@ -94,24 +61,11 @@ struct HomeView: View {
                     reload = UUID()
                 }
             }
-            .sheet(isPresented: $showToday) {
-                NavigationStack {
-                    TodayView(date: date, quotes: daily, selected: nil)
-                        .navigationTitle("오늘의 문장")
-                        .navigationBarTitleDisplayMode(.inline)
-                        .toolbar {
-                            ToolbarItem(placement: .confirmationAction) {
-                                Button("닫기") { showToday = false }
-                                    .frame(minHeight: 44)
-                            }
-                        }
-                }
-            }
+
         }
         .tint(HaruDesign.accent)
         .onOpenURL { url in
             guard let id = Quote.id(from: url) else { return }
-            showToday = false
             showSettings = false
             selectedID = id
             webFailed = false
