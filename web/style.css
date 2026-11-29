@@ -369,3 +369,48 @@ h1, h2, h3, strong, .brand { letter-spacing: -.035em; }
   border-radius: 16px;
 }
 .discussion-action { min-width: 44px; }
+
+html:has(.reader-app), .reader-app {
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+.reader-app #main {
+  height: 100dvh;
+  overflow: auto;
+  overscroll-behavior: none;
+}
+.reader-app #main[data-screen="today"] { overflow: hidden; }
+.reader-app #today, .reader-app .immersive { height: 100%; }
+.reader-app .immersive {
+  min-height: 0;
+  grid-template-rows: minmax(0,1fr) auto;
+  padding-block: max(.75rem, env(safe-area-inset-top)) max(.5rem, env(safe-area-inset-bottom));
+}
+.reader-app .immersive .text-block {
+  padding-block: .5rem;
+  overflow: auto;
+  max-height: 100%;
+  overscroll-behavior: contain;
+}
+.reader-app .immersive #quote { touch-action: pan-y pinch-zoom; }
+.reader-app .immersive .hero-foot { gap: 0; }
+.reader-links {
+  margin-block-start: .25rem;
+  padding: .125rem .5rem;
+  border: 1px solid color-mix(in srgb,currentColor 42%,transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb,currentColor 10%,transparent);
+}
+.reader-app .dialog-close { background: transparent; }
+.reader-app .quote-discussion .vote-button,
+.reader-app .quote-discussion .discussion-action,
+.weekly-item .vote-button { border: 0; background: transparent; }
+.reader-app .quote-discussion .vote-button[aria-pressed="true"] svg,
+.weekly-item .vote-button[aria-pressed="true"] svg { fill: currentColor; }
+#reader-options .dialog-actions { justify-content: center; }
+#reader-options .share-action { width: 44px; display: inline-grid; place-items: center; color: var(--ink); }
+.weekly-board { display: grid; gap: .75rem; margin-block: 1.5rem; }
+#weekly-composer, #weekly-list { display: grid; gap: .75rem; }
+.weekly-item { background: var(--pale); border-radius: 1rem; padding: 1rem; display: grid; gap: .5rem; }
+.weekly-item .detail-quote { font-size: 1.2rem; }

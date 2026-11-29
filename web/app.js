@@ -17,7 +17,9 @@ try {
 let page, index = 0, quotes = [], loadedDate = '', currentUser = null;
 let requestSerial = 0, savedSerial = 0;
 const community = initCommunity({ shareQuote: (quote) => shareCard(quote), onChange(user) {
+  const changed = currentUser?.name !== user?.name;
   currentUser = user;
+  if (changed && page === 'write' && !$('#community-dialog').open) community.openBoard();
   $('#account span').textContent = user ? '계정 관리' : '로그인';
   $('#profile-name').textContent = user?.name || '로그인하면 내 문장과 반응을 볼 수 있어요.';
 } });
@@ -148,7 +150,7 @@ function go(next) {
 }
 function navigate(next, focus = true) {
   page = next;
-  const titles = {today:'오늘의 문장', saved:'문장 보관함', widget:'위젯 추가 방법', profile:'내 정보', write:'문장 쓰기'};
+  const titles = {today:'오늘의 문장', saved:'문장 보관함', widget:'위젯 추가 방법', profile:'내 정보', write:'나의 한 문장 공유하기'};
   for (const id of Object.keys(titles)) $('#' + id).hidden = id !== next;
   for (const btn of document.querySelectorAll('[data-page]')) {
     if (btn.closest('nav') && (btn.dataset.page === next || (next === 'widget' && btn.dataset.page === 'profile'))) btn.setAttribute('aria-current','page'); else btn.removeAttribute('aria-current');
@@ -157,8 +159,9 @@ function navigate(next, focus = true) {
   $('#screen-heading').hidden = next === 'today';
   $('#page-title').textContent = titles[next];
   document.title = titles[next] + ' · 하루한문장';
-  if (focus) { $('#main').focus({preventScroll:true}); window.scrollTo(0,0); }
+  if (focus) { $('#main').focus({preventScroll:true}); $('#main').scrollTop = 0; }
   if (page === 'saved') paintSaved();
+  if (page === 'write') community.openBoard();
 }
 const steps = {
   ios: ['잠금 화면을 길게 누르고 ‘사용자화’를 선택하세요.', '잠금 화면의 시계 아래 ‘위젯 추가’를 누르세요.', '하루한문장을 선택해 직사각형 위젯을 추가하고 ‘완료’를 누르세요.'],
@@ -178,19 +181,46 @@ $('#prev').onclick = () => selectQuote(index - 1);
 $('#next').onclick = () => selectQuote(index + 1);
 $('#discuss').onclick = () => quotes[index] && community.openDetail(quotes[index].id);
 $('#lock-quote').onclick = () => quotes.length && community.openDetail(quotes[0].id);
+let toastTimer;
+function showToast(message) {
+  const status = $('#page-status');
+  clearTimeout(toastTimer);
+  status.textContent = message;
+  toastTimer = setTimeout(() => {
+    if (status.textContent === message) status.textContent = '';
+  }, 2200);
+}
+
+let touchStart;
+const reader = $('.immersive');
+reader.addEventListener('touchstart', (event) => {
+  if (event.touches.length !== 1 || event.target.closest('button')) { touchStart = null; return; }
+  const point = event.touches[0];
+  touchStart = {x:point.clientX,y:point.clientY};
+}, {passive:true});
+reader.addEventListener('touchend', (event) => {
+  if (!touchStart) return;
+  const point = event.changedTouches[0];
+  const dx = point.clientX - touchStart.x;
+  const dy = point.clientY - touchStart.y;
+  touchStart = null;
+  if (Math.abs(dx) >= 44 && Math.abs(dx) > Math.abs(dy) * 1.5) selectQuote(index + (dx < 0 ? 1 : -1));
+}, {passive:true});
+reader.addEventListener('touchcancel', () => { touchStart = null; });
+
 $('#save').onclick = () => {
   const q = quotes[index]; if (!q) return;
   const included = saved.includes(q.id);
   if (saveIDs(included ? saved.filter((id) => id !== q.id) : [q.id,...saved])) {
-    $('#page-status').textContent = included ? '보관함에서 뺐어요.' : '문장을 이 기기 보관함에 담았어요.';
+    showToast(included ? '보관함에서 뺐어요.' : '보관함에 담았어요.');
   }
 };
 $('#account').onclick = () => currentUser ? community.openAccount() : community.openAuth();
-$('#submit-header').onclick = () => community.openSubmit();
 $('#community-dialog').addEventListener('close', () => {
   if (/^\/q\//.test(location.pathname)) history.replaceState(null,'','/' + location.hash);
   loadDaily();
   if (page === 'saved') paintSaved();
+  if (page === 'write') community.openBoard();
 });
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden) { clockTick(); loadDaily(); community.refreshUser().catch(() => {}); }

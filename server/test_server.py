@@ -121,17 +121,21 @@ class CommunityTest(unittest.TestCase):
         self.assertEqual(sorted(response[0] for response in responses), [200, 409])
         quote_id = next(response[1]['id'] for response in responses if response[0] == 200)
         self.assertEqual(self.request('GET', '/api/daily')[1], initial)
-        self.day += timedelta(days=1)
+        self.request('POST', f'/api/quotes/{quote_id}/vote', {'value': 1}, cookie)
+        self.day += timedelta(days=7-self.day.weekday())
         daily = self.request('GET', '/api/daily')[1]['quotes']
         self.assertEqual(len(daily), 3)
         self.assertEqual(daily[0]['id'], quote_id)
         self.assertEqual(daily[0]['text'], 'é' * 48)
 
-    def test_community_primary_alternates_with_seed_primary(self):
+    def test_weekly_feature_appears_once_in_following_week(self):
         cookie = self.signup('작성자')
         submission = {'text': '오늘 하루', 'category': '위로'}
         quote_id = self.request('POST', '/api/quotes', submission, cookie)[1]['id']
-        self.day += timedelta(days=1)
+        self.request('POST', f'/api/quotes/{quote_id}/vote', {'value': 1}, cookie)
+        self.assertEqual(self.request('GET', '/api/weekly')[1]['quotes'][0]['id'], quote_id)
+        self.day += timedelta(days=7-self.day.weekday())
+        self.assertEqual(self.request('GET', '/api/weekly')[1]['quotes'], [])
         primaries = []
         first_day = self.day
         first_result = self.request('GET', '/api/daily')[1]
@@ -142,7 +146,7 @@ class CommunityTest(unittest.TestCase):
             primaries.append(daily[0]['id'])
             self.day += timedelta(days=1)
         self.assertTrue(all(a != b for a, b in zip(primaries, primaries[1:])))
-        self.assertIn(quote_id, primaries)
+        self.assertEqual(primaries.count(quote_id), 1)
         self.assertTrue(any(primary.startswith('seed-') for primary in primaries))
         self.assertEqual(self.request('GET', f'/api/daily?date={first_day}')[1], first_result)
 
@@ -186,7 +190,7 @@ class CommunityTest(unittest.TestCase):
         reviewed = self.request('GET', '/api/admin', cookie=second)[1]['quotes'][0]
         self.assertEqual(reviewed['reports'], 1)
         self.assertEqual(reviewed['reportReasons'], ['추가 이유'])
-        self.day += timedelta(days=1)
+        self.day += timedelta(days=7-self.day.weekday())
         featured = self.request('GET', '/api/daily')[1]['quotes']
         self.assertEqual(featured[0]['id'], quote_id)
         self.assertEqual(self.request('POST', quote + '/hide', cookie=second)[0], 200)

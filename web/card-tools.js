@@ -1,3 +1,5 @@
+import { icon } from './icons.js';
+
 const themes = [
   {id:'paper',label:'종이',color:'#f4f0e8',ink:'#292b28'},
   {id:'sage',label:'연녹색',color:'#dce5d9',ink:'#26362b'},
@@ -144,7 +146,7 @@ export function initCardTools(currentQuote) {
   };
   async function shareQuote(quote) {
     if (!quote) return;
-    show('문장 이미지');
+    show('이미지로 공유');
     const request = presentation;
     status.textContent = '이미지를 만드는 중이에요.';
     try {
@@ -163,35 +165,41 @@ export function initCardTools(currentQuote) {
       const save = document.createElement('a');
       save.href = url;
       save.download = file.name;
-      save.className = 'dialog-secondary';
-      save.textContent = '이미지 저장';
+      save.className = 'round share-action';
+      save.setAttribute('aria-label','사진으로 저장');
+      save.innerHTML = icon('download');
       const nativeShare = (operation) => {
         const reader = new FileReader();
         reader.onload = () => {
           const payload = String(reader.result).split(',')[1];
           if (window.webkit?.messageHandlers?.haruShare) {
-            window.webkit.messageHandlers.haruShare.postMessage(payload);
+            const channel = operation === 'save' ? 'haruSave' : 'haruShare';
+            window.webkit.messageHandlers[channel]?.postMessage(payload);
           } else {
             location.href = 'haru-image://' + operation + '#' + payload;
           }
         };
         reader.readAsDataURL(blob);
       };
-      if (window.webkit?.messageHandlers?.haruShare || /HaruAndroid\b/.test(navigator.userAgent)) {
-        if (/HaruAndroid\b/.test(navigator.userAgent)) {
-          actions.append(action('이미지 저장',() => nativeShare('save')),action('공유',() => nativeShare('share')));
-        } else {
-          actions.append(action('저장 또는 공유',() => nativeShare('share')));
-        }
-        body.append(actions);
-        status.textContent = '';
-        return;
+      function iconAction(label, name, handler) {
+        const control = action(label,handler);
+        control.className = 'round share-action';
+        control.setAttribute('aria-label',label);
+        control.innerHTML = icon(name);
+        return control;
       }
-      actions.append(save);
-      if (navigator.canShare?.({files:[file]})) actions.append(action('공유',async () => {
-        try { await navigator.share({files:[file]}); }
-        catch (error) { if (error.name !== 'AbortError') status.textContent = '공유하지 못했어요. 이미지 저장을 이용해 주세요.'; }
-      }));
+      if (window.webkit?.messageHandlers?.haruShare || /HaruAndroid\b/.test(navigator.userAgent)) {
+        actions.append(iconAction('공유','share',() => nativeShare('share')));
+        if (window.webkit?.messageHandlers?.haruSave || /HaruAndroid\b/.test(navigator.userAgent)) {
+          actions.append(iconAction('사진으로 저장','download',() => nativeShare('save')));
+        }
+      } else {
+        if (navigator.canShare?.({files:[file]})) actions.append(iconAction('공유','share',async () => {
+          try { await navigator.share({files:[file]}); }
+          catch (error) { if (error.name !== 'AbortError') status.textContent = '공유하지 못했어요. 사진으로 저장을 이용해 주세요.'; }
+        }));
+        actions.append(save);
+      }
       body.append(actions);
       status.textContent = '';
     } catch { status.textContent = '이미지를 만들지 못했어요.'; }

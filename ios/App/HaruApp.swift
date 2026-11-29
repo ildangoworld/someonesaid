@@ -39,6 +39,7 @@ struct HomeView: View {
                     CommunityWebView(origin: server, page: page, reload: reload) { failed in
                         webFailed = failed
                     }
+                    .ignoresSafeArea(.container, edges: .bottom)
                     .id(server)
                     .accessibilityHidden(webFailed)
                     .opacity(webFailed ? 0 : 1)

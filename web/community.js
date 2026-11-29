@@ -179,20 +179,72 @@ export function initCommunity({ shareQuote, onChange }) {
     screen.node.append(form);
   }
 
-  function openSubmit() {
-    if (!user) return openAuth({ after: openSubmit });
-    const screen = view('하루 한 문장', '문장 쓰기', '올린 문장은 다른 사람의 오늘의 문장과 위젯에 소개될 수 있어요. 하루에 한 편, 48자까지 쓸 수 있어요.');
-    const quote = control('input', 'community-quote', { type: 'text', autocomplete: 'off' });
-    const counter = element('span', 'dialog-hint', '0 / 48자');
-    limitText(quote, 48, '문장을 48자 이내로 적어 주세요.', counter);
-    const { form, submit } = formFor(screen, '한 줄 올리기', async () => {
-      const text = quote.value.normalize('NFC');
-      if (!text.trim() || singleLineBreak.test(text)) throw new Error('문장을 한 줄로 적어 주세요.');
-      const result = await request('/quotes', 'POST', { text: text.trim(), category: '위로' });
-      if (screen.active()) await openDetail(result.id);
-    });
-    form.append(field('문장', quote, counter), submit);
-    screen.node.append(form);
+  let boardVersion = 0;
+  async function openBoard() {
+    const version = ++boardVersion;
+    const composer = document.querySelector('#weekly-composer');
+    const list = document.querySelector('#weekly-list');
+    const period = document.querySelector('#weekly-period');
+    const active = () => version === boardVersion && !document.querySelector('#write').hidden;
+    const error = element('p', 'dialog-error');
+    error.setAttribute('role','alert');
+    composer.replaceChildren(error);
+    if (!user) {
+      composer.append(button('로그인하고 문장 쓰기','dialog-secondary',() =>
+        openAuth({ after: () => { dialog.close(); openBoard(); } }),'feather'));
+    } else {
+      const quote = control('input', 'community-quote', { type:'text', autocomplete:'off' });
+      const counter = element('span', 'dialog-hint', '0 / 48자');
+      limitText(quote,48,'문장을 48자 이내로 적어 주세요.',counter);
+      const {form,submit} = formFor({node:composer,error,active},'한 줄 올리기',async () => {
+        const text = quote.value.normalize('NFC');
+        if (!text.trim() || singleLineBreak.test(text)) throw new Error('문장을 한 줄로 적어 주세요.');
+        await request('/quotes','POST',{text:text.trim(),category:'위로'});
+        if (active()) await openBoard();
+      });
+      form.append(field('나의 문장',quote,counter),submit);
+      composer.append(form,element('p','dialog-hint','공감을 받은 문장은 다음 주 오늘의 문장에 소개될 수 있어요.'));
+    }
+    try {
+      const data = await request('/weekly');
+      if (!active()) return;
+      period.textContent = data.start.slice(5).replace('-','.') + ' – ' + data.end.slice(5).replace('-','.') + ' · 순공감순';
+      list.replaceChildren();
+      if (!data.quotes.length) list.append(element('p','dialog-hint','이번 주 첫 문장을 남겨 보세요.'));
+      for (const quote of data.quotes) {
+        const item = element('article','weekly-item');
+        const actions = element('div','dialog-actions');
+        const comments = button(String(quote.comments),'vote-button',() => openDetail(quote.id),'message');
+        comments.setAttribute('aria-label',`댓글 ${quote.comments}개`);
+        const vote = async (value) => {
+          if (!user) return openAuth({after: () => { dialog.close(); openBoard(); }});
+          await busy({node:item,error,active},async () => {
+            const result = await request(`/quotes/${encodeURIComponent(quote.id)}/vote`,'POST',
+              {value:quote.vote === value ? 0 : value});
+            Object.assign(quote,result);
+            await loadRows();
+          });
+        };
+        async function loadRows() {
+          // Preserve an unfinished draft while replacing only the ranked cards.
+          const draft = composer.querySelector('input')?.value;
+          await openBoard();
+          const input = composer.querySelector('input');
+          if (draft && input) {
+            input.value = draft;
+            input.dispatchEvent(new Event('input'));
+          }
+          document.getElementById(`week-${quote.id}`)?.focus({preventScroll:true});
+        }
+        actions.append(voteButtons(quote,'quote',vote),comments);
+        item.id = `week-${quote.id}`;
+        item.tabIndex = -1;
+        item.append(element('blockquote','detail-quote',quote.text),element('p','detail-byline',quote.author),actions);
+        list.append(item);
+      }
+    } catch (reason) {
+      if (active()) list.replaceChildren(element('p','dialog-error',reason.message),button('다시 시도','dialog-secondary',openBoard));
+    }
   }
 
   function voteButtons(subject, kind, activate) {
@@ -476,5 +528,5 @@ export function initCommunity({ shareQuote, onChange }) {
     if (userVersion === 1) setUser(null);
   });
 
-  return { openDetail, openAuth, openSubmit, openAccount, openAdmin, refreshUser };
+  return { openDetail, openAuth, openBoard, openAccount, openAdmin, refreshUser };
 }

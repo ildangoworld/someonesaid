@@ -35,11 +35,13 @@
         </div>
       </article>
     </section>
-    <section id="write" hidden aria-label="문장 쓰기">
-      <div class="profile-card">
-        <p>올린 문장은 다른 사람의 오늘의 문장과 위젯에 소개될 수 있어요.</p>
-        <button class="dialog-primary" id="submit-header">문장 쓰기</button>
-      </div>
+    <section id="write" hidden aria-label="나의 한 문장 공유하기">
+      <div id="weekly-composer"></div>
+      <section class="weekly-board" aria-labelledby="weekly-heading">
+        <h2 id="weekly-heading">이번 주의 문장</h2>
+        <p class="dialog-hint" id="weekly-period"></p>
+        <div id="weekly-list" aria-live="polite"></div>
+      </section>
     </section>
     <section id="saved" hidden aria-label="보관한 문장"><div id="saved-list"></div></section>
     <section id="profile" hidden aria-label="내 정보">
@@ -71,7 +73,7 @@
   </main>
   <dialog id="community-dialog"><button class="dialog-close round" data-close aria-label="닫기"><i data-icon="x"></i></button><div id="dialog-content"></div></dialog>
 <dialog id="reader-options" aria-labelledby="reader-options-title">
-  <form method="dialog"><button class="dialog-close round" aria-label="닫기">×</button></form>
+  <form method="dialog"><button class="dialog-close round" aria-label="닫기"><i data-icon="x"></i></button></form>
   <div class="reader-options-content">
     <h2 id="reader-options-title"></h2>
     <div id="reader-options-body"></div>
