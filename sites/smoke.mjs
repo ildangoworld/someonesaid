@@ -58,3 +58,25 @@ assert.equal(history.data.quotes[0].hidden,true);
 assert.equal((await call('/api/me',{method:'DELETE',body:{password:'testpassword'},session:reader.session})).status,200);
 assert.equal((await call('/api/me',{session:reader.session})).data.user,null);
 console.log('Sites Worker API and permission checks passed');
+
+const realNow = Date.now;
+try {
+  Date.now = () => Date.parse('2026-11-29T14:59:00Z');
+  const writer = await submit('/api/signup',{name:'주간 작성자',password:'testpassword'});
+  const first = await submit('/api/quotes',{text:'첫 번째 주간 문장',category:'위로'},writer.session);
+  const second = await submit('/api/quotes',{text:'두 번째 주간 문장',category:'위로'},operator.session);
+  await submit('/api/quotes/'+first.data.id+'/vote',{value:-1},operator.session);
+  await submit('/api/quotes/'+second.data.id+'/vote',{value:1},writer.session);
+  const board = await call('/api/weekly');
+  assert.deepEqual(board.data.quotes.map(q=>q.id),[second.data.id,first.data.id]);
+  Date.now = () => Date.parse('2026-11-29T15:01:00Z');
+  assert.deepEqual((await call('/api/weekly')).data.quotes,[]);
+  // A vote after Monday's rollover does not change the frozen selection.
+  await submit('/api/quotes/'+second.data.id+'/vote',{value:-1},writer.session);
+  assert.equal((await call('/api/daily')).data.quotes[0].id,second.data.id);
+  Date.now = () => Date.parse('2026-11-30T15:01:00Z');
+  assert.notEqual((await call('/api/daily')).data.quotes[0].id,second.data.id);
+} finally {
+  Date.now = realNow;
+}
+console.log('Weekly ranking and KST rollover passed');

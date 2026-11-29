@@ -244,6 +244,8 @@ class Handler(BaseHTTPRequestHandler):
         if method == 'GET':
             if path == '/api/daily':
                 return self.daily(db, params)
+            if path == '/api/weekly':
+                return self.weekly_board(db, user)
             if path == '/api/me':
                 return {'user': self.public_user(user)}
             match = re.fullmatch(r'/api/quotes/([A-Za-z0-9_-]+)', path)
@@ -340,6 +342,45 @@ class Handler(BaseHTTPRequestHandler):
     def public_quote(row):
         return {key: row[key] for key in ('id', 'text', 'author', 'category')}
 
+    @staticmethod
+    def weekly_board(db, user):
+        now = today()
+        start = now - timedelta(days=now.weekday())
+        end = start + timedelta(days=6)
+        rows = db.execute(
+            """SELECT q.id,q.text,q.author,q.day,
+               COUNT(CASE WHEN v.value=1 THEN 1 END) AS up,
+               COUNT(CASE WHEN v.value=-1 THEN 1 END) AS down,
+               COALESCE(MAX(CASE WHEN v.user_id=? THEN v.value END),0) AS vote,
+               (SELECT COUNT(*) FROM comments WHERE quote_id=q.id) AS comments
+               FROM quotes q LEFT JOIN quote_votes v ON v.quote_id=q.id
+               WHERE q.user_id IS NOT NULL AND q.hidden=0 AND q.day BETWEEN ? AND ?
+               GROUP BY q.id ORDER BY (up-down) DESC,q.day,q.rowid LIMIT 100""",
+            (user['id'] if user else None, start.isoformat(), end.isoformat()),
+        )
+        return {'quotes': [dict(row) for row in rows], 'start': start.isoformat(), 'end': end.isoformat()}
+
+    @staticmethod
+    def weekly_slate(db, day):
+        start = day - timedelta(days=day.weekday())
+        key = 'week:' + start.isoformat()
+        existing = db.execute('SELECT ids FROM daily WHERE day=?', (key,)).fetchone()
+        if existing:
+            return json.loads(existing['ids'])
+        now = today()
+        if start > now - timedelta(days=now.weekday()):
+            return []
+        db.execute(
+            """INSERT OR IGNORE INTO daily(day,ids)
+               SELECT ?,json_group_array(id) FROM (
+                 SELECT q.id FROM quotes q JOIN quote_votes v ON v.quote_id=q.id
+                 WHERE q.user_id IS NOT NULL AND q.hidden=0 AND q.day>=? AND q.day<?
+                 GROUP BY q.id HAVING SUM(v.value)>0 ORDER BY SUM(v.value) DESC,q.day,q.rowid LIMIT 7
+               )""",
+            (key, (start - timedelta(days=7)).isoformat(), start.isoformat()),
+        )
+        return json.loads(db.execute('SELECT ids FROM daily WHERE day=?', (key,)).fetchone()['ids'])
+
     def daily(self, db, params):
         current = today()
         value = params.get('date', [current.isoformat()])[0]
@@ -372,19 +413,10 @@ class Handler(BaseHTTPRequestHandler):
                 'SELECT id FROM quotes WHERE hidden=1 AND user_id IS NULL'
             )}
             visible_seeds = [quote_id for quote_id in seed_ids if quote_id not in hidden]
-            community = db.execute(
-                'SELECT id FROM quotes WHERE hidden=0 AND user_id IS NOT NULL AND day<?', (value,)
-            ).fetchall()
-            community_ids = sorted(
-                (row['id'] for row in community),
-                key=lambda item: hashlib.sha256(f'{value}:{item}'.encode()).digest(),
-            )
-            # An isolated community submission should not occupy consecutive primary slots.
-            if community_ids and ordinal % 2:
-                candidates = community_ids[:1] + visible_seeds + community_ids[1:]
-            else:
-                candidates = visible_seeds + community_ids
-            ids = candidates[:3]
+            slate = self.weekly_slate(db, requested)
+            slot = requested.weekday()
+            ids = ([slate[slot]] if slot < len(slate) else []) + visible_seeds[:3]
+            ids = ids[:3]
             if requested <= current:
                 db.execute('INSERT INTO daily(day, ids) VALUES(?,?)', (value, json.dumps(ids)))
         quotes = []
@@ -455,6 +487,7 @@ class Handler(BaseHTTPRequestHandler):
             return {}
         self.quote(db, target)
         if action == 'vote':
+            self.weekly_slate(db, today())
             return self.vote(db, 'quote_votes', 'quote_id', target, user, body)
         if action == 'comments':
             text = normalized(body.get('text'), 400, '댓글을 1~400자로 입력해 주세요.')

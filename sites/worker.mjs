@@ -8,6 +8,9 @@ const hex = (bytes) => Array.from(new Uint8Array(bytes), b => b.toString(16).pad
 const random = () => hex(crypto.getRandomValues(new Uint8Array(24)));
 const hash = async (text) => hex(await crypto.subtle.digest('SHA-256', encoder.encode(text)));
 const kst = () => new Date(Date.now() + 32400000).toISOString().slice(0,10);
+const dayNumber = date => Math.floor(Date.parse(date + 'T00:00:00Z') / 86400000);
+const dateAt = day => new Date(day * 86400000).toISOString().slice(0,10);
+function weekStart(day) { return day - (((day + 3) % 7 + 7) % 7); }
 const publicUser = (user) => user ? {name:user.name,admin:!!user.admin} : null;
 const cookie = (token, age) => ({'Set-Cookie':`__Host-haru=${token}; Path=/; Max-Age=${age}; Secure; HttpOnly; SameSite=Lax`});
 const json = (value, status=200, headers={}) => Response.json(value, {status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff',...headers}});
@@ -52,6 +55,33 @@ class Community {
     if (existing) return;
     await this.db.batch(seeds.map(q => this.statement('INSERT OR IGNORE INTO quotes(id,text,author,category) VALUES(?,?,?,?)',q.id,q.text,q.author,q.category)));
   }
+  async weeklyBoard(user) {
+    const start = weekStart(dayNumber(kst()));
+    const quotes = await this.all(`SELECT q.id,q.text,q.author,q.day,
+      COUNT(CASE WHEN v.value=1 THEN 1 END) AS up,
+      COUNT(CASE WHEN v.value=-1 THEN 1 END) AS down,
+      COALESCE(MAX(CASE WHEN v.user_id=? THEN v.value END),0) AS vote,
+      (SELECT COUNT(*) FROM comments WHERE quote_id=q.id) AS comments
+      FROM quotes q LEFT JOIN quote_votes v ON v.quote_id=q.id
+      WHERE q.user_id IS NOT NULL AND q.hidden=0 AND q.day>=? AND q.day<?
+      GROUP BY q.id ORDER BY (up-down) DESC,q.day,q.rowid LIMIT 100`,
+      user?.id ?? null,dateAt(start),dateAt(start+7));
+    return {quotes,start:dateAt(start),end:dateAt(start+6)};
+  }
+  async weeklySlate(day) {
+    const start = weekStart(day);
+    const key = 'week:' + dateAt(start);
+    const existing = await this.first('SELECT ids FROM daily WHERE day=?',key);
+    if (existing) return JSON.parse(existing.ids);
+    if (start > weekStart(dayNumber(kst()))) return [];
+    await this.run(`INSERT OR IGNORE INTO daily(day,ids)
+      SELECT ?,json_group_array(id) FROM (
+        SELECT q.id FROM quotes q JOIN quote_votes v ON v.quote_id=q.id
+        WHERE q.user_id IS NOT NULL AND q.hidden=0 AND q.day>=? AND q.day<?
+        GROUP BY q.id HAVING SUM(v.value)>0 ORDER BY SUM(v.value) DESC,q.day,q.rowid LIMIT 7
+      )`,key,dateAt(start-7),dateAt(start));
+    return JSON.parse((await this.first('SELECT ids FROM daily WHERE day=?',key)).ids);
+  }
   async daily(date) {
     const ordinal = Math.floor(Date.parse(date+'T00:00:00Z') / 86400000);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(ordinal) ||
@@ -63,10 +93,9 @@ class Community {
     if (!frozen) {
       const visible = new Set((await this.all('SELECT id FROM quotes WHERE hidden=0 AND user_id IS NULL')).map(q=>q.id));
       const curated = rotated.filter(id=>visible.has(id));
-      const members = (await this.all('SELECT id FROM quotes WHERE hidden=0 AND day<? ORDER BY id',date)).map(q=>q.id);
-      const pivot = Math.abs(ordinal) % Math.max(1,members.length);
-      const submitted = [...members.slice(pivot),...members.slice(0,pivot)];
-      const ids = ((ordinal & 1) && submitted.length ? [submitted[0],...curated,...submitted.slice(1)] : [...curated,...submitted]).slice(0,3);
+      const slate = await this.weeklySlate(ordinal);
+      const featured = slate[ordinal-weekStart(ordinal)];
+      const ids = [featured,...curated].filter(Boolean).slice(0,3);
       if (date <= kst()) {
         await this.run('INSERT OR IGNORE INTO daily VALUES(?,?)',date,JSON.stringify(ids));
         frozen = await this.first('SELECT ids FROM daily WHERE day=?',date);
@@ -184,6 +213,7 @@ async function handle(request, env, url) {
 
   if (method === 'GET') {
     if (path === '/api/me') return json({user:publicUser(user)});
+    if (path === '/api/weekly') return json(await db.weeklyBoard(user));
     if (path === '/api/me/submissions') {
       requireUser();
       const quotes = await db.all('SELECT * FROM quotes WHERE user_id=? ORDER BY day DESC',user.id);
@@ -264,7 +294,10 @@ async function handle(request, env, url) {
       await db.seed();
       if (action === 'hide') { requireAdmin(); await db.quote(id); return json(await db.manage({action:'visibility',id,hidden:true})); }
       await db.quote(id);
-      if (action === 'vote') return json(await db.vote('quote_votes','quote_id',id,user,body.value));
+      if (action === 'vote') {
+        await db.weeklySlate(dayNumber(kst()));
+        return json(await db.vote('quote_votes','quote_id',id,user,body.value));
+      }
       if (action === 'comments') {
         const commentID = random();
         const text = clean(body.text,400,'댓글을 1~400자로 입력해 주세요.');

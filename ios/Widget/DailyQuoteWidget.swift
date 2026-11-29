@@ -83,10 +83,12 @@ struct DailyWidgetView: View {
             .accessibilityElement(children: .combine)
         default:
             VStack(alignment: .leading, spacing: 8) {
-                Text("오늘의 문장")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(HaruDesign.accent)
-                    .widgetAccentable()
+                Image(systemName: "quote.closing")
+                    .font(.system(size: 10, weight: .bold))
+                    .foregroundStyle(.white)
+                    .frame(width: 21, height: 21)
+                    .background(.black, in: RoundedRectangle(cornerRadius: 5))
+                    .accessibilityHidden(true)
                 Text(entry.primary.text)
                     .font(.system(.headline, design: .serif))
                     .lineLimit(family == .systemSmall ? 4 : 3)

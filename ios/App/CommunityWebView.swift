@@ -1,3 +1,4 @@
+import Photos
 import SwiftUI
 import UIKit
 import WebKit
@@ -14,9 +15,11 @@ struct CommunityWebView: UIViewRepresentable {
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = .default()
         configuration.userContentController.add(context.coordinator, name: "haruShare")
+        configuration.userContentController.add(context.coordinator, name: "haruSave")
         let browser = WKWebView(frame: .zero, configuration: configuration)
         browser.navigationDelegate = context.coordinator
         browser.allowsBackForwardNavigationGestures = true
+        browser.scrollView.bounces = false
         browser.isOpaque = false
         browser.backgroundColor = .clear
         return browser
@@ -34,6 +37,7 @@ struct CommunityWebView: UIViewRepresentable {
 
     static func dismantleUIView(_ browser: WKWebView, coordinator: Coordinator) {
         browser.configuration.userContentController.removeScriptMessageHandler(forName: "haruShare")
+        browser.configuration.userContentController.removeScriptMessageHandler(forName: "haruSave")
     }
 
     @MainActor
@@ -120,6 +124,30 @@ struct CommunityWebView: UIViewRepresentable {
             var presenter = root
             while let presented = presenter.presentedViewController { presenter = presented }
             guard !(presenter is UIActivityViewController) else { return }
+            if message.name == "haruSave" {
+                Task { @MainActor in
+                    let status = await PHPhotoLibrary.requestAuthorization(for: .addOnly)
+                    let text: String
+                    if status == .authorized || status == .limited {
+                        do {
+                            try await PHPhotoLibrary.shared().performChanges {
+                                let asset = PHAssetCreationRequest.forAsset()
+                                asset.addResource(with: .photo, data: data, options: nil)
+                            }
+                            text = "사진에 저장했어요."
+                        } catch {
+                            text = "사진을 저장하지 못했어요."
+                        }
+                    } else {
+                        text = "설정에서 사진 추가를 허용해 주세요."
+                    }
+                    guard presenter.presentedViewController == nil, presenter.view.window != nil else { return }
+                    let alert = UIAlertController(title: nil, message: text, preferredStyle: .alert)
+                    alert.addAction(UIAlertAction(title: "확인", style: .default))
+                    presenter.present(alert, animated: true)
+                }
+                return
+            }
             let sheet = UIActivityViewController(activityItems: [image], applicationActivities: nil)
             sheet.popoverPresentationController?.sourceView = browser
             sheet.popoverPresentationController?.sourceRect = CGRect(

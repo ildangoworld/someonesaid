@@ -141,6 +141,7 @@ public final class MainActivity extends ComponentActivity {
         web = new WebView(this);
         WebView browser = web;
         browser.setBackgroundColor(PAPER);
+        browser.setOverScrollMode(View.OVER_SCROLL_NEVER);
         browser.getSettings().setJavaScriptEnabled(true);
         browser.getSettings().setUserAgentString(browser.getSettings().getUserAgentString() + " HaruAndroid");
         browser.setWebChromeClient(new WebChromeClient() {
