@@ -20,6 +20,12 @@ import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebView;
+import android.webkit.WebChromeClient;
+import android.webkit.ValueCallback;
+import android.util.Base64;
+import androidx.core.content.FileProvider;
+import java.io.File;
+import java.io.FileOutputStream;
 import android.webkit.WebViewClient;
 import android.widget.Button;
 import android.widget.EditText;
@@ -49,6 +55,9 @@ public final class MainActivity extends ComponentActivity {
     private LinearLayout root;
     private LinearLayout toolbar;
     private WebView web;
+    private ValueCallback<Uri[]> photoResult;
+    private static final int PICK_THEME_PHOTO = 34;
+    private static final int SAVE_QUOTE_IMAGE = 35;
     private String requestedId;
     private String requestedOrigin;
     private LocalDate readerDate;
@@ -133,6 +142,22 @@ public final class MainActivity extends ComponentActivity {
         WebView browser = web;
         browser.setBackgroundColor(PAPER);
         browser.getSettings().setJavaScriptEnabled(true);
+        browser.getSettings().setUserAgentString(browser.getSettings().getUserAgentString() + " HaruAndroid");
+        browser.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
+                if (photoResult != null) photoResult.onReceiveValue(null);
+                photoResult = callback;
+                Intent picker = new Intent(Intent.ACTION_GET_CONTENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE);
+                try {
+                    startActivityForResult(picker, PICK_THEME_PHOTO);
+                } catch (android.content.ActivityNotFoundException error) {
+                    photoResult.onReceiveValue(null);
+                    photoResult = null;
+                }
+                return true;
+            }
+        });
         browser.getSettings().setDomStorageEnabled(true);
         browser.getSettings().setAllowFileAccess(false);
         browser.getSettings().setAllowContentAccess(false);
@@ -143,6 +168,12 @@ public final class MainActivity extends ComponentActivity {
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 if (!request.isForMainFrame()) return false;
                 Uri url = request.getUrl();
+                if ("haru-image".equals(url.getScheme())) {
+                    boolean save = "save".equals(url.getHost());
+                    if ((save || "share".equals(url.getHost())) && view.getUrl() != null
+                            && sameOrigin(origin, Uri.parse(view.getUrl()))) exportImage(url.getFragment(), save);
+                    return true;
+                }
                 if (sameOrigin(origin, url)) return false;
                 if (request.hasGesture() && "https".equalsIgnoreCase(url.getScheme())) {
                     Intent external = new Intent(Intent.ACTION_VIEW, url);
@@ -314,7 +345,6 @@ public final class MainActivity extends ComponentActivity {
         layout.topMargin = dp(16);
         card.setLayoutParams(layout);
         if (illustrated) addIllustration(card);
-        if (!quote.category().isEmpty()) card.addView(label(quote.category(), 13, ACCENT));
         TextView passage = label(quote.text(), 22, INK);
         passage.setTypeface(Typeface.SERIF);
         passage.setPadding(0, dp(10), 0, dp(8));
@@ -431,7 +461,59 @@ public final class MainActivity extends ComponentActivity {
         super.onDestroy();
     }
 
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == PICK_THEME_PHOTO && photoResult != null) {
+            photoResult.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(resultCode, data));
+            photoResult = null;
+        }
+        if (requestCode == SAVE_QUOTE_IMAGE && resultCode == RESULT_OK && data != null && data.getData() != null) {
+            File image = new File(getCacheDir(), "shared-quotes/하루한문장.jpg");
+            try (var output = getContentResolver().openOutputStream(data.getData(), "w")) {
+                if (output == null) throw new IOException("Missing destination");
+                java.nio.file.Files.copy(image.toPath(), output);
+                android.widget.Toast.makeText(this, "이미지를 저장했어요.", android.widget.Toast.LENGTH_SHORT).show();
+            } catch (IOException | SecurityException error) {
+                android.widget.Toast.makeText(this, "이미지를 저장하지 못했어요.", android.widget.Toast.LENGTH_SHORT).show();
+            }
+        }
+    }
+
+    private void exportImage(String payload, boolean save) {
+        if (payload == null || payload.length() > 5_000_000) return;
+        try {
+            byte[] content = Base64.decode(payload, Base64.DEFAULT);
+            if (content.length < 3 || content[0] != (byte) 0xff || content[1] != (byte) 0xd8
+                    || content[2] != (byte) 0xff) return;
+            File directory = new File(getCacheDir(), "shared-quotes");
+            if (!directory.isDirectory() && !directory.mkdirs()) return;
+            File image = new File(directory, "하루한문장.jpg");
+            try (FileOutputStream stream = new FileOutputStream(image)) {
+                stream.write(content);
+            }
+            if (save) {
+                Intent document = new Intent(Intent.ACTION_CREATE_DOCUMENT).setType("image/jpeg")
+                        .addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_TITLE, image.getName());
+                startActivityForResult(document, SAVE_QUOTE_IMAGE);
+                return;
+            }
+            Uri uri = FileProvider.getUriForFile(this, getPackageName() + ".sharing", image);
+            Intent send = new Intent(Intent.ACTION_SEND).setType("image/jpeg")
+                    .putExtra(Intent.EXTRA_STREAM, uri)
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            send.setClipData(ClipData.newUri(getContentResolver(), "하루한문장", uri));
+            startActivity(Intent.createChooser(send, "문장 이미지 공유"));
+        } catch (IOException | IllegalArgumentException | android.content.ActivityNotFoundException error) {
+            android.widget.Toast.makeText(this, "이미지를 공유하지 못했어요.", android.widget.Toast.LENGTH_SHORT).show();
+        }
+    }
+
     private void destroyWeb() {
+        if (photoResult != null) {
+            photoResult.onReceiveValue(null);
+            photoResult = null;
+        }
         if (web == null) return;
         if (web.getParent() instanceof ViewGroup parent) parent.removeView(web);
         web.destroy();

@@ -94,11 +94,6 @@ struct TodayView: View {
 
     private func quoteCard(_ quote: Quote, featured: Bool) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            if !quote.category.isEmpty {
-                Text(quote.category)
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(HaruDesign.accent)
-            }
             Text(quote.text)
                 .font(.system(featured ? .title2 : .body, design: .serif))
                 .fixedSize(horizontal: false, vertical: true)

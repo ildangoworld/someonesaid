@@ -245,3 +245,33 @@ h1, h2, h3, strong, .brand { letter-spacing: -.035em; }
 .reader-app .quote-row { padding: .875rem 1rem; }
 .reader-app .row-copy strong { font-weight: 550; text-wrap: pretty; }
 .reader-app .hero-art { padding-bottom: clamp(2rem, 6vw, 4rem); }
+.reader-app .hero-art {
+  min-height: clamp(23rem, 54vh, 35rem);
+  justify-content: center;
+  padding: clamp(1.25rem, 5vw, 4rem);
+  background: var(--card-photo, none) center / cover, var(--card-color, #f4f0e8);
+}
+.reader-app .hero-art::before { content: none; }
+.reader-app .hero-art .text-block { margin: 0 auto; }
+.reader-app .hero-art #quote {
+  color: var(--card-ink, #292b28);
+  text-shadow: none;
+  text-align: center;
+  font-size: clamp(1.6rem, 4.8vw, 2.65rem);
+}
+.reader-app .hero-art .byline { color: var(--card-ink, #292b28); justify-content: center; }
+.reader-tools { display: flex; gap: .25rem; }
+.reader-tools .save { background: none; border: 0; }
+.reader-app .hero-foot { flex-wrap: wrap; }
+.reader-options-content { padding: 1.5rem; }
+.reader-options-content h2 { margin-bottom: 1rem; }
+.theme-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(7rem,1fr)); gap: .75rem; margin-bottom: 1rem; }
+.theme-grid button {
+  min-height: 6.5rem;
+  background-color: var(--swatch);
+  background-position: center;
+  background-size: cover;
+}
+.theme-grid button[aria-pressed="true"] { outline: 2px solid var(--green); outline-offset: 2px; }
+.share-preview { display: block; width: min(100%,15rem); height: auto; margin: 0 auto 1rem; border-radius: .75rem; }
+#reader-options-status:not(:empty) { margin-top: .75rem; }

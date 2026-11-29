@@ -65,5 +65,7 @@
 		<string>UIInterfaceOrientationLandscapeRight</string>
 		<string>UIInterfaceOrientationPortraitUpsideDown</string>
 	</array>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>선택한 문장 이미지를 사진에 저장합니다.</string>
 </dict>
 </plist>
