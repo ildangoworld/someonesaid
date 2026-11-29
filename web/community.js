@@ -69,7 +69,7 @@ async function request(path, method = 'GET', body) {
   return result;
 }
 
-export function initCommunity({ onChange }) {
+export function initCommunity({ shareQuote, onChange }) {
   const dialog = document.getElementById('community-dialog');
   const content = document.getElementById('dialog-content');
   let user = null;
@@ -95,7 +95,8 @@ export function initCommunity({ onChange }) {
     return version === userVersion ? setUser(result.user ?? null) : user;
   }
 
-  function view(eyebrow, title, description) {
+  function view(eyebrow, title, description, fullScreen = false) {
+    dialog.classList.toggle('quote-discussion', fullScreen);
     const version = ++viewVersion;
     const node = element('section', 'dialog-view');
     const heading = element('h2', 'dialog-title', title);
@@ -103,7 +104,9 @@ export function initCommunity({ onChange }) {
     heading.tabIndex = -1;
     const error = element('p', 'dialog-error');
     error.setAttribute('role', 'alert');
-    node.append(element('p', 'dialog-eyebrow', eyebrow), heading);
+    if (eyebrow) node.append(element('p', 'dialog-eyebrow', eyebrow));
+    if (fullScreen) heading.classList.add('visually-hidden');
+    node.append(heading);
     if (description) node.append(element('p', 'dialog-copy', description));
     node.append(error);
     content.replaceChildren(node);
@@ -228,7 +231,7 @@ export function initCommunity({ onChange }) {
 
   async function openDetail(id, { sort = 'best', notice = '', focus = '', fromAdmin = false, failure = '', draft = '' } = {}) {
     const path = `/quotes/${encodeURIComponent(id)}`;
-    const screen = view('하루 한 문장', '문장과 이야기');
+    const screen = view('', '문장과 댓글', null, true);
     const loading = element('p', 'dialog-copy', '문장을 불러오는 중이에요.');
     loading.setAttribute('role', 'status');
     screen.node.append(loading);
@@ -274,42 +277,20 @@ export function initCommunity({ onChange }) {
       screen.node.append(status);
     }
     const quoteActions = element('div', 'dialog-actions');
-    const shareUrl = new URL(`/q/${encodeURIComponent(quote.id)}`, window.location.href).href;
-    const shareStatus = element('p', 'dialog-hint');
-    shareStatus.setAttribute('role', 'status');
-    const link = control('input', 'community-share-link', {
-      type: 'text', value: shareUrl, readOnly: true, required: false, spellcheck: false,
-    });
-    const copyField = field('공유 링크', link, element('span', 'dialog-hint', '선택한 링크를 복사해 주세요.'));
-    copyField.hidden = true;
-    const copyLink = button('링크 복사', 'dialog-link', async () => {
-      try {
-        await navigator.clipboard.writeText(shareUrl);
-        if (screen.active()) {
-          copyField.hidden = true;
-          shareStatus.textContent = '링크를 복사했어요.';
-        }
-      } catch {
-        if (!screen.active()) return;
-        shareStatus.textContent = '';
-        copyField.hidden = false;
-        link.focus();
-        link.select();
-      }
-    });
+    const share = button('', 'round discussion-action', () => shareQuote(quote), 'share');
+    share.setAttribute('aria-label','문장 공유');
+    const report = button('', 'round discussion-action', () => openReport(id, back), 'flag');
+    report.setAttribute('aria-label','신고');
     quoteActions.append(
       voteButtons(quote, 'quote', (...args) => vote(quote, 'quote', ...args)),
-      copyLink,
-      button('신고', 'dialog-link', () => openReport(id, back), 'flag'),
+      share,
+      report,
     );
     if (fromAdmin) quoteActions.append(button('신고 관리로 돌아가기', 'dialog-link', openAdmin, 'arrow-left'));
-    screen.node.append(
-      element('blockquote', 'detail-quote', quote.text),
-      element('p', 'detail-byline', quote.author),
-      quoteActions,
-      shareStatus,
-      copyField,
-    );
+    const card = element('div', 'discussion-quote');
+    card.append(element('blockquote', 'detail-quote', quote.text));
+    if (quote.author) card.append(element('p', 'detail-byline', quote.author));
+    screen.node.append(card, quoteActions);
 
     const comments = quote.comments ?? [];
     const commentHeader = element('div', 'comment-header');

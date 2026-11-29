@@ -275,3 +275,97 @@ h1, h2, h3, strong, .brand { letter-spacing: -.035em; }
 .theme-grid button[aria-pressed="true"] { outline: 2px solid var(--green); outline-offset: 2px; }
 .share-preview { display: block; width: min(100%,15rem); height: auto; margin: 0 auto 1rem; border-radius: .75rem; }
 #reader-options-status:not(:empty) { margin-top: .75rem; }
+
+/* The reader is a single scene, with separate screens for account and library. */
+.visually-hidden {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.reader-app main[data-screen="today"] {
+  max-width: none;
+  padding: 0;
+}
+.reader-app .immersive {
+  isolation: isolate;
+  position: relative;
+  display: grid;
+  min-height: 100dvh;
+  grid-template-rows: minmax(min-content, 1fr) auto;
+  align-items: center;
+  border: 0;
+  border-radius: 0;
+  padding: max(1.25rem, env(safe-area-inset-top)) 1.25rem max(1rem, env(safe-area-inset-bottom));
+}
+.reader-app .immersive .hero-art {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  min-height: 0;
+  padding: 0;
+}
+.reader-app .immersive .text-block {
+  max-inline-size: 38rem;
+  padding-block: clamp(2rem, 9vh, 6rem);
+  margin-inline: auto;
+}
+.reader-app .immersive #quote {
+  color: var(--card-ink, #292b28);
+  text-align: center;
+  font-size: clamp(1.75rem, 5.4vw, 3rem);
+}
+.reader-app .immersive .hero-foot {
+  display: grid;
+  justify-items: center;
+  justify-content: stretch;
+  gap: .25rem;
+  padding: 0;
+  color: var(--card-ink, #292b28);
+}
+.immersive .reader-tools, .reader-links { display: flex; justify-content: center; gap: .75rem; }
+.immersive .reader-tools button, .reader-links button, .immersive .pager button {
+  color: inherit;
+  border-radius: 50%;
+  min-width: 44px;
+  min-height: 44px;
+}
+.immersive .reader-tools .save[aria-pressed="true"] svg { fill: currentColor; stroke: currentColor; }
+.immersive .pager { color: inherit; font-variant-numeric: tabular-nums; }
+.reader-links { padding-top: .25rem; }
+.reader-app #screen-heading { display: flex; flex-direction: row; align-items: center; justify-content: flex-start; gap: .75rem; }
+.reader-app #write { max-inline-size: 52rem; margin-inline: auto; }
+.reader-app #main[data-screen="today"] > #page-status:not(:empty) {
+  position: fixed;
+  top: max(.5rem, env(safe-area-inset-top));
+  left: 50%;
+  translate: -50% 0;
+  width: max-content;
+  max-width: calc(100% - 2rem);
+  background: var(--surface);
+  padding: .5rem .8rem;
+  border-radius: .75rem;
+}
+#community-dialog.quote-discussion {
+  margin: 0;
+  inset: 0;
+  inline-size: 100%;
+  max-inline-size: none;
+  block-size: 100dvh;
+  max-block-size: none;
+  border: 0;
+  border-radius: 0;
+  padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+}
+.quote-discussion #dialog-content { max-inline-size: 44rem; margin-inline: auto; padding-block-start: 3.75rem; }
+.discussion-quote {
+  display: grid;
+  gap: .75rem;
+  padding: clamp(1.25rem,6vw,2.5rem);
+  text-align: center;
+  background: var(--pale);
+  border-radius: 16px;
+}
+.discussion-action { min-width: 44px; }

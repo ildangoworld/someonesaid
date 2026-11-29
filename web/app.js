@@ -6,7 +6,6 @@ const $ = (selector) => document.querySelector(selector);
 document.querySelectorAll('[data-icon]').forEach((node) => { node.innerHTML = icon(node.dataset.icon); });
 const timezone = 'Asia/Seoul';
 const dateFormat = (options) => new Intl.DateTimeFormat('ko-KR', { timeZone: timezone, ...options });
-const longDate = dateFormat({ year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' });
 const shortDate = dateFormat({ month: 'long', day: 'numeric', weekday: 'long' });
 const time = dateFormat({ hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 const storageKey = 'haru.saved.ids.v1';
@@ -17,7 +16,7 @@ try {
 } catch {}
 let page, index = 0, quotes = [], loadedDate = '', currentUser = null;
 let requestSerial = 0, savedSerial = 0;
-const community = initCommunity({ onChange(user) {
+const community = initCommunity({ shareQuote: (quote) => shareCard(quote), onChange(user) {
   currentUser = user;
   $('#account span').textContent = user ? '계정 관리' : '로그인';
   $('#profile-name').textContent = user?.name || '로그인하면 내 문장과 반응을 볼 수 있어요.';
@@ -39,8 +38,6 @@ function dayKey(now = new Date()) {
 }
 function clockTick() {
   const now = new Date();
-  $('#day').textContent = longDate.format(now);
-  $('#day').dateTime = dayKey(now);
   $('#lockdate').textContent = shortDate.format(now);
   $('#clock').textContent = time.format(now);
   if (loadedDate && loadedDate !== dayKey(now)) loadDaily();
@@ -56,17 +53,13 @@ function quoteRow(quote, action) {
 function paintQuote() {
   const q = quotes[index];
   for (const id of ['#save','#share-quote','#discuss','#lock-quote']) $(id).disabled = !q;
-  $('.more').hidden = quotes.length < 2;
   $('.pager').hidden = quotes.length < 2;
-  $('.byline').hidden = !q;
   if (!q) {
     $('#quote').textContent = '지금 공개된 문장이 없어요.';
     $('#lock-text').textContent = '새 문장을 기다리고 있어요.';
-    $('#more-list').replaceChildren();
     return;
   }
   $('#quote').textContent = q.text;
-  $('#author').textContent = q.author;
   const stored = saved.includes(q.id);
   $('#save').setAttribute('aria-pressed', stored);
   $('#save').setAttribute('aria-label', stored ? '보관함에서 빼기' : '문장 보관하기');
@@ -74,9 +67,7 @@ function paintQuote() {
   $('#position').textContent = (index + 1) + ' / ' + quotes.length;
   $('#prev').disabled = index === 0;
   $('#next').disabled = index === quotes.length - 1;
-  $('#more-list').replaceChildren(...quotes.flatMap((other, i) => i === index ? [] : [
-    quoteRow(other, () => selectQuote(i, true)),
-  ]));
+
 }
 function selectQuote(i, scroll = false) {
   if (i < 0 || i >= quotes.length) return;
@@ -145,14 +136,25 @@ function saveIDs(ids) {
   try { localStorage.setItem(storageKey, JSON.stringify(ids)); saved = ids; paintQuote(); return true; }
   catch { $('#page-status').textContent = '이 기기에 저장할 수 없어요. 브라우저 저장 공간을 확인해 주세요.'; return false; }
 }
+const screens = ['today','saved','widget','profile','write'];
+function currentScreen() {
+  const key = location.hash.slice(1);
+  return screens.includes(key) ? key : 'today';
+}
+function go(next) {
+  const hash = next === 'today' ? '' : '#' + next;
+  if (location.hash !== hash) history.pushState(null,'',location.pathname + location.search + hash);
+  navigate(next);
+}
 function navigate(next, focus = true) {
   page = next;
-  const titles = {today:'오늘의 문장', saved:'문장 보관함', widget:'위젯 추가 방법', profile:'내 정보'};
+  const titles = {today:'오늘의 문장', saved:'문장 보관함', widget:'위젯 추가 방법', profile:'내 정보', write:'문장 쓰기'};
   for (const id of Object.keys(titles)) $('#' + id).hidden = id !== next;
   for (const btn of document.querySelectorAll('[data-page]')) {
     if (btn.closest('nav') && (btn.dataset.page === next || (next === 'widget' && btn.dataset.page === 'profile'))) btn.setAttribute('aria-current','page'); else btn.removeAttribute('aria-current');
   }
-  $('.date').hidden = next !== 'today';
+  $('#main').dataset.screen = next;
+  $('#screen-heading').hidden = next === 'today';
   $('#page-title').textContent = titles[next];
   document.title = titles[next] + ' · 하루한문장';
   if (focus) { $('#main').focus({preventScroll:true}); window.scrollTo(0,0); }
@@ -169,9 +171,9 @@ function platform(name) {
   $('#platform-steps').replaceChildren(list);
   if (name === 'android') $('#platform-steps').append(make('p','dialog-hint','잠금 화면 위젯 제공 여부와 추가 경로는 기기와 Android 버전에 따라 달라요.'));
 }
-for (const btn of document.querySelectorAll('[data-page]')) btn.onclick = () => navigate(btn.dataset.page);
+for (const btn of document.querySelectorAll('[data-page]')) btn.onclick = () => go(btn.dataset.page);
 for (const btn of document.querySelectorAll('[data-platform]')) btn.onclick = () => platform(btn.dataset.platform);
-$('#widget-guide').onclick = () => navigate('widget');
+$('#widget-guide').onclick = () => go('widget');
 $('#prev').onclick = () => selectQuote(index - 1);
 $('#next').onclick = () => selectQuote(index + 1);
 $('#discuss').onclick = () => quotes[index] && community.openDetail(quotes[index].id);
@@ -186,7 +188,7 @@ $('#save').onclick = () => {
 $('#account').onclick = () => currentUser ? community.openAccount() : community.openAuth();
 $('#submit-header').onclick = () => community.openSubmit();
 $('#community-dialog').addEventListener('close', () => {
-  if (/^\/q\//.test(location.pathname)) history.replaceState(null,'','/');
+  if (/^\/q\//.test(location.pathname)) history.replaceState(null,'','/' + location.hash);
   loadDaily();
   if (page === 'saved') paintSaved();
 });
@@ -196,8 +198,9 @@ document.addEventListener('visibilitychange', () => {
 clockTick();
 setInterval(clockTick, 15000);
 platform(/Android/.test(navigator.userAgent) ? 'android' : 'ios');
-initCardTools(() => quotes[index]);
-navigate('today', false);
+const shareCard = initCardTools(() => quotes[index]);
+navigate(currentScreen(), false);
+window.addEventListener('popstate', () => navigate(currentScreen()));
 loadDaily();
 const match = location.pathname.match(/^\/q\/([\w-]+)\/?$/);
 if (match) community.openDetail(match[1]);

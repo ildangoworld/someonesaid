@@ -79,7 +79,7 @@ function action(label,handler) {
   return button;
 }
 export function initCardTools(currentQuote) {
-  const card = document.querySelector('.hero-art');
+  const card = document.querySelector('.immersive');
   const dialog = document.querySelector('#reader-options');
   const title = document.querySelector('#reader-options-title');
   const body = document.querySelector('#reader-options-body');
@@ -89,7 +89,7 @@ export function initCardTools(currentQuote) {
   let presentation = 0;
   const custom = () => ({id:'photo',label:'내 사진',color:'#253b37',ink:'#fffaf0',image:photo});
   const selected = fromStorage(preferenceKey);
-  let theme = (selected === 'photo' && photo ? custom() : themes.find(t => t.id === selected)) || themes[0];
+  let theme = (selected === 'photo' && photo ? custom() : themes.find(t => t.id === selected)) || themes.find(t => t.id === 'dusk');
   function apply(next) {
     theme = next;
     card.style.setProperty('--card-color',theme.color);
@@ -142,8 +142,7 @@ export function initCardTools(currentQuote) {
     };
     body.append(grid,action('사진 선택',() => picker.click()),picker);
   };
-  document.querySelector('#share-quote').onclick = async () => {
-    const quote = currentQuote();
+  async function shareQuote(quote) {
     if (!quote) return;
     show('문장 이미지');
     const request = presentation;
@@ -196,5 +195,7 @@ export function initCardTools(currentQuote) {
       body.append(actions);
       status.textContent = '';
     } catch { status.textContent = '이미지를 만들지 못했어요.'; }
-  };
+  }
+  document.querySelector('#share-quote').onclick = () => shareQuote(currentQuote());
+  return shareQuote;
 }
