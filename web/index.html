@@ -28,10 +28,14 @@
         <div class="reading-column">
           <article class="hero">
             <div class="hero-art">
-              <div class="hero-top"><span id="category" class="tag"><i data-icon="leaf"></i><span></span></span><button class="round save" id="save" aria-label="문장 보관하기"><i data-icon="bookmark"></i></button></div>
               <div class="text-block"><blockquote id="quote" aria-live="polite">오늘의 문장을 펼치고 있어요.</blockquote><p class="byline"><span aria-hidden="true"></span><span id="author"></span></p></div>
             </div>
-            <div class="hero-foot"><button id="discuss" class="discuss"><i data-icon="message"></i>댓글과 반응 보기<i data-icon="chevron-right"></i></button>
+            <div class="hero-foot">
+              <div class="reader-tools">
+                <button class="round" id="themes" aria-label="배경 선택"><i data-icon="widgets"></i></button>
+                <button class="round save" id="save" aria-label="문장 보관하기"><i data-icon="bookmark"></i></button>
+                <button class="round" id="share-quote" aria-label="문장 이미지 공유"><i data-icon="share"></i></button>
+              </div><button id="discuss" class="discuss"><i data-icon="message"></i>댓글과 반응 보기<i data-icon="chevron-right"></i></button>
               <div class="pager"><button id="prev" aria-label="이전 문장"><i data-icon="chevron-left"></i></button><span id="position">1 / 3</span><button id="next" aria-label="다음 문장"><i data-icon="chevron-right"></i></button></div>
             </div>
           </article>
@@ -69,5 +73,13 @@
     <p id="page-status" role="status"></p>
   </main>
   <dialog id="community-dialog"><button class="dialog-close round" data-close aria-label="닫기"><i data-icon="x"></i></button><div id="dialog-content"></div></dialog>
+<dialog id="reader-options" aria-labelledby="reader-options-title">
+  <form method="dialog"><button class="dialog-close round" aria-label="닫기">×</button></form>
+  <div class="reader-options-content">
+    <h2 id="reader-options-title"></h2>
+    <div id="reader-options-body"></div>
+    <p id="reader-options-status" role="status"></p>
+  </div>
+</dialog>
 </body>
 </html>

@@ -13,6 +13,7 @@ struct CommunityWebView: UIViewRepresentable {
     func makeUIView(context: Context) -> WKWebView {
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = .default()
+        configuration.userContentController.add(context.coordinator, name: "haruShare")
         let browser = WKWebView(frame: .zero, configuration: configuration)
         browser.navigationDelegate = context.coordinator
         browser.allowsBackForwardNavigationGestures = true
@@ -31,8 +32,12 @@ struct CommunityWebView: UIViewRepresentable {
         browser.load(URLRequest(url: page, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 10))
     }
 
+    static func dismantleUIView(_ browser: WKWebView, coordinator: Coordinator) {
+        browser.configuration.userContentController.removeScriptMessageHandler(forName: "haruShare")
+    }
+
     @MainActor
-    final class Coordinator: NSObject, WKNavigationDelegate {
+    final class Coordinator: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
         var origin: URL
         var reportFailure: ((Bool) -> Void)?
         var requestedPage: URL?
@@ -102,6 +107,25 @@ struct CommunityWebView: UIViewRepresentable {
 
         func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
             reportFailure?(true)
+        }
+
+        func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+            guard message.frameInfo.isMainFrame,
+                  let sender = message.frameInfo.request.url,
+                  ServerAddress.contains(sender, origin: origin),
+                  let payload = message.body as? String, payload.utf8.count <= 5_000_000,
+                  let data = Data(base64Encoded: payload), let image = UIImage(data: data),
+                  let browser = message.webView,
+                  let root = browser.window?.rootViewController else { return }
+            var presenter = root
+            while let presented = presenter.presentedViewController { presenter = presented }
+            guard !(presenter is UIActivityViewController) else { return }
+            let sheet = UIActivityViewController(activityItems: [image], applicationActivities: nil)
+            sheet.popoverPresentationController?.sourceView = browser
+            sheet.popoverPresentationController?.sourceRect = CGRect(
+                x: browser.bounds.midX, y: browser.bounds.midY, width: 1, height: 1
+            )
+            presenter.present(sheet, animated: true)
         }
 
         private func failure(_ error: Error) {

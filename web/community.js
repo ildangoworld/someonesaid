@@ -1,6 +1,5 @@
 import { icon } from './icons.js';
 
-const categories = ['용기', '성장', '위로', '확언'];
 const dateFormat = new Intl.DateTimeFormat('ko-KR', { dateStyle: 'medium' });
 const singleLineBreak = /[\r\n\v\f\u001c-\u001e\u0085\u2028\u2029]/u;
 
@@ -182,16 +181,14 @@ export function initCommunity({ onChange }) {
     const screen = view('하루 한 문장', '문장 쓰기', '올린 문장은 다른 사람의 오늘의 문장과 위젯에 소개될 수 있어요. 하루에 한 편, 48자까지 쓸 수 있어요.');
     const quote = control('input', 'community-quote', { type: 'text', autocomplete: 'off' });
     const counter = element('span', 'dialog-hint', '0 / 48자');
-    const category = control('select', 'community-category');
-    for (const name of categories) category.append(element('option', '', name));
     limitText(quote, 48, '문장을 48자 이내로 적어 주세요.', counter);
     const { form, submit } = formFor(screen, '한 줄 올리기', async () => {
       const text = quote.value.normalize('NFC');
       if (!text.trim() || singleLineBreak.test(text)) throw new Error('문장을 한 줄로 적어 주세요.');
-      const result = await request('/quotes', 'POST', { text: text.trim(), category: category.value });
+      const result = await request('/quotes', 'POST', { text: text.trim(), category: '위로' });
       if (screen.active()) await openDetail(result.id);
     });
-    form.append(field('문장', quote, counter), field('분류', category), submit);
+    form.append(field('문장', quote, counter), submit);
     screen.node.append(form);
   }
 
@@ -307,7 +304,6 @@ export function initCommunity({ onChange }) {
     );
     if (fromAdmin) quoteActions.append(button('신고 관리로 돌아가기', 'dialog-link', openAdmin, 'arrow-left'));
     screen.node.append(
-      element('span', 'detail-category', quote.category),
       element('blockquote', 'detail-quote', quote.text),
       element('p', 'detail-byline', quote.author),
       quoteActions,

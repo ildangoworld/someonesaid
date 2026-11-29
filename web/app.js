@@ -1,3 +1,4 @@
+import { initCardTools } from './card-tools.js';
 import { icon } from './icons.js';
 import { initCommunity } from './community.js';
 
@@ -47,17 +48,16 @@ function clockTick() {
 function quoteRow(quote, action) {
   const button = make('button', 'quote-row');
   const body = make('span', 'row-copy');
-  body.append(make('small', 'row-category', quote.category), make('strong', '', quote.text));
+  body.append(make('strong', '', quote.text));
   button.append(body, glyph('chevron-right', 17));
   button.onclick = action;
   return button;
 }
 function paintQuote() {
   const q = quotes[index];
-  for (const id of ['#save','#discuss','#lock-quote']) $(id).disabled = !q;
+  for (const id of ['#save','#share-quote','#discuss','#lock-quote']) $(id).disabled = !q;
   $('.more').hidden = quotes.length < 2;
   $('.pager').hidden = quotes.length < 2;
-  $('#category').hidden = !q;
   $('.byline').hidden = !q;
   if (!q) {
     $('#quote').textContent = '지금 공개된 문장이 없어요.';
@@ -66,7 +66,6 @@ function paintQuote() {
     return;
   }
   $('#quote').textContent = q.text;
-  $('#category span').textContent = q.category;
   $('#author').textContent = q.author;
   const stored = saved.includes(q.id);
   $('#save').setAttribute('aria-pressed', stored);
@@ -197,6 +196,7 @@ document.addEventListener('visibilitychange', () => {
 clockTick();
 setInterval(clockTick, 15000);
 platform(/Android/.test(navigator.userAgent) ? 'android' : 'ios');
+initCardTools(() => quotes[index]);
 navigate('today', false);
 loadDaily();
 const match = location.pathname.match(/^\/q\/([\w-]+)\/?$/);
