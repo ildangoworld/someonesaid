@@ -1,5 +1,5 @@
 const strokes = {
-  download: '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M12 7v9m-3-3 3 3 3-3"/>',
+  download: '<path d="M12 3v12m-4-4 4 4 4-4M5 16v4a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-4"/>',
   refresh: '<path d="M20 7v5h-5M4 17v-5h5M6 8a7 7 0 0 1 12-1l2 5M4 12l2 5a7 7 0 0 0 12-1"/>',
   send: '<path d="m3 11 17-7-5 16-4-7-8-2Zm8 2 9-9"/>',
   share: '<path d="M12 15V2m-4 4 4-4 4 4M8 9H6a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-9a2 2 0 0 0-2-2h-2"/>',

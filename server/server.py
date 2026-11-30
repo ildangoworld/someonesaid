@@ -68,6 +68,13 @@ CREATE TABLE IF NOT EXISTS reports (
     user_id INTEGER NOT NULL REFERENCES users ON DELETE CASCADE,
     reason TEXT NOT NULL, PRIMARY KEY(quote_id, user_id)
 );
+CREATE TABLE IF NOT EXISTS comment_reports (
+    comment_id TEXT NOT NULL REFERENCES comments(id) ON DELETE CASCADE,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    reason TEXT NOT NULL,
+    reviewed INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY(comment_id, user_id)
+);
 CREATE INDEX IF NOT EXISTS comments_by_quote ON comments(quote_id);
 CREATE INDEX IF NOT EXISTS sessions_expiry ON sessions(expires);
 """
@@ -525,13 +532,21 @@ class Handler(BaseHTTPRequestHandler):
     def interact(self, db, user, parts, body):
         kind, target, action = parts
         if kind == 'comments':
-            if action != 'vote':
+            if action not in {'vote', 'report'}:
                 raise APIError(404, '요청하신 주소를 찾을 수 없어요.')
             comment = db.execute('SELECT quote_id FROM comments WHERE id=?', (target,)).fetchone()
             if not comment:
                 raise APIError(404, '댓글을 찾을 수 없어요.')
             self.quote(db, comment['quote_id'])
-            return self.vote(db, 'comment_votes', 'comment_id', target, user, body)
+            if action == 'vote':
+                return self.vote(db, 'comment_votes', 'comment_id', target, user, body)
+            reason = normalized(body.get('reason'), 400, '신고 이유를 1~400자로 입력해 주세요.')
+            db.execute(
+                '''INSERT INTO comment_reports(comment_id,user_id,reason) VALUES(?,?,?)
+                   ON CONFLICT(comment_id,user_id) DO UPDATE SET reason=excluded.reason,reviewed=0''',
+                (target, user['id'], reason),
+            )
+            return {}
 
         if action == 'hide':
             self.require_admin(user)
@@ -581,9 +596,13 @@ class Handler(BaseHTTPRequestHandler):
                   | {'day': row['day'], 'hidden': bool(row['hidden']), 'seed': row['user_id'] is None}
                   for row in db.execute('SELECT * FROM quotes ORDER BY day DESC,id')]
         reports = [dict(row) for row in db.execute(
-            """SELECT r.quote_id,r.user_id,r.reason,r.reviewed,u.name AS reporter,q.text,q.hidden
+            """SELECT r.quote_id,r.user_id,r.reason,r.reviewed,u.name AS reporter,q.text,q.hidden,NULL AS comment_id
                FROM reports r JOIN users u ON r.user_id=u.id JOIN quotes q ON r.quote_id=q.id
-               ORDER BY r.reviewed,q.day DESC,r.quote_id,r.user_id""")]
+               UNION ALL
+               SELECT q.id,r.user_id,r.reason,r.reviewed,u.name,c.text,q.hidden,c.id
+               FROM comment_reports r JOIN users u ON r.user_id=u.id
+               JOIN comments c ON c.id=r.comment_id JOIN quotes q ON q.id=c.quote_id
+               ORDER BY 4,1,2""")]
         metrics = {'회원': len(members), '오늘 제출': sum(q['day'] == day for q in quotes),
                    '전체 댓글': db.execute('SELECT COUNT(*) FROM comments').fetchone()[0],
                    '전체 반응': db.execute('SELECT (SELECT COUNT(*) FROM quote_votes)+(SELECT COUNT(*) FROM comment_votes)').fetchone()[0],
@@ -607,6 +626,8 @@ class Handler(BaseHTTPRequestHandler):
             db.execute('UPDATE quotes SET hidden=? WHERE id=?', (body['hidden'], target))
         elif action == 'review' and isinstance(target, str) and type(body.get('reporter')) is int:
             db.execute('UPDATE reports SET reviewed=1 WHERE quote_id=? AND user_id=?', (target, body['reporter']))
+        elif action == 'review-comment' and isinstance(target, str) and type(body.get('reporter')) is int:
+            db.execute('UPDATE comment_reports SET reviewed=1 WHERE comment_id=? AND user_id=?', (target, body['reporter']))
         elif action == 'seed':
             text = normalized(body.get('text'), 48, '문장을 1~48자로 입력해 주세요.', single_line=True)
             author = normalized(body.get('author'), 48, '출처를 입력해 주세요.', single_line=True)

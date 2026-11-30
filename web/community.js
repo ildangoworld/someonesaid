@@ -109,7 +109,9 @@ export function initCommunity({ navigate, shareQuote, onChange }) {
 
   function view(eyebrow, title, description, fullScreen = false) {
     dialog.classList.toggle('quote-discussion', fullScreen);
-    dialog.querySelector('.discussion-header').hidden = !fullScreen;
+    const header = dialog.querySelector('.discussion-header');
+    header.hidden = !fullScreen;
+    if (fullScreen) header.querySelector('span').textContent = title;
     const version = ++viewVersion;
     const node = element('section', 'dialog-view');
     const heading = element('h2', 'dialog-title', title);
@@ -331,14 +333,14 @@ export function initCommunity({ navigate, shareQuote, onChange }) {
     return group;
   }
 
-  function openReport(id, back) {
-    if (!user) return openAuth({ after: () => openReport(id, back), back });
-    const screen = view('하루 한 문장', '문장 신고하기', '어떤 점이 문제였는지 알려 주세요.');
+  function openReport(id, back, kind = 'quotes') {
+    if (!user) return openAuth({ after: () => openReport(id, back, kind), back });
+    const screen = view('하루 한 문장', kind === 'comments' ? '댓글 신고하기' : '문장 신고하기', '어떤 점이 문제였는지 알려 주세요.');
     const reason = control('textarea', 'community-reason', { rows: 4 });
     limitText(reason, 400, '신고 사유를 400자 이내로 입력해 주세요.');
     const { form, submit } = formFor(screen, '신고 보내기', async () => {
       if (!reason.value.trim()) throw new Error('신고 사유를 입력해 주세요.');
-      await request(`/quotes/${encodeURIComponent(id)}/report`, 'POST', { reason: reason.value.trim() });
+      await request(`/${kind}/${encodeURIComponent(id)}/report`, 'POST', { reason: reason.value.trim() });
       if (screen.active()) await back({ notice: '신고를 접수했어요.' });
     });
     const actions = element('div', 'dialog-actions');
@@ -390,9 +392,13 @@ export function initCommunity({ navigate, shareQuote, onChange }) {
 
     if (failure) screen.error.textContent = failure;
     if (notice) {
-      const status = element('p', 'dialog-hint', notice);
+      const status = element('p', 'discussion-toast', notice);
       status.setAttribute('role', 'status');
       screen.node.append(status);
+      setTimeout(() => {
+        status.classList.add('toast-leaving');
+        setTimeout(() => status.remove(), 200);
+      }, 1500);
     }
     const quoteActions = element('div', 'dialog-actions quote-reactions');
     const share = button('', 'round discussion-action', () => shareQuote(quote), 'share');
@@ -409,10 +415,14 @@ export function initCommunity({ navigate, shareQuote, onChange }) {
     card.append(element('blockquote', 'detail-quote', quote.text));
     if (quote.author || quote.category) card.append(element('p', 'detail-byline', [quote.author, quote.category].filter(Boolean).join(' · ')));
     const scroll = element('div', 'discussion-scroll');
-    scroll.append(card, quoteActions);
+    card.append(quoteActions);
+    scroll.append(card);
     screen.node.append(scroll);
 
     const comments = quote.comments ?? [];
+    const title = `댓글 (${comments.length.toLocaleString('ko-KR')})`;
+    dialog.querySelector('.discussion-header span').textContent = title;
+    screen.node.querySelector('h2').textContent = title;
     const commentHeader = element('div', 'comment-header');
     const sortButtons = element('div','comment-sort-tabs');
     sortButtons.setAttribute('role','group');
@@ -449,7 +459,11 @@ export function initCommunity({ navigate, shareQuote, onChange }) {
           time.dateTime = date.toISOString();
           byline.append(time);
         }
-        card.append(byline, element('p', 'comment-text', comment.text), voteButtons(comment, 'comment', (...args) => vote(comment, 'comment', ...args)));
+        const actions = element('div', 'comment-actions');
+        const reportComment = button('', 'round discussion-action', () => openReport(comment.id, back, 'comments'), 'flag');
+        reportComment.setAttribute('aria-label', '댓글 신고');
+        actions.append(voteButtons(comment, 'comment', (...args) => vote(comment, 'comment', ...args)), reportComment);
+        card.append(byline, element('p', 'comment-text', comment.text), actions);
         list.append(card);
       }
     }
@@ -466,7 +480,14 @@ export function initCommunity({ navigate, shareQuote, onChange }) {
       });
       form.classList.add('thread-composer','compact-composer');
       iconSubmit(submit,'댓글 쓰기');
-      comment.rows = 2;
+      comment.rows = 1;
+      const resize = () => {
+        comment.style.height = 'auto';
+        comment.style.height = comment.scrollHeight + 'px';
+      };
+      comment.addEventListener('input', resize);
+      comment.addEventListener('focus', resize);
+      comment.addEventListener('blur', resize);
       comment.placeholder = '댓글을 남겨 주세요';
       comment.addEventListener('focus', () => { comment.placeholder = '문장에 대한 생각을 남겨 주세요'; });
       comment.addEventListener('blur', () => { comment.placeholder = '댓글을 남겨 주세요'; });

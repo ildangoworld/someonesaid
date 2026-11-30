@@ -74,7 +74,10 @@ async function renderCard(quote,theme) {
   context.fillText(quote.author,540,start+lines.length*102+10,840);
   context.globalAlpha = 1;
   const mark = await loadImage('/assets/mark.svg');
-  context.drawImage(mark,944,1214,80,80);
+  context.drawImage(mark,968,1204,56,56);
+  context.font = '600 30px '+family;
+  context.textAlign = 'right';
+  context.fillText('하루한문장',1024,1285);
   return new Promise((resolve,reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('Image export failed')),'image/jpeg',.9));
 }
 function action(label,handler) {

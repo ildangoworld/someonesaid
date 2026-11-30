@@ -22,6 +22,7 @@ struct HomeView: View {
     @State private var selectedID: String?
     @State private var showSettings = false
     @State private var webFailed = false
+    @State private var webLoaded = false
 
     private var address: String { addressOverride ?? DailyQuotes.defaultServer?.absoluteString ?? "" }
     private var server: URL? { ServerAddress.parse(address) }
@@ -38,6 +39,7 @@ struct HomeView: View {
                 if let server, let page {
                     CommunityWebView(origin: server, page: page, reload: reload) { failed in
                         webFailed = failed
+                        webLoaded = !failed
                     }
                     .ignoresSafeArea(.container, edges: [.top, .bottom])
                     .id(server)
@@ -46,6 +48,22 @@ struct HomeView: View {
                     .overlay {
                         if webFailed {
                             offlineView(connectionFailed: true)
+                        } else if !webLoaded {
+                            GeometryReader { geometry in
+                                Image("SeaSplash")
+                                    .resizable()
+                                    .scaledToFill()
+                                    .frame(width: geometry.size.width, height: geometry.size.height)
+                                    .clipped()
+                                    .overlay {
+                                        Image("SplashMark")
+                                            .resizable()
+                                            .frame(width: 76, height: 76)
+                                            .clipShape(RoundedRectangle(cornerRadius: 18))
+                                    }
+                            }
+                            .ignoresSafeArea()
+                            .accessibilityLabel("하루한문장 시작 중")
                         }
                     }
                 } else {
