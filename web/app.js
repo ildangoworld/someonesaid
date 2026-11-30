@@ -56,6 +56,8 @@ function paintQuote() {
   const q = quotes[index];
   for (const id of ['#save','#share-quote','#discuss','#lock-quote']) $(id).disabled = !q;
   $('.pager').hidden = quotes.length < 2;
+  $('#quote-author').textContent = q?.author || '';
+  $('#quote-author').hidden = !q?.author;
   if (!q) {
     $('#quote').textContent = '지금 공개된 문장이 없어요.';
     $('#lock-text').textContent = '새 문장을 기다리고 있어요.';

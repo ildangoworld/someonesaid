@@ -1,6 +1,12 @@
 import { assets, seeds } from './assets.mjs';
 
-const categories = ['용기', '성장', '위로', '확언'];
+const categories = submissionRules.categories;
+function validateQuoteText(text) {
+  const compact = text.normalize('NFKC').normalize('NFC').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
+  if (submissionRules.blockedTerms.some(term => compact.includes(term.normalize('NFKC').normalize('NFC')))) {
+    fail(400,'비속어나 공격적인 표현을 빼고 다시 적어 주세요.');
+  }
+}
 const encoder = new TextEncoder();
 const sessionAge = 30 * 86400;
 const quoteFields = ({id,text,author,category}) => ({id,text,author,category});
@@ -57,7 +63,7 @@ class Community {
   }
   async weeklyBoard(user) {
     const start = weekStart(dayNumber(kst()));
-    const quotes = await this.all(`SELECT q.id,q.text,q.author,q.day,
+    const quotes = await this.all(`SELECT q.id,q.text,q.author,q.category,q.day,
       COUNT(CASE WHEN v.value=1 THEN 1 END) AS up,
       COUNT(CASE WHEN v.value=-1 THEN 1 END) AS down,
       COALESCE(MAX(CASE WHEN v.user_id=? THEN v.value END),0) AS vote,
@@ -214,6 +220,15 @@ async function handle(request, env, url) {
   if (method === 'GET') {
     if (path === '/api/me') return json({user:publicUser(user)});
     if (path === '/api/weekly') return json(await db.weeklyBoard(user));
+    if (path === '/api/me/comments') {
+      requireUser();
+      const comments = await db.all(`SELECT c.id,c.text,c.created_at AS createdAt,c.quote_id AS quoteId,q.text AS quote,
+        (SELECT COUNT(*) FROM comment_votes WHERE comment_id=c.id AND value=1) AS up,
+        (SELECT COUNT(*) FROM comment_votes WHERE comment_id=c.id AND value=-1) AS down
+        FROM comments c JOIN quotes q ON q.id=c.quote_id
+        WHERE c.user_id=? AND q.hidden=0 ORDER BY c.created_at DESC,c.id LIMIT 100`,user.id);
+      return json({comments});
+    }
     if (path === '/api/me/submissions') {
       requireUser();
       const quotes = await db.all('SELECT * FROM quotes WHERE user_id=? ORDER BY day DESC',user.id);
@@ -279,8 +294,9 @@ async function handle(request, env, url) {
     if (path === '/api/admin/manage') { requireAdmin(); return json(await db.manage(body)); }
     if (path === '/api/quotes') {
       const text = clean(body.text,48,'문장을 한 줄로 1~48자 입력해 주세요.',true);
+      validateQuoteText(text);
       const id = random();
-      const result = await db.run('INSERT OR IGNORE INTO quotes(id,text,author,category,user_id,day) VALUES(?,?,?,?,?,?)',id,text,user.name,db.category(body.category),user.id,kst());
+      const result = await db.run('INSERT OR IGNORE INTO quotes(id,text,author,category,user_id,day) VALUES(?,?,?,?,?,?)',id,text,user.name,db.category(body.category ?? '명언'),user.id,kst());
       if (!result.meta.changes) fail(409,'문장은 하루에 한 번 올릴 수 있어요.');
       return json({id});
     }

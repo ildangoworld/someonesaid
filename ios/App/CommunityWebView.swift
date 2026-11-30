@@ -16,7 +16,8 @@ struct CommunityWebView: UIViewRepresentable {
         configuration.websiteDataStore = .default()
         configuration.userContentController.add(context.coordinator, name: "haruShare")
         configuration.userContentController.add(context.coordinator, name: "haruSave")
-        let browser = WKWebView(frame: .zero, configuration: configuration)
+        let browser = HaruSafeAreaWebView(frame: .zero, configuration: configuration)
+        browser.scrollView.contentInsetAdjustmentBehavior = .never
         browser.navigationDelegate = context.coordinator
         browser.allowsBackForwardNavigationGestures = true
         browser.scrollView.bounces = false
@@ -98,6 +99,7 @@ struct CommunityWebView: UIViewRepresentable {
         }
 
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+            (webView as? HaruSafeAreaWebView)?.syncSafeArea()
             reportFailure?(false)
         }
 
@@ -160,5 +162,24 @@ struct CommunityWebView: UIViewRepresentable {
             guard (error as? URLError)?.code != .cancelled else { return }
             reportFailure?(true)
         }
+    }
+}
+
+private final class HaruSafeAreaWebView: WKWebView {
+    private var lastInsets: UIEdgeInsets?
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        guard window?.safeAreaInsets != lastInsets else { return }
+        syncSafeArea()
+    }
+
+    func syncSafeArea() {
+        guard let insets = window?.safeAreaInsets else { return }
+        lastInsets = insets
+        evaluateJavaScript("""
+            document.documentElement.style.setProperty('--native-safe-top', '\(insets.top)px');
+            document.documentElement.style.setProperty('--native-safe-bottom', '\(insets.bottom)px');
+            """, completionHandler: nil)
     }
 }

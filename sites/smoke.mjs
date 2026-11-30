@@ -33,6 +33,8 @@ assert.equal((await call('/api/daily')).data.quotes.length,3);
 const reader = await submit('/api/signup',{name:'독자',password:'testpassword'});
 const operator = await submit('/api/signup',{name:'운영자',password:'testpassword'});
 assert.equal(reader.status,200);
+assert.equal((await submit('/api/quotes',{text:'씨. 발',category:'명언'},reader.session)).status,400);
+
 assert.equal((await call('/api/admin/dashboard',{session:reader.session})).status,403);
 assert.equal((await submit('/api/admin/claim',{key:env.HARU_ADMIN_KEY},operator.session)).status,200);
 const quote = await submit('/api/quotes',{text:'한 문장',category:'위로'},reader.session);
@@ -61,20 +63,21 @@ console.log('Sites Worker API and permission checks passed');
 
 const realNow = Date.now;
 try {
-  Date.now = () => Date.parse('2026-11-29T14:59:00Z');
+  Date.now = () => Date.parse('2030-01-06T14:59:00Z');
   const writer = await submit('/api/signup',{name:'주간 작성자',password:'testpassword'});
+  const voter = await submit('/api/signup',{name:'주간 투표자',password:'testpassword'});
   const first = await submit('/api/quotes',{text:'첫 번째 주간 문장',category:'위로'},writer.session);
-  const second = await submit('/api/quotes',{text:'두 번째 주간 문장',category:'위로'},operator.session);
-  await submit('/api/quotes/'+first.data.id+'/vote',{value:-1},operator.session);
+  const second = await submit('/api/quotes',{text:'두 번째 주간 문장',category:'위로'},voter.session);
+  await submit('/api/quotes/'+first.data.id+'/vote',{value:-1},voter.session);
   await submit('/api/quotes/'+second.data.id+'/vote',{value:1},writer.session);
   const board = await call('/api/weekly');
   assert.deepEqual(board.data.quotes.map(q=>q.id),[second.data.id,first.data.id]);
-  Date.now = () => Date.parse('2026-11-29T15:01:00Z');
+  Date.now = () => Date.parse('2030-01-06T15:01:00Z');
   assert.deepEqual((await call('/api/weekly')).data.quotes,[]);
   // A vote after Monday's rollover does not change the frozen selection.
   await submit('/api/quotes/'+second.data.id+'/vote',{value:-1},writer.session);
   assert.equal((await call('/api/daily')).data.quotes[0].id,second.data.id);
-  Date.now = () => Date.parse('2026-11-30T15:01:00Z');
+  Date.now = () => Date.parse('2030-01-07T15:01:00Z');
   assert.notEqual((await call('/api/daily')).data.quotes[0].id,second.data.id);
 } finally {
   Date.now = realNow;

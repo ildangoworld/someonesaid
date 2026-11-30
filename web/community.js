@@ -1,5 +1,6 @@
 import { icon } from './icons.js';
 
+const categories = fetch('/submission-rules.json').then(response => response.json()).then(rules => rules.categories).catch(() => ['명언']);
 const dateFormat = new Intl.DateTimeFormat('ko-KR', { dateStyle: 'medium' });
 const singleLineBreak = /[\r\n\v\f\u001c-\u001e\u0085\u2028\u2029]/u;
 
@@ -193,16 +194,21 @@ export function initCommunity({ shareQuote, onChange }) {
       composer.append(button('로그인하고 문장 쓰기','dialog-secondary',() =>
         openAuth({ after: () => { dialog.close(); openBoard(); } }),'feather'));
     } else {
-      const quote = control('input', 'community-quote', { type:'text', autocomplete:'off' });
+      const choices = await categories;
+      if (!active()) return;
+      const quote = control('input', 'community-quote', { type:'text', autocomplete:'off', placeholder:'나의 한 문장' });
+      const category = control('select','community-category');
+      for (const value of choices) category.append(element('option','',value));
+      category.value = '명언';
       const counter = element('span', 'dialog-hint', '0 / 48자');
       limitText(quote,48,'문장을 48자 이내로 적어 주세요.',counter);
       const {form,submit} = formFor({node:composer,error,active},'한 줄 올리기',async () => {
         const text = quote.value.normalize('NFC');
         if (!text.trim() || singleLineBreak.test(text)) throw new Error('문장을 한 줄로 적어 주세요.');
-        await request('/quotes','POST',{text:text.trim(),category:'위로'});
+        await request('/quotes','POST',{text:text.trim(),category:category.value});
         if (active()) await openBoard();
       });
-      form.append(field('나의 문장',quote,counter),submit);
+      form.append(field('카테고리',category),field('나의 문장',quote,counter),submit);
       composer.append(form,element('p','dialog-hint','공감을 받은 문장은 다음 주 오늘의 문장에 소개될 수 있어요.'));
     }
     try {
@@ -228,8 +234,10 @@ export function initCommunity({ shareQuote, onChange }) {
         async function loadRows() {
           // Preserve an unfinished draft while replacing only the ranked cards.
           const draft = composer.querySelector('input')?.value;
+          const chosen = composer.querySelector('select')?.value;
           await openBoard();
           const input = composer.querySelector('input');
+          if (chosen && composer.querySelector('select')) composer.querySelector('select').value = chosen;
           if (draft && input) {
             input.value = draft;
             input.dispatchEvent(new Event('input'));
@@ -239,7 +247,7 @@ export function initCommunity({ shareQuote, onChange }) {
         actions.append(voteButtons(quote,'quote',vote),comments);
         item.id = `week-${quote.id}`;
         item.tabIndex = -1;
-        item.append(element('blockquote','detail-quote',quote.text),element('p','detail-byline',quote.author),actions);
+        item.append(element('blockquote','detail-quote',quote.text),element('p','detail-byline',[quote.author,quote.category].filter(Boolean).join(' · ')),actions);
         list.append(item);
       }
     } catch (reason) {
@@ -341,20 +349,24 @@ export function initCommunity({ shareQuote, onChange }) {
     if (fromAdmin) quoteActions.append(button('신고 관리로 돌아가기', 'dialog-link', openAdmin, 'arrow-left'));
     const card = element('div', 'discussion-quote');
     card.append(element('blockquote', 'detail-quote', quote.text));
-    if (quote.author) card.append(element('p', 'detail-byline', quote.author));
+    if (quote.author || quote.category) card.append(element('p', 'detail-byline', [quote.author, quote.category].filter(Boolean).join(' · ')));
     screen.node.append(card, quoteActions);
 
     const comments = quote.comments ?? [];
     const commentHeader = element('div', 'comment-header');
-    const sortMenu = control('select', 'community-comment-sort', { required: false, className: 'comment-sort' });
-    sortMenu.setAttribute('aria-label', '댓글 정렬');
-    for (const [key, label] of [['best', '공감순'], ['latest', '최신순']]) {
-      const option = element('option', '', label);
-      option.value = key;
-      sortMenu.append(option);
+    const sortButtons = element('div','comment-sort-tabs');
+    sortButtons.setAttribute('role','group');
+    sortButtons.setAttribute('aria-label','댓글 정렬');
+    for (const [key, label] of [['best','공감순'],['latest','최신순']]) {
+      const option = button(label,'comment-sort-tab',() => {
+        sort = key;
+        for (const item of sortButtons.children) item.setAttribute('aria-pressed',String(item === option));
+        renderComments();
+      });
+      option.setAttribute('aria-pressed',String(sort === key));
+      sortButtons.append(option);
     }
-    sortMenu.value = sort;
-    commentHeader.append(element('h3', '', '댓글'), sortMenu);
+    commentHeader.append(element('h3','','댓글'), sortButtons);
     const list = element('div', 'comment-list');
     const newestFirst = (a, b) => (Date.parse(b.createdAt) || 0) - (Date.parse(a.createdAt) || 0)
       || String(b.createdAt ?? '').localeCompare(a.createdAt ?? '')
@@ -381,10 +393,6 @@ export function initCommunity({ shareQuote, onChange }) {
         list.append(card);
       }
     }
-    sortMenu.addEventListener('change', () => {
-      sort = sortMenu.value;
-      renderComments();
-    });
     renderComments();
     screen.node.append(commentHeader, list);
     if (user) {
@@ -396,6 +404,9 @@ export function initCommunity({ shareQuote, onChange }) {
         await request(`${path}/comments`, 'POST', { text: comment.value.trim() });
         if (screen.active()) await back({ notice: '댓글을 남겼어요.', focus: comment.id, draft: '' });
       });
+      form.classList.add('thread-composer');
+      comment.rows = 2;
+      comment.placeholder = '댓글을 남겨 주세요';
       form.append(field('댓글 남기기', comment, counter), submit);
       screen.node.append(form);
     } else {
@@ -430,6 +441,24 @@ export function initCommunity({ shareQuote, onChange }) {
     if (screen.active()) screen.node.append(button('내 계정으로', 'dialog-secondary', openAccount));
   }
 
+  async function openCommentHistory() {
+    const screen = view('내 계정','내가 쓴 댓글');
+    try {
+      const {comments} = await request('/me/comments');
+      if (!screen.active()) return;
+      if (!comments.length) screen.node.append(element('p','dialog-copy','아직 쓴 댓글이 없어요.'));
+      for (const comment of comments) {
+        const card = element('article','comment-card');
+        card.append(element('p','detail-byline',comment.quote),
+          element('p','comment-text',comment.text),
+          element('p','detail-byline',`좋아요 ${comment.up} · 싫어요 ${comment.down}`),
+          button('문장과 댓글 보기','dialog-link',() => openDetail(comment.quoteId),'message'));
+        screen.node.append(card);
+      }
+    } catch (error) { if (screen.active()) errorTo(screen.error,error); }
+    if (screen.active()) screen.node.append(button('내 계정으로','dialog-secondary',openAccount));
+  }
+
   function openAccount() {
     if (!user) return openAuth();
     const screen = view('내 계정', user.name);
@@ -439,7 +468,8 @@ export function initCommunity({ shareQuote, onChange }) {
       setUser(null);
       if (screen.active()) dialog.close();
     })));
-    actions.prepend(button('내가 올린 문장', 'dialog-secondary', openHistory, 'book'));
+    actions.prepend(button('내가 올린 문장', 'dialog-secondary', openHistory, 'book'),
+      button('내가 쓴 댓글','dialog-secondary',openCommentHistory,'message'));
     if (user.admin) {
       const admin = element('a', 'dialog-secondary', '관리자 대시보드');
       admin.href = '/admin';

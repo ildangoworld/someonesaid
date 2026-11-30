@@ -86,12 +86,16 @@ export function initCardTools(currentQuote) {
   const title = document.querySelector('#reader-options-title');
   const body = document.querySelector('#reader-options-body');
   const status = document.querySelector('#reader-options-status');
-  let photo = fromStorage(photoKey);
-  if (!photo?.startsWith('data:image/jpeg;base64,')) photo = null;
   let presentation = 0;
-  const custom = () => ({id:'photo',label:'내 사진',color:'#253b37',ink:'#fffaf0',image:photo});
+  const slots = Array.from({length:5}, (_,i) => {
+    const id = 'photo-' + (i+1);
+    const saved = fromStorage(photoKey + '.' + id) || (i === 0 ? fromStorage(photoKey) : null);
+    return {id, label:'내 사진 ' + (i+1), color:'#253b37', ink:'#fffaf0',
+      image:saved?.startsWith('data:image/jpeg;base64,') ? saved : null};
+  });
   const selected = fromStorage(preferenceKey);
-  let theme = (selected === 'photo' && photo ? custom() : themes.find(t => t.id === selected)) || themes.find(t => t.id === 'dusk');
+  let theme = [...themes,...slots.filter(slot => slot.image)]
+    .find(option => option.id === (selected === 'photo' ? 'photo-1' : selected)) || themes.find(t => t.id === 'dusk');
   function apply(next) {
     theme = next;
     card.style.setProperty('--card-color',theme.color);
@@ -105,44 +109,71 @@ export function initCardTools(currentQuote) {
     title.textContent = label;
     body.replaceChildren();
     status.textContent = '';
+    title.tabIndex = -1;
     dialog.showModal();
+    title.focus({preventScroll:true});
   }
   apply(theme);
   document.querySelector('#themes').onclick = () => {
     show('배경');
+    const request = presentation;
     const grid = document.createElement('div');
     grid.className = 'theme-grid';
-    for (const option of [...themes,...(photo ? [custom()] : [])]) {
-      const button = action(option.label,() => { apply(option); dialog.close(); });
-      button.style.setProperty('--swatch',option.color);
-      button.style.color = option.ink;
-      if (option.image) button.style.backgroundImage = 'linear-gradient(#0009,#0009),url("'+option.image+'")';
-      button.setAttribute('aria-pressed',String(option.id === theme.id));
-      grid.append(button);
-    }
     const picker = document.createElement('input');
     picker.type = 'file';
     picker.accept = 'image/*';
     picker.hidden = true;
+    let pending;
+    function pick(slot) {
+      pending = slot;
+      picker.value = '';
+      picker.click();
+    }
     picker.onchange = async () => {
       const file = picker.files[0];
-      if (!file) return;
+      const slot = pending;
+      if (!file || !slot) return;
       const url = URL.createObjectURL(file);
       try {
         const image = await loadImage(url);
         const canvas = document.createElement('canvas');
-        canvas.width = 900;
-        canvas.height = 1125;
-        cover(canvas.getContext('2d'),image,900,1125);
-        photo = canvas.toDataURL('image/jpeg',.85);
-        localStorage.setItem(photoKey,photo);
-        apply(custom());
+        canvas.width = 720;
+        canvas.height = 900;
+        cover(canvas.getContext('2d'),image,720,900);
+        const data = canvas.toDataURL('image/jpeg',.78);
+        if (!dialog.open || request !== presentation) return;
+        localStorage.setItem(photoKey + '.' + slot.id,data);
+        slot.image = data;
+        apply(slot);
         dialog.close();
       } catch {
-        status.textContent = '사진을 저장하지 못했어요. 다른 사진을 골라 주세요.';
+        if (request === presentation) status.textContent = '사진을 저장하지 못했어요. 다른 사진을 골라 주세요.';
       } finally { URL.revokeObjectURL(url); }
     };
-    body.append(grid,action('사진 선택',() => picker.click()),picker);
+    for (const option of [...themes,...slots]) {
+      const tile = document.createElement('div');
+      tile.className = 'theme-tile';
+      const empty = !option.image && slots.includes(option);
+      const button = action(option.label,() => {
+        if (empty) pick(option);
+        else { apply(option); dialog.close(); }
+      });
+      button.classList.add('theme-choice');
+      button.style.setProperty('--swatch',empty ? '#edf0ea' : option.color);
+      button.style.color = empty ? '#26362b' : option.ink;
+      if (option.image) button.style.backgroundImage = 'linear-gradient(#0009,#0009),url("'+option.image+'")';
+      if (empty) button.setAttribute('aria-label',option.label+' 추가');
+      else button.setAttribute('aria-pressed',String(option.id === theme.id));
+      tile.append(button);
+      if (option.image && slots.includes(option)) {
+        const replace = action('교체',() => pick(option));
+        replace.classList.add('theme-replace');
+        replace.setAttribute('aria-label',option.label+' 교체');
+        tile.append(replace);
+      }
+      grid.append(tile);
+    }
+    body.append(grid,picker);
   };
   async function shareQuote(quote) {
     if (!quote) return;

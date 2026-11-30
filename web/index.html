@@ -18,7 +18,7 @@
     <section id="today" aria-label="오늘의 문장">
       <article class="hero immersive">
         <div class="hero-art" aria-hidden="true"></div>
-        <div class="text-block"><blockquote id="quote" aria-live="polite">문장을 불러오는 중이에요.</blockquote></div>
+        <div class="text-block"><blockquote id="quote" aria-live="polite">문장을 불러오는 중이에요.</blockquote><p id="quote-author" hidden></p></div>
         <div class="hero-foot">
           <div class="reader-tools" role="group" aria-label="문장 도구">
             <button class="round" id="themes" aria-label="배경 선택"><i data-icon="widgets"></i></button>
@@ -36,12 +36,12 @@
       </article>
     </section>
     <section id="write" hidden aria-label="나의 한 문장 공유하기">
-      <div id="weekly-composer"></div>
       <section class="weekly-board" aria-labelledby="weekly-heading">
         <h2 id="weekly-heading">이번 주의 문장</h2>
         <p class="dialog-hint" id="weekly-period"></p>
         <div id="weekly-list" aria-live="polite"></div>
       </section>
+      <div id="weekly-composer"></div>
     </section>
     <section id="saved" hidden aria-label="보관한 문장"><div id="saved-list"></div></section>
     <section id="profile" hidden aria-label="내 정보">
