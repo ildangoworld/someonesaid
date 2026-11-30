@@ -109,6 +109,7 @@ export function initCommunity({ navigate, shareQuote, onChange }) {
 
   function view(eyebrow, title, description, fullScreen = false) {
     dialog.classList.toggle('quote-discussion', fullScreen);
+    dialog.querySelector('.discussion-header').hidden = !fullScreen;
     const version = ++viewVersion;
     const node = element('section', 'dialog-view');
     const heading = element('h2', 'dialog-title', title);
@@ -197,6 +198,14 @@ export function initCommunity({ navigate, shareQuote, onChange }) {
     control.innerHTML = icon('send',20);
   }
 
+  function bindSendButton(input, submit) {
+    const update = () => {
+      submit.disabled = !input.value.trim() || !input.validity.valid;
+    };
+    input.addEventListener('input', update);
+    update();
+  }
+
   let boardVersion = 0;
   let boardPeriod = 'week';
   let boardOrder = 'popular';
@@ -229,7 +238,7 @@ export function initCommunity({ navigate, shareQuote, onChange }) {
       const quote = control('input', 'community-quote', { type:'text', autocomplete:'off', placeholder:'나의 한 문장', value:draftText || '' });
       const category = control('select','community-category');
       for (const value of choices) category.append(element('option','',value));
-      category.value = draftCategory || '명언';
+      category.value = choices.includes(draftCategory) ? draftCategory : choices[0];
       const counter = element('span', 'dialog-hint', '0 / 48자');
       limitText(quote,48,'문장을 48자 이내로 적어 주세요.',counter);
       const {form,submit} = formFor({node:composer,error,active},'한 줄 올리기',async () => {
@@ -240,11 +249,14 @@ export function initCommunity({ navigate, shareQuote, onChange }) {
       });
       form.classList.add('compact-composer');
       iconSubmit(submit,'한 줄 올리기');
-      const meta = element('p','composer-meta',user.name + ' · 최대 48자');
-      const categoryField = field('카테고리',category);
-      categoryField.classList.add('composer-options');
-      const guidance = element('p','composer-meta dialog-hint','공감을 받은 문장은 오늘의 문장에 소개될 수 있어요.');
-      form.append(meta,categoryField,guidance,field('나의 문장',quote,counter),submit);
+      const categoryField = field('카테고리', category);
+      categoryField.classList.add('composer-category');
+      categoryField.insertAdjacentHTML('afterbegin', icon('tag', 16));
+      const editor = field('나의 문장', quote, counter);
+      const toolbar = element('div', 'composer-toolbar');
+      toolbar.append(categoryField, counter, submit);
+      form.append(element('p', 'composer-meta', user.name), editor, toolbar);
+      bindSendButton(quote, submit);
       composer.append(form);
     }
     try {
@@ -337,7 +349,7 @@ export function initCommunity({ navigate, shareQuote, onChange }) {
 
   async function openDetail(id, { sort = 'best', notice = '', focus = '', fromAdmin = false, failure = '', draft = '' } = {}) {
     const path = `/quotes/${encodeURIComponent(id)}`;
-    const screen = view('', '문장과 댓글', null, true);
+    const screen = view('', '댓글', null, true);
     const loading = element('p', 'dialog-copy', '문장을 불러오는 중이에요.');
     loading.setAttribute('role', 'status');
     screen.node.append(loading);
@@ -414,7 +426,7 @@ export function initCommunity({ navigate, shareQuote, onChange }) {
       option.setAttribute('aria-pressed',String(sort === key));
       sortButtons.append(option);
     }
-    commentHeader.append(element('h3','','댓글'), sortButtons);
+    commentHeader.append(sortButtons);
     const list = element('div', 'comment-list');
     const newestFirst = (a, b) => (Date.parse(b.createdAt) || 0) - (Date.parse(a.createdAt) || 0)
       || String(b.createdAt ?? '').localeCompare(a.createdAt ?? '')
@@ -450,17 +462,27 @@ export function initCommunity({ navigate, shareQuote, onChange }) {
       const { form, submit } = formFor(screen, '댓글 쓰기', async () => {
         if (!comment.value.trim()) throw new Error('댓글을 입력해 주세요.');
         await request(`${path}/comments`, 'POST', { text: comment.value.trim() });
-        if (screen.active()) await back({ notice: '댓글을 남겼어요.', focus: comment.id, draft: '' });
+        if (screen.active()) await back({ notice: '댓글을 남겼어요.', draft: '' });
       });
       form.classList.add('thread-composer','compact-composer');
       iconSubmit(submit,'댓글 쓰기');
       comment.rows = 2;
       comment.placeholder = '댓글을 남겨 주세요';
-      form.append(element('p','composer-meta',user.name + ' · 최대 400자'),field('댓글 남기기', comment, counter), submit);
+      comment.addEventListener('focus', () => { comment.placeholder = '문장에 대한 생각을 남겨 주세요'; });
+      comment.addEventListener('blur', () => { comment.placeholder = '댓글을 남겨 주세요'; });
+      const editor = field('댓글 남기기', comment, counter);
+      const toolbar = element('div', 'composer-toolbar');
+      toolbar.append(counter, submit);
+      form.append(element('p', 'composer-meta', user.name), editor, toolbar);
+      bindSendButton(comment, submit);
       screen.node.append(form);
     } else {
       const returnToComment = () => back({ focus: 'community-comment' });
-      screen.node.append(button('로그인하고 댓글 쓰기', 'dialog-link comment-login', () => openAuth({ after: returnToComment, back: () => back() }), 'message'));
+      const login = button('댓글을 남겨 주세요', 'comment-login', () => openAuth({
+        after: returnToComment, back: () => back(),
+      }), 'message');
+      login.setAttribute('aria-label', '로그인하고 댓글 쓰기');
+      screen.node.append(login);
     }
     if (focus) document.getElementById(focus)?.focus();
   }

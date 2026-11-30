@@ -28,7 +28,6 @@ struct CommunityWebView: UIViewRepresentable {
         let browser = HaruSafeAreaWebView(frame: .zero, configuration: configuration)
         browser.scrollView.contentInsetAdjustmentBehavior = .never
         browser.navigationDelegate = context.coordinator
-        browser.allowsBackForwardNavigationGestures = true
         browser.scrollView.bounces = false
         browser.scrollView.bouncesZoom = false
         browser.scrollView.minimumZoomScale = 1

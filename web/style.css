@@ -741,3 +741,92 @@ html:has(.reader-app), .reader-app {
 }
 .quote-discussion .comment-card,.weekly-item .dialog-actions { gap: .25rem; }
 .weekly-item .vote-button,.quote-discussion .comment-card .vote-button { min-height: 44px; padding: 0 .45rem; }
+
+/* Keep the card outline visible around its full perimeter. */
+.reader-app .saved-item .quote-row { background: transparent; }
+
+.discussion-header:not([hidden]) {
+  position: absolute;
+  inset: var(--reader-safe-top) 0 auto;
+  display: grid;
+  place-items: center;
+  min-height: 3.5rem;
+  padding-inline: 4rem;
+  font-weight: 700;
+}
+.discussion-scroll { --discussion-gutter: 1.25rem; }
+.quote-discussion .comment-header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: block;
+  margin: 0 calc(-1 * var(--discussion-gutter));
+  padding: 0;
+  border-block: 1px solid var(--line);
+  background: var(--surface);
+}
+.quote-discussion .comment-sort-tabs { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
+.quote-discussion .comment-sort-tab { min-height: 44px; border-radius: 0; }
+
+.reader-app .thread-composer { background: var(--surface); }
+.reader-app :is(.thread-composer,#weekly-composer .compact-composer) {
+  grid-template-columns: minmax(0,1fr) auto;
+  align-items: center;
+  gap: .25rem .5rem;
+}
+.reader-app :is(.thread-composer,#weekly-composer .compact-composer) .dialog-field:not(.composer-category) { min-width: 0; }
+.reader-app :is(.thread-composer,#weekly-composer .compact-composer) :is(input,textarea) {
+  display: block;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 1.5rem;
+}
+.reader-app .composer-toolbar { display: flex; align-items: center; justify-content: flex-end; gap: .5rem; }
+.reader-app .composer-toolbar .composer-send {
+  background: var(--green);
+  color: var(--surface);
+  border-radius: 50%;
+}
+.reader-app .composer-send:disabled { opacity: .38; }
+.reader-app .composer-category {
+  position: relative;
+  display: flex;
+  align-items: center;
+  margin-inline-end: auto;
+}
+.reader-app .composer-category svg { position: absolute; left: .6rem; pointer-events: none; }
+.reader-app .composer-category select {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 1.25rem;
+  padding-inline: 1.9rem .55rem;
+}
+.reader-app :is(.thread-composer,#weekly-composer .compact-composer):is(:focus-within,:has(input:not(:placeholder-shown)),:has(textarea:not(:placeholder-shown))) {
+  grid-template-columns: minmax(0,1fr);
+  border: 1px solid var(--line);
+  border-radius: 1.35rem;
+  padding: .6rem .75rem;
+  margin-block-end: .5rem;
+}
+.reader-app :is(.thread-composer,#weekly-composer .compact-composer):is(:focus-within,:has(input:not(:placeholder-shown)),:has(textarea:not(:placeholder-shown))) :is(input,textarea) {
+  padding-inline: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+}
+.reader-app .quote-discussion .discussion-scroll { overflow-x: hidden; margin-inline: calc(-1 * var(--discussion-gutter)); padding-inline: var(--discussion-gutter); }
+.quote-discussion #dialog-content { padding-inline: 1.25rem; }
+
+.reader-app .quote-discussion .comment-login {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: .5rem;
+  min-height: 44px;
+  margin-block: .5rem;
+  padding-inline: .8rem;
+  border: 1px solid var(--line);
+  border-radius: 1.5rem;
+  background: var(--paper);
+  color: var(--muted);
+}
