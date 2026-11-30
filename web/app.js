@@ -147,7 +147,7 @@ function currentScreen() {
 }
 function go(next) {
   const hash = next === 'today' ? '' : '#' + next;
-  if (location.hash !== hash) history.pushState(null,'',location.pathname + location.search + hash);
+  if (location.hash !== hash) history.pushState({ readerPrevious: page },'',location.pathname + location.search + hash);
   navigate(next);
 }
 function navigate(next, focus = true) {
@@ -214,21 +214,44 @@ window.visualViewport?.addEventListener('resize',syncKeyboardViewport);
 window.visualViewport?.addEventListener('scroll',syncKeyboardViewport);
 
 let touchStart;
-const reader = $('.immersive');
-reader.addEventListener('touchstart', (event) => {
-  if (event.touches.length !== 1 || event.target.closest('button')) { touchStart = null; return; }
-  const point = event.touches[0];
-  touchStart = {x:point.clientX,y:point.clientY};
-}, {passive:true});
-reader.addEventListener('touchend', (event) => {
-  if (!touchStart) return;
-  const point = event.changedTouches[0];
-  const dx = point.clientX - touchStart.x;
-  const dy = point.clientY - touchStart.y;
+document.addEventListener('touchstart', (event) => {
   touchStart = null;
-  if (Math.abs(dx) >= 44 && Math.abs(dx) > Math.abs(dy) * 1.5) selectQuote(index + (dx < 0 ? 1 : -1));
+  if (event.touches.length !== 1 || event.target.closest('input, textarea, select, [contenteditable]')) return;
+  const point = event.touches[0];
+  const dialogs = [...document.querySelectorAll('dialog[open]')];
+  const modal = event.target.closest('dialog[open]') ?? dialogs.at(-1);
+  touchStart = {
+    x: point.clientX, y: point.clientY, modal,
+    reader: !!event.target.closest('.immersive') && !event.target.closest('button'),
+  };
 }, {passive:true});
-reader.addEventListener('touchcancel', () => { touchStart = null; });
+
+document.addEventListener('touchend', (event) => {
+  const start = touchStart;
+  touchStart = null;
+  if (!start || event.touches.length || window.visualViewport?.scale > 1.05) return;
+  const point = event.changedTouches[0];
+  const dx = point.clientX - start.x;
+  const dy = point.clientY - start.y;
+  if (Math.abs(dx) <= Math.abs(dy) * 1.5) return;
+  if (dx >= 75 && start.modal?.open) {
+    start.modal.close();
+    return;
+  }
+  if (start.modal) return;
+  if (dx >= 75 && page !== 'today') {
+    if (history.state?.readerPrevious) {
+      history.back();
+    } else {
+      const next = $('#screen-heading button').dataset.page;
+      history.replaceState(null, '', location.pathname + location.search + (next === 'today' ? '' : '#' + next));
+      navigate(next);
+    }
+    return;
+  }
+  if (start.reader && Math.abs(dx) >= 44) selectQuote(index + (dx < 0 ? 1 : -1));
+}, {passive:true});
+document.addEventListener('touchcancel', () => { touchStart = null; });
 
 $('#save').onclick = () => {
   const q = quotes[index]; if (!q) return;
@@ -238,7 +261,7 @@ $('#save').onclick = () => {
   }
 };
 $('#community-dialog').addEventListener('close', () => {
-  if (/^\/q\//.test(location.pathname)) history.replaceState(null,'','/' + location.hash);
+  if (/^\/q\//.test(location.pathname)) history.replaceState(history.state,'','/' + location.hash);
   loadDaily();
   if (page === 'saved') paintSaved();
   if (page === 'write') community.openBoard();
