@@ -61,18 +61,21 @@ class Community {
     if (existing) return;
     await this.db.batch(seeds.map(q => this.statement('INSERT OR IGNORE INTO quotes(id,text,author,category) VALUES(?,?,?,?)',q.id,q.text,q.author,q.category)));
   }
-  async weeklyBoard(user) {
-    const start = weekStart(dayNumber(kst()));
+  async weeklyBoard(user,period,sort) {
+    const today = kst();
+    const monday = dateAt(weekStart(dayNumber(today)));
+    const start = period === 'month' ? today.slice(0,7)+'-01' : period === 'all' ? '0001-01-01' : monday;
+    const order = sort === 'latest' ? 'q.day DESC,q.rowid DESC' : '(up-down) DESC,q.day,q.rowid';
     const quotes = await this.all(`SELECT q.id,q.text,q.author,q.category,q.day,
       COUNT(CASE WHEN v.value=1 THEN 1 END) AS up,
       COUNT(CASE WHEN v.value=-1 THEN 1 END) AS down,
       COALESCE(MAX(CASE WHEN v.user_id=? THEN v.value END),0) AS vote,
       (SELECT COUNT(*) FROM comments WHERE quote_id=q.id) AS comments
       FROM quotes q LEFT JOIN quote_votes v ON v.quote_id=q.id
-      WHERE q.user_id IS NOT NULL AND q.hidden=0 AND q.day>=? AND q.day<?
-      GROUP BY q.id ORDER BY (up-down) DESC,q.day,q.rowid LIMIT 100`,
-      user?.id ?? null,dateAt(start),dateAt(start+7));
-    return {quotes,start:dateAt(start),end:dateAt(start+6)};
+      WHERE q.user_id IS NOT NULL AND q.hidden=0 AND q.day BETWEEN ? AND ?
+      GROUP BY q.id ORDER BY ${order} LIMIT 100`,
+      user?.id ?? null,start,today);
+    return {quotes};
   }
   async weeklySlate(day) {
     const start = weekStart(day);
@@ -81,11 +84,20 @@ class Community {
     if (existing) return JSON.parse(existing.ids);
     if (start > weekStart(dayNumber(kst()))) return [];
     await this.run(`INSERT OR IGNORE INTO daily(day,ids)
-      SELECT ?,json_group_array(id) FROM (
+      WITH candidates AS (
         SELECT q.id FROM quotes q JOIN quote_votes v ON v.quote_id=q.id
-        WHERE q.user_id IS NOT NULL AND q.hidden=0 AND q.day>=? AND q.day<?
-        GROUP BY q.id HAVING SUM(v.value)>0 ORDER BY SUM(v.value) DESC,q.day,q.rowid LIMIT 7
-      )`,key,dateAt(start-7),dateAt(start));
+        WHERE q.user_id IS NOT NULL AND q.hidden=0 AND q.day<?
+        GROUP BY q.id HAVING SUM(v.value)>0
+        ORDER BY SUM(v.value) DESC,COUNT(CASE WHEN v.value=1 THEN 1 END) DESC,q.id LIMIT 50
+      ), exposure AS (
+        SELECT json_extract(ids,'$[0]') AS id,MAX(day) AS last_day FROM daily
+        WHERE length(day)=10 AND day<? GROUP BY id
+      )
+      SELECT ?,json_group_array(id) FROM (
+        SELECT c.id FROM candidates c LEFT JOIN exposure e ON e.id=c.id
+        WHERE e.last_day IS NULL OR e.last_day<?
+        ORDER BY e.last_day ASC,random() LIMIT 7
+      )`,dateAt(start),dateAt(start),key,dateAt(start-28));
     return JSON.parse((await this.first('SELECT ids FROM daily WHERE day=?',key)).ids);
   }
   async daily(date) {
@@ -200,6 +212,16 @@ async function ensureInitialSchema(db) {
 async function handle(request, env, url) {
   const path = url.pathname;
   const method = request.method;
+  if (method === 'GET' && path === '/api/share-info') {
+    let download = null;
+    try {
+      const configured = new URL(env.HARU_APP_DOWNLOAD_URL);
+      if (configured.protocol === 'https:' && ['apps.apple.com','testflight.apple.com','play.google.com'].includes(configured.hostname)) {
+        download = configured.href;
+      }
+    } catch {}
+    return json({download});
+  }
   await ensureInitialSchema(env.DB);
   const db = new Community(env.DB);
   if (method === 'GET' && (path === '/api/daily' || path === '/seeds.json')) {
@@ -226,7 +248,7 @@ async function handle(request, env, url) {
       }
       return json({user:publicUser(user)});
     }
-    if (path === '/api/weekly') return json(await db.weeklyBoard(user));
+    if (path === '/api/weekly') return json(await db.weeklyBoard(user,url.searchParams.get('period'),url.searchParams.get('sort')));
     if (path === '/api/me/comments') {
       requireUser();
       const comments = await db.all(`SELECT c.id,c.text,c.created_at AS createdAt,c.quote_id AS quoteId,q.text AS quote,

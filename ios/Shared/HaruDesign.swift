@@ -2,11 +2,11 @@ import SwiftUI
 import UIKit
 
 enum HaruDesign {
-    static let paper = adaptive(light: 0xF7F5F0, dark: 0x171816)
-    static let surface = adaptive(light: 0xFFFFFF, dark: 0x222320)
-    static let ink = adaptive(light: 0x20211F, dark: 0xF2F1EC)
-    static let muted = adaptive(light: 0x686B66, dark: 0xA9ACA5)
-    static let accent = adaptive(light: 0x955018, dark: 0xE6A25E)
+    static let paper = adaptive(light: 0xF4F6F8, dark: 0x11171D)
+    static let surface = adaptive(light: 0xFFFFFF, dark: 0x1B242D)
+    static let ink = adaptive(light: 0x18232C, dark: 0xF0F5F9)
+    static let muted = adaptive(light: 0x526473, dark: 0xB3C4D0)
+    static let accent = adaptive(light: 0x15786A, dark: 0x94E2CD)
 
     private static func adaptive(light: UInt32, dark: UInt32) -> Color {
         Color(uiColor: UIColor { traits in

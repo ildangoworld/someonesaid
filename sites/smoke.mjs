@@ -97,6 +97,9 @@ try {
   assert.equal((await call('/api/daily')).data.quotes[0].id,second.data.id);
   Date.now = () => Date.parse('2030-01-07T15:01:00Z');
   assert.notEqual((await call('/api/daily')).data.quotes[0].id,second.data.id);
+  Date.now = () => Date.parse('2030-01-13T15:01:00Z');
+  assert.notEqual((await call('/api/daily')).data.quotes[0].id,second.data.id);
+  assert.ok((await call('/api/weekly?period=all&sort=latest')).data.quotes.some(q=>q.id===second.data.id));
 } finally {
   Date.now = realNow;
 }

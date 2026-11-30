@@ -15,6 +15,7 @@ struct CommunityWebView: UIViewRepresentable {
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = .default()
         configuration.userContentController.add(context.coordinator, name: "haruShare")
+        configuration.userContentController.add(context.coordinator, name: "haruShareCard")
         configuration.userContentController.add(context.coordinator, name: "haruSave")
         let browser = HaruSafeAreaWebView(frame: .zero, configuration: configuration)
         browser.scrollView.contentInsetAdjustmentBehavior = .never
@@ -38,6 +39,7 @@ struct CommunityWebView: UIViewRepresentable {
 
     static func dismantleUIView(_ browser: WKWebView, coordinator: Coordinator) {
         browser.configuration.userContentController.removeScriptMessageHandler(forName: "haruShare")
+        browser.configuration.userContentController.removeScriptMessageHandler(forName: "haruShareCard")
         browser.configuration.userContentController.removeScriptMessageHandler(forName: "haruSave")
     }
 
@@ -116,10 +118,11 @@ struct CommunityWebView: UIViewRepresentable {
         }
 
         func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+            let card = message.body as? [String: String]
             guard message.frameInfo.isMainFrame,
                   let sender = message.frameInfo.request.url,
                   ServerAddress.contains(sender, origin: origin),
-                  let payload = message.body as? String, payload.utf8.count <= 5_000_000,
+                  let payload = (message.body as? String) ?? card?["payload"], payload.utf8.count <= 5_000_000,
                   let data = Data(base64Encoded: payload), let image = UIImage(data: data),
                   let browser = message.webView,
                   let root = browser.window?.rootViewController else { return }
@@ -150,7 +153,11 @@ struct CommunityWebView: UIViewRepresentable {
                 }
                 return
             }
-            let sheet = UIActivityViewController(activityItems: [image], applicationActivities: nil)
+            var items: [Any] = [image]
+            if message.name == "haruShareCard", let text = card?["text"], text.utf8.count <= 1024 {
+                items.append(text)
+            }
+            let sheet = UIActivityViewController(activityItems: items, applicationActivities: nil)
             sheet.popoverPresentationController?.sourceView = browser
             sheet.popoverPresentationController?.sourceRect = CGRect(
                 x: browser.bounds.midX, y: browser.bounds.midY, width: 1, height: 1

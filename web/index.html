@@ -37,20 +37,23 @@
     </section>
     <section id="write" hidden aria-label="나의 한 문장 공유하기">
       <section class="weekly-board" aria-labelledby="weekly-heading">
-        <h2 id="weekly-heading">이번 주의 문장</h2>
-        <p class="dialog-hint" id="weekly-period"></p>
+        <h2 id="weekly-heading" class="visually-hidden">문장 게시판</h2>
+        <div id="board-period" class="board-tabs" role="group" aria-label="기간">
+          <button data-period="week" aria-pressed="true">주간</button><button data-period="month" aria-pressed="false">월간</button><button data-period="all" aria-pressed="false">전체</button>
+        </div>
+        <div id="board-order" class="board-order" role="group" aria-label="정렬">
+          <button data-order="popular" aria-pressed="true">인기순</button><button data-order="latest" aria-pressed="false">최신순</button>
+        </div>
         <div id="weekly-list" aria-live="polite"></div>
       </section>
       <div id="weekly-composer"></div>
     </section>
     <section id="saved" hidden aria-label="보관한 문장"><div id="saved-list"></div></section>
     <section id="profile" hidden aria-label="내 정보">
-      <div class="profile-card">
-        <p id="profile-name">로그인하면 내 문장과 반응을 볼 수 있어요.</p>
-        <button id="account" class="dialog-primary"><span>로그인</span></button>
-      </div>
-      <div class="profile-card">
-        <button id="widget-guide" class="guide"><span>위젯 설정</span><i data-icon="chevron-right"></i></button>
+      <p id="profile-name" class="profile-name"></p>
+      <div id="account-menu" class="profile-list"></div>
+      <div class="profile-list">
+        <button id="widget-guide" class="profile-row"><i data-icon="widgets"></i><span>위젯 설정</span><i data-icon="chevron-right"></i></button>
       </div>
     </section>
     <section id="widget" hidden aria-label="위젯 추가 안내">
@@ -73,9 +76,11 @@
   </main>
   <dialog id="community-dialog"><button class="dialog-close round" data-close aria-label="닫기"><i data-icon="x"></i></button><div id="dialog-content"></div></dialog>
 <dialog id="reader-options" aria-labelledby="reader-options-title">
-  <form method="dialog"><button class="dialog-close round" aria-label="닫기"><i data-icon="x"></i></button></form>
-  <div class="reader-options-content">
+  <header class="reader-options-header">
     <h2 id="reader-options-title"></h2>
+    <form method="dialog"><button class="round" aria-label="닫기"><i data-icon="x"></i></button></form>
+  </header>
+  <div class="reader-options-content">
     <div id="reader-options-body"></div>
     <p id="reader-options-status" role="status"></p>
   </div>

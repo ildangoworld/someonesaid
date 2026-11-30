@@ -20,8 +20,7 @@ const community = initCommunity({ shareQuote: (quote) => shareCard(quote), onCha
   const changed = currentUser?.name !== user?.name;
   currentUser = user;
   if (changed && page === 'write' && !$('#community-dialog').open) community.openBoard();
-  $('#account span').textContent = user ? '계정 관리' : '로그인';
-  $('#profile-name').textContent = user?.name || '로그인하면 내 문장과 반응을 볼 수 있어요.';
+  community.renderAccount();
 } });
 
 function make(tag, className, text) {
@@ -217,7 +216,6 @@ $('#save').onclick = () => {
     showToast(included ? '보관함에서 뺐어요.' : '보관함에 담았어요.');
   }
 };
-$('#account').onclick = () => currentUser ? community.openAccount() : community.openAuth();
 $('#community-dialog').addEventListener('close', () => {
   if (/^\/q\//.test(location.pathname)) history.replaceState(null,'','/' + location.hash);
   loadDaily();
@@ -231,6 +229,7 @@ clockTick();
 setInterval(clockTick, 15000);
 platform(/Android/.test(navigator.userAgent) ? 'android' : 'ios');
 const shareCard = initCardTools(() => quotes[index]);
+community.renderAccount();
 navigate(currentScreen(), false);
 window.addEventListener('popstate', () => navigate(currentScreen()));
 loadDaily();

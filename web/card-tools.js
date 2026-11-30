@@ -1,11 +1,12 @@
 import { icon } from './icons.js';
 
 const themes = [
-  {id:'paper',label:'종이',color:'#f4f0e8',ink:'#292b28'},
+  {id:'paper',label:'종이',color:'#f4f6f8',ink:'#18232c'},
   {id:'sage',label:'연녹색',color:'#dce5d9',ink:'#26362b'},
   {id:'night',label:'밤',color:'#253b37',ink:'#fffaf0'},
   {id:'morning',label:'아침 산',color:'#253b37',ink:'#fffaf0',image:'/assets/morning.webp'},
   {id:'dusk',label:'저녁 숲',color:'#253b37',ink:'#fffaf0',image:'/assets/dusk.webp'},
+  {id:'sea',label:'푸른 바다',color:'#172b47',ink:'#f3f7fa',image:'/assets/sea.webp'},
 ];
 const preferenceKey = 'haru.theme.v1';
 const photoKey = 'haru.theme.photo.v1';
@@ -70,6 +71,8 @@ async function renderCard(quote,theme) {
   lines.forEach((line,i) => context.fillText(line,540,start+i*102));
   context.font = '500 29px system-ui, sans-serif';
   context.fillText(quote.author,540,start+lines.length*102+10,840);
+  const mark = await loadImage('/assets/mark.svg');
+  context.drawImage(mark,944,1214,80,80);
   return new Promise((resolve,reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('Image export failed')),'image/jpeg',.9));
 }
 function action(label,handler) {
@@ -87,14 +90,18 @@ export function initCardTools(currentQuote) {
   const body = document.querySelector('#reader-options-body');
   const status = document.querySelector('#reader-options-status');
   let presentation = 0;
-  const slots = Array.from({length:5}, (_,i) => {
+  const slots = Array.from({length:4}, (_,i) => {
     const id = 'photo-' + (i+1);
     const saved = fromStorage(photoKey + '.' + id) || (i === 0 ? fromStorage(photoKey) : null);
     return {id, label:'내 사진 ' + (i+1), color:'#253b37', ink:'#fffaf0',
       image:saved?.startsWith('data:image/jpeg;base64,') ? saved : null};
   });
   const selected = fromStorage(preferenceKey);
-  let theme = [...themes,...slots.filter(slot => slot.image)]
+  // Keep a formerly selected fifth photo visible while leaving four editable slots.
+  const retired = selected === 'photo-5' ? fromStorage(photoKey + '.photo-5') : null;
+  const retained = retired?.startsWith('data:image/jpeg;base64,')
+    ? {...slots[0],id:'photo-5',image:retired} : null;
+  let theme = [...themes,...slots.filter(slot => slot.image),...(retained ? [retained] : [])]
     .find(option => option.id === (selected === 'photo' ? 'photo-1' : selected)) || themes.find(t => t.id === 'dusk');
   function apply(next) {
     theme = next;
@@ -107,6 +114,7 @@ export function initCardTools(currentQuote) {
   function show(label) {
     presentation++;
     title.textContent = label;
+    dialog.classList.toggle('image-sharing',label === '이미지로 공유');
     body.replaceChildren();
     status.textContent = '';
     title.tabIndex = -1;
@@ -166,7 +174,8 @@ export function initCardTools(currentQuote) {
       else button.setAttribute('aria-pressed',String(option.id === theme.id));
       tile.append(button);
       if (option.image && slots.includes(option)) {
-        const replace = action('교체',() => pick(option));
+        const replace = action('',() => pick(option));
+        replace.innerHTML = icon('refresh',16);
         replace.classList.add('theme-replace');
         replace.setAttribute('aria-label',option.label+' 교체');
         tile.append(replace);
@@ -181,7 +190,9 @@ export function initCardTools(currentQuote) {
     const request = presentation;
     status.textContent = '이미지를 만드는 중이에요.';
     try {
-      const blob = await renderCard(quote,theme);
+      const [blob, shareInfo] = await Promise.all([renderCard(quote,theme),
+        fetch('/api/share-info').then(response => response.json()).catch(() => ({}))]);
+      const shareText = '하루한문장\n' + (shareInfo.download || 'https://someonesaid.ildango.chatgpt.site');
       if (!dialog.open || request !== presentation) return;
       const file = new File([blob],'하루한문장.jpg',{type:'image/jpeg'});
       const url = URL.createObjectURL(blob);
@@ -205,9 +216,13 @@ export function initCardTools(currentQuote) {
           const payload = String(reader.result).split(',')[1];
           if (window.webkit?.messageHandlers?.haruShare) {
             const channel = operation === 'save' ? 'haruSave' : 'haruShare';
-            window.webkit.messageHandlers[channel]?.postMessage(payload);
+            if (operation === 'share' && window.webkit.messageHandlers.haruShareCard) {
+              window.webkit.messageHandlers.haruShareCard.postMessage({payload,text:shareText});
+            } else {
+              window.webkit.messageHandlers[channel]?.postMessage(payload);
+            }
           } else {
-            location.href = 'haru-image://' + operation + '#' + payload;
+            location.href = 'haru-image://' + operation + '?text=' + encodeURIComponent(shareText) + '#' + payload;
           }
         };
         reader.readAsDataURL(blob);
@@ -225,9 +240,13 @@ export function initCardTools(currentQuote) {
           actions.append(iconAction('사진으로 저장','download',() => nativeShare('save')));
         }
       } else {
-        if (navigator.canShare?.({files:[file]})) actions.append(iconAction('공유','share',async () => {
-          try { await navigator.share({files:[file]}); }
+        if (navigator.canShare?.({files:[file],text:shareText})) actions.append(iconAction('공유','share',async () => {
+          try { await navigator.share({files:[file],text:shareText}); }
           catch (error) { if (error.name !== 'AbortError') status.textContent = '공유하지 못했어요. 사진으로 저장을 이용해 주세요.'; }
+        }));
+        else actions.append(iconAction('링크 복사','share',async () => {
+          try { await navigator.clipboard.writeText(shareText); status.textContent = '공유 링크를 복사했어요.'; }
+          catch { status.textContent = shareText; }
         }));
         actions.append(save);
       }
