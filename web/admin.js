@@ -1,3 +1,4 @@
+const categories = await fetch('/submission-rules.json').then(response => response.json()).then(rules => rules.categories).catch(() => ['명언','용기','성장','위로','확언']);
 const panel = document.querySelector('#admin-panel');
 const status = document.querySelector('#admin-status');
 const tabs = document.querySelector('.admin-tabs');
@@ -60,8 +61,8 @@ function seedForm(q = {}) {
     const input = el(key === 'category' ? 'select' : 'input');
     input.name = key;
     input.required = true;
-    if (key === 'category') for (const name of ['용기','성장','위로','확언']) input.append(el('option',name));
-    input.value = q[key] || (key === 'category' ? '용기' : key === 'author' ? '하루한문장 편집부' : '');
+    if (key === 'category') for (const name of categories) input.append(el('option',name));
+    input.value = q[key] || (key === 'category' ? '명언' : key === 'author' ? '하루한문장 편집부' : '');
     field.append(input);
     form.append(field);
   }

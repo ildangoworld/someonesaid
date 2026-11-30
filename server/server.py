@@ -19,7 +19,15 @@ from urllib.parse import parse_qs, urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
 KST = timezone(timedelta(hours=9))
-CATEGORIES = {'용기', '성장', '위로', '확언'}
+SUBMISSION_RULES = json.loads((ROOT / 'web/submission-rules.json').read_text(encoding='utf-8'))
+CATEGORIES = set(SUBMISSION_RULES['categories'])
+
+
+def validate_quote_text(text):
+    compact = ''.join(char for char in unicodedata.normalize('NFKC', text).lower() if char.isalnum())
+    if any(unicodedata.normalize('NFKC', term) in compact for term in SUBMISSION_RULES['blockedTerms']):
+        raise APIError(400, '비속어나 공격적인 표현을 빼고 다시 적어 주세요.')
+
 EPOCH = date(1970, 1, 1)
 SESSION_AGE = 30 * 24 * 3600
 
@@ -251,6 +259,17 @@ class Handler(BaseHTTPRequestHandler):
             match = re.fullmatch(r'/api/quotes/([A-Za-z0-9_-]+)', path)
             if match:
                 return self.quote_detail(db, self.quote(db, match[1]), user)
+            if path == '/api/me/comments':
+                self.require_user(user)
+                comments = db.execute(
+                    """SELECT c.id,c.text,c.created_at AS createdAt,c.quote_id AS quoteId,q.text AS quote,
+                       (SELECT COUNT(*) FROM comment_votes WHERE comment_id=c.id AND value=1) AS up,
+                       (SELECT COUNT(*) FROM comment_votes WHERE comment_id=c.id AND value=-1) AS down
+                       FROM comments c JOIN quotes q ON q.id=c.quote_id
+                       WHERE c.user_id=? AND q.hidden=0 ORDER BY c.created_at DESC,c.id LIMIT 100""",
+                    (user['id'],),
+                )
+                return {'comments': [dict(row) for row in comments]}
             if path == '/api/me/submissions':
                 self.require_user(user)
                 return {'quotes': [self.quote_detail(db, row, user) | {'hidden': bool(row['hidden']), 'day': row['day']}
@@ -348,7 +367,7 @@ class Handler(BaseHTTPRequestHandler):
         start = now - timedelta(days=now.weekday())
         end = start + timedelta(days=6)
         rows = db.execute(
-            """SELECT q.id,q.text,q.author,q.day,
+            """SELECT q.id,q.text,q.author,q.category,q.day,
                COUNT(CASE WHEN v.value=1 THEN 1 END) AS up,
                COUNT(CASE WHEN v.value=-1 THEN 1 END) AS down,
                COALESCE(MAX(CASE WHEN v.user_id=? THEN v.value END),0) AS vote,
@@ -431,7 +450,8 @@ class Handler(BaseHTTPRequestHandler):
     @staticmethod
     def submit_quote(db, user, body):
         text = normalized(body.get('text'), 48, '문장을 한 줄로 1~48자 입력해 주세요.', single_line=True)
-        category = body.get('category')
+        validate_quote_text(text)
+        category = body.get('category', '명언')
         if not isinstance(category, str) or category not in CATEGORIES:
             raise APIError(400, '카테고리를 선택해 주세요.')
         quote_id = secrets.token_hex(12)

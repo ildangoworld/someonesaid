@@ -23,6 +23,7 @@ statements = [statement.strip() for statement in schema.split(';') if statement.
 worker = (root / 'sites' / 'worker.mjs').read_text().split('\n', 1)[1]
 (out / 'index.js').write_text(
     'const assets=' + json.dumps(assets, ensure_ascii=False) + ';\n' +
+    'const submissionRules=' + (root / 'web' / 'submission-rules.json').read_text().strip() + ';\n' +
     'const seeds=' + json.dumps(seeds, ensure_ascii=False) + ';\n' +
     'const initialSchema=' + json.dumps(statements) + ';\n' + worker)
 shutil.copytree(root / 'sites' / 'migrations', out / 'migrations', dirs_exist_ok=True)
