@@ -621,3 +621,123 @@ html:has(.reader-app), .reader-app {
   .reader-app .detail-byline,.reader-app .comment-author time,.reader-app .comment-best { color: var(--muted); }
   .reader-app .dialog-close { color: var(--ink); }
 }
+
+/* Keep the background samples independent of the interface theme. */
+#reader-options:not(.image-sharing) {
+  max-height: min(75dvh, calc(100dvh - var(--reader-safe-top) - 1.25rem));
+}
+#reader-options .theme-choice { background-color: var(--swatch); }
+#reader-options .theme-choice.personal-photo {
+  background-size: contain;
+  background-repeat: no-repeat;
+  background-position: center;
+}
+.reader-app #main[data-screen="today"] > #page-status.reader-toast:not(:empty) {
+  border-radius: 999px;
+  background: color-mix(in srgb,var(--surface) 86%,transparent);
+  backdrop-filter: blur(8px);
+  transition: opacity .2s ease;
+}
+.reader-toast.toast-leaving { opacity: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .reader-app #main[data-screen="today"] > #page-status.reader-toast:not(:empty) { transition: none; }
+}
+#reader-options .share-preview { margin-block-end: 0; }
+#reader-options.image-sharing .dialog-actions { min-height: 5rem; align-items: center; gap: 1rem; }
+#reader-options .share-action,.reader-app #screen-heading .round {
+  background: transparent;
+  border: 0;
+}
+#reader-options .share-action svg { width: 23px; height: 23px; }
+.reader-app #screen-heading { gap: .35rem; }
+.reader-app .profile-row { min-height: 44px; font-size: .9rem; }
+.account-footer { display: grid; margin-block-start: 1.25rem; }
+.account-footer button { min-height: 44px; background: none; border: 0; }
+.account-footer .account-delete { color: #b54a4a; font-size: .75rem; }
+@media (prefers-color-scheme: dark) {
+  .account-footer .account-delete { color: #ff9b9b; }
+}
+.activity-row { padding: .75rem 0; border-bottom: 1px solid var(--line); font-size: .9rem; }
+.activity-row p { overflow-wrap: anywhere; }
+.activity-row .detail-quote { font-size: 1.05rem; }
+.reader-app #main[data-screen="write"],
+#community-dialog.quote-discussion { height: calc(100dvh - var(--keyboard-offset,0px)); }
+#community-dialog.quote-discussion { overflow: hidden; }
+.quote-discussion #dialog-content { height: 100%; overflow: hidden; }
+.quote-discussion #dialog-content > :has(> .discussion-scroll) {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+.discussion-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.quote-discussion .discussion-quote { padding: .9rem; gap: .35rem; border-radius: .65rem; }
+.quote-discussion .detail-quote { font-size: clamp(1.125rem,4.5vw,1.55rem); }
+.quote-discussion .quote-reactions,.quote-discussion .detail-votes { align-items: center; }
+.quote-discussion .quote-reactions .vote-button,.quote-discussion .discussion-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .3rem;
+  min-height: 44px;
+  padding-block: 0;
+}
+.discussion-action span:empty { display: none; }
+.reader-app .thread-composer,.reader-app #weekly-composer {
+  position: static;
+  flex: none;
+  padding: .35rem 0 max(.35rem,calc(var(--reader-safe-bottom) - var(--keyboard-offset,0px)));
+}
+.reader-app .compact-composer textarea {
+  min-height: 44px;
+  padding: .55rem .7rem;
+  font-size: 16px;
+  line-height: 1.3;
+  resize: none;
+}
+.reader-app .compact-composer button[type="submit"] {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  display: grid;
+  place-items: center;
+}
+.board-tabs button,.board-order button,.comment-sort-tab,.comment-author,.comment-text {
+  font-size: .875rem;
+}
+.board-tabs button,.board-order button { padding-inline: .25rem; }
+.reader-app .weekly-item {
+  padding: .7rem 0;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+  gap: .35rem;
+}
+.weekly-item .detail-quote {
+  background: var(--surface);
+  padding: .7rem .8rem;
+  border-radius: .55rem;
+  font-size: 1.05rem;
+}
+.quote-discussion .dialog-close {
+  position: absolute;
+  inset: calc(var(--reader-safe-top) + .25rem) 1rem auto auto;
+  margin: 0;
+}
+.quote-discussion #dialog-content { padding-bottom: 0; }
+.activity-row { position: relative; padding-inline-end: 2.75rem; }
+.activity-text { margin-block: .4rem; }
+.activity-stats,.activity-stats span { display: flex; align-items: center; gap: .3rem; }
+.activity-stats { gap: .85rem; color: var(--muted); }
+.activity-detail { position: absolute; inset: 50% 0 auto auto; translate: 0 -50%; background: transparent; border: 0; }
+.reader-app .compact-composer input,.reader-app .compact-composer select {
+  min-height: 44px;
+  font-size: 16px;
+  padding-block: .4rem;
+}
+.quote-discussion .comment-card,.weekly-item .dialog-actions { gap: .25rem; }
+.weekly-item .vote-button,.quote-discussion .comment-card .vote-button { min-height: 44px; padding: 0 .45rem; }

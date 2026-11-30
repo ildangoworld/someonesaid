@@ -69,8 +69,10 @@ async function renderCard(quote,theme) {
   const lines = linesFor(context,quote.text,840);
   const start = 640-(lines.length-1)*51;
   lines.forEach((line,i) => context.fillText(line,540,start+i*102));
-  context.font = '500 29px system-ui, sans-serif';
+  context.font = '500 51px '+family;
+  context.globalAlpha = .76;
   context.fillText(quote.author,540,start+lines.length*102+10,840);
+  context.globalAlpha = 1;
   const mark = await loadImage('/assets/mark.svg');
   context.drawImage(mark,944,1214,80,80);
   return new Promise((resolve,reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('Image export failed')),'image/jpeg',.9));
@@ -145,9 +147,10 @@ export function initCardTools(currentQuote) {
       try {
         const image = await loadImage(url);
         const canvas = document.createElement('canvas');
-        canvas.width = 720;
-        canvas.height = 900;
-        cover(canvas.getContext('2d'),image,720,900);
+        const scale = Math.min(1, 1000 / Math.max(image.width,image.height));
+        canvas.width = Math.max(1,Math.round(image.width * scale));
+        canvas.height = Math.max(1,Math.round(image.height * scale));
+        canvas.getContext('2d').drawImage(image,0,0,canvas.width,canvas.height);
         const data = canvas.toDataURL('image/jpeg',.78);
         if (!dialog.open || request !== presentation) return;
         localStorage.setItem(photoKey + '.' + slot.id,data);
@@ -167,6 +170,7 @@ export function initCardTools(currentQuote) {
         else { apply(option); dialog.close(); }
       });
       button.classList.add('theme-choice');
+      if (option.image && slots.includes(option)) button.classList.add('personal-photo');
       button.style.setProperty('--swatch',empty ? '#edf0ea' : option.color);
       button.style.color = empty ? '#26362b' : option.ink;
       if (option.image) button.style.backgroundImage = 'linear-gradient(#0009,#0009),url("'+option.image+'")';

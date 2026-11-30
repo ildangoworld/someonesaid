@@ -16,11 +16,12 @@ try {
 } catch {}
 let page, index = 0, quotes = [], loadedDate = '', currentUser = null;
 let requestSerial = 0, savedSerial = 0;
-const community = initCommunity({ shareQuote: (quote) => shareCard(quote), onChange(user) {
+const community = initCommunity({ navigate: go, shareQuote: (quote) => shareCard(quote), onChange(user) {
   const changed = currentUser?.name !== user?.name;
   currentUser = user;
   if (changed && page === 'write' && !$('#community-dialog').open) community.openBoard();
   community.renderAccount();
+  if (changed && (page === 'my-quotes' || page === 'my-comments')) community.loadActivity(page);
 } });
 
 function make(tag, className, text) {
@@ -139,7 +140,7 @@ function saveIDs(ids) {
   try { localStorage.setItem(storageKey, JSON.stringify(ids)); saved = ids; paintQuote(); return true; }
   catch { $('#page-status').textContent = '이 기기에 저장할 수 없어요. 브라우저 저장 공간을 확인해 주세요.'; return false; }
 }
-const screens = ['today','saved','widget','profile','write'];
+const screens = ['today','saved','widget','profile','write','my-quotes','my-comments'];
 function currentScreen() {
   const key = location.hash.slice(1);
   return screens.includes(key) ? key : 'today';
@@ -151,18 +152,23 @@ function go(next) {
 }
 function navigate(next, focus = true) {
   page = next;
-  const titles = {today:'오늘의 문장', saved:'문장 보관함', widget:'위젯 추가 방법', profile:'내 정보', write:'나의 한 문장 공유하기'};
+  const titles = {today:'오늘의 문장', saved:'문장 보관함', widget:'위젯 추가 방법', profile:'내 정보', write:'나의 한 문장 공유하기', 'my-quotes':'내가 올린 문장', 'my-comments':'내가 쓴 댓글'};
   for (const id of Object.keys(titles)) $('#' + id).hidden = id !== next;
   for (const btn of document.querySelectorAll('[data-page]')) {
     if (btn.closest('nav') && (btn.dataset.page === next || (next === 'widget' && btn.dataset.page === 'profile'))) btn.setAttribute('aria-current','page'); else btn.removeAttribute('aria-current');
   }
   $('#main').dataset.screen = next;
   $('#screen-heading').hidden = next === 'today';
+  const back = $('#screen-heading button');
+  const fromAccount = next === 'my-quotes' || next === 'my-comments' || next === 'widget';
+  back.dataset.page = fromAccount ? 'profile' : 'today';
+  back.setAttribute('aria-label',fromAccount ? '내 정보로 돌아가기' : '홈으로');
   $('#page-title').textContent = titles[next];
   document.title = titles[next] + ' · 하루한문장';
   if (focus) { $('#main').focus({preventScroll:true}); $('#main').scrollTop = 0; }
   if (page === 'saved') paintSaved();
   if (page === 'write') community.openBoard();
+  if (page === 'my-quotes' || page === 'my-comments') community.loadActivity(page);
 }
 const steps = {
   ios: ['잠금 화면을 길게 누르고 ‘사용자화’를 선택하세요.', '잠금 화면의 시계 아래 ‘위젯 추가’를 누르세요.', '하루한문장을 선택해 직사각형 위젯을 추가하고 ‘완료’를 누르세요.'],
@@ -186,11 +192,26 @@ let toastTimer;
 function showToast(message) {
   const status = $('#page-status');
   clearTimeout(toastTimer);
+  status.classList.remove('toast-leaving');
+  status.classList.add('reader-toast');
   status.textContent = message;
   toastTimer = setTimeout(() => {
-    if (status.textContent === message) status.textContent = '';
-  }, 2200);
+    status.classList.add('toast-leaving');
+    toastTimer = setTimeout(() => {
+      if (status.textContent === message) status.textContent = '';
+      status.classList.remove('reader-toast','toast-leaving');
+    },200);
+  },1500);
 }
+
+function syncKeyboardViewport() {
+  const viewport = window.visualViewport;
+  if (!viewport || viewport.scale > 1.05) return;
+  const offset = Math.max(0,window.innerHeight - viewport.height - viewport.offsetTop);
+  document.documentElement.style.setProperty('--keyboard-offset',offset+'px');
+}
+window.visualViewport?.addEventListener('resize',syncKeyboardViewport);
+window.visualViewport?.addEventListener('scroll',syncKeyboardViewport);
 
 let touchStart;
 const reader = $('.immersive');
