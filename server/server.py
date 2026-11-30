@@ -253,8 +253,13 @@ class Handler(BaseHTTPRequestHandler):
         if method == 'GET':
             if path == '/api/daily':
                 return self.daily(db, params)
+            if path == '/api/share-info':
+                value = os.environ.get('HARU_APP_DOWNLOAD_URL', '')
+                link = urlsplit(value)
+                allowed = {'apps.apple.com', 'testflight.apple.com', 'play.google.com'}
+                return {'download': value if link.scheme == 'https' and link.hostname in allowed else None}
             if path == '/api/weekly':
-                return self.weekly_board(db, user)
+                return self.weekly_board(db, user, params)
             if path == '/api/me':
                 if user and user['session_expires'] <= now + 7 * 86400:
                     renewed = db.execute(
@@ -370,22 +375,27 @@ class Handler(BaseHTTPRequestHandler):
         return {key: row[key] for key in ('id', 'text', 'author', 'category')}
 
     @staticmethod
-    def weekly_board(db, user):
+    def weekly_board(db, user, params):
         now = today()
         start = now - timedelta(days=now.weekday())
-        end = start + timedelta(days=6)
+        period = params.get('period', ['week'])[0]
+        if period == 'month':
+            start = now.replace(day=1)
+        elif period == 'all':
+            start = date.min
+        order = 'q.day DESC,q.rowid DESC' if params.get('sort') == ['latest'] else '(up-down) DESC,q.day,q.rowid'
         rows = db.execute(
-            """SELECT q.id,q.text,q.author,q.category,q.day,
+            f"""SELECT q.id,q.text,q.author,q.category,q.day,
                COUNT(CASE WHEN v.value=1 THEN 1 END) AS up,
                COUNT(CASE WHEN v.value=-1 THEN 1 END) AS down,
                COALESCE(MAX(CASE WHEN v.user_id=? THEN v.value END),0) AS vote,
                (SELECT COUNT(*) FROM comments WHERE quote_id=q.id) AS comments
                FROM quotes q LEFT JOIN quote_votes v ON v.quote_id=q.id
                WHERE q.user_id IS NOT NULL AND q.hidden=0 AND q.day BETWEEN ? AND ?
-               GROUP BY q.id ORDER BY (up-down) DESC,q.day,q.rowid LIMIT 100""",
-            (user['id'] if user else None, start.isoformat(), end.isoformat()),
+               GROUP BY q.id ORDER BY {order} LIMIT 100""",
+            (user['id'] if user else None, start.isoformat(), now.isoformat()),
         )
-        return {'quotes': [dict(row) for row in rows], 'start': start.isoformat(), 'end': end.isoformat()}
+        return {'quotes': [dict(row) for row in rows]}
 
     @staticmethod
     def weekly_slate(db, day):
@@ -399,12 +409,21 @@ class Handler(BaseHTTPRequestHandler):
             return []
         db.execute(
             """INSERT OR IGNORE INTO daily(day,ids)
-               SELECT ?,json_group_array(id) FROM (
-                 SELECT q.id FROM quotes q JOIN quote_votes v ON v.quote_id=q.id
-                 WHERE q.user_id IS NOT NULL AND q.hidden=0 AND q.day>=? AND q.day<?
-                 GROUP BY q.id HAVING SUM(v.value)>0 ORDER BY SUM(v.value) DESC,q.day,q.rowid LIMIT 7
-               )""",
-            (key, (start - timedelta(days=7)).isoformat(), start.isoformat()),
+            WITH candidates AS (
+        SELECT q.id FROM quotes q JOIN quote_votes v ON v.quote_id=q.id
+        WHERE q.user_id IS NOT NULL AND q.hidden=0 AND q.day<?
+        GROUP BY q.id HAVING SUM(v.value)>0
+        ORDER BY SUM(v.value) DESC,COUNT(CASE WHEN v.value=1 THEN 1 END) DESC,q.id LIMIT 50
+      ), exposure AS (
+        SELECT json_extract(ids,'$[0]') AS id,MAX(day) AS last_day FROM daily
+        WHERE length(day)=10 AND day<? GROUP BY id
+      )
+      SELECT ?,json_group_array(id) FROM (
+        SELECT c.id FROM candidates c LEFT JOIN exposure e ON e.id=c.id
+        WHERE e.last_day IS NULL OR e.last_day<?
+        ORDER BY e.last_day ASC,random() LIMIT 7
+      )""",
+            (start.isoformat(), start.isoformat(), key, (start - timedelta(days=28)).isoformat()),
         )
         return json.loads(db.execute('SELECT ids FROM daily WHERE day=?', (key,)).fetchone()['ids'])
 

@@ -192,11 +192,24 @@ export function initCommunity({ shareQuote, onChange }) {
   }
 
   let boardVersion = 0;
-  async function openBoard() {
+  let boardPeriod = 'week';
+  let boardOrder = 'popular';
+  function setBoardFilter(event) {
+    const option = event.target.closest('button');
+    if (!option) return;
+    if (option.dataset.period) boardPeriod = option.dataset.period;
+    if (option.dataset.order) boardOrder = option.dataset.order;
+    for (const item of option.parentElement.children) item.setAttribute('aria-pressed',String(item === option));
+    openBoard({preserveDraft:true});
+  }
+  document.querySelector('#board-period').addEventListener('click',setBoardFilter);
+  document.querySelector('#board-order').addEventListener('click',setBoardFilter);
+  async function openBoard({preserveDraft = false} = {}) {
     const version = ++boardVersion;
     const composer = document.querySelector('#weekly-composer');
     const list = document.querySelector('#weekly-list');
-    const period = document.querySelector('#weekly-period');
+    const draftText = preserveDraft ? composer.querySelector('input')?.value : '';
+    const draftCategory = preserveDraft ? composer.querySelector('select')?.value : '';
     const active = () => version === boardVersion && !document.querySelector('#write').hidden;
     const error = element('p', 'dialog-error');
     error.setAttribute('role','alert');
@@ -207,10 +220,10 @@ export function initCommunity({ shareQuote, onChange }) {
     } else {
       const choices = await categories;
       if (!active()) return;
-      const quote = control('input', 'community-quote', { type:'text', autocomplete:'off', placeholder:'나의 한 문장' });
+      const quote = control('input', 'community-quote', { type:'text', autocomplete:'off', placeholder:'나의 한 문장', value:draftText || '' });
       const category = control('select','community-category');
       for (const value of choices) category.append(element('option','',value));
-      category.value = '명언';
+      category.value = draftCategory || '명언';
       const counter = element('span', 'dialog-hint', '0 / 48자');
       limitText(quote,48,'문장을 48자 이내로 적어 주세요.',counter);
       const {form,submit} = formFor({node:composer,error,active},'한 줄 올리기',async () => {
@@ -219,15 +232,18 @@ export function initCommunity({ shareQuote, onChange }) {
         await request('/quotes','POST',{text:text.trim(),category:category.value});
         if (active()) await openBoard();
       });
-      form.append(field('카테고리',category),field('나의 문장',quote,counter),submit);
+      form.classList.add('compact-composer');
+      const meta = element('p','composer-meta',user.name + ' · 최대 48자');
+      const categoryField = field('카테고리',category);
+      categoryField.classList.add('composer-options');
+      form.append(meta,field('나의 문장',quote,counter),categoryField,submit);
       composer.append(form,element('p','dialog-hint','공감을 받은 문장은 다음 주 오늘의 문장에 소개될 수 있어요.'));
     }
     try {
-      const data = await request('/weekly');
+      const data = await request('/weekly?' + new URLSearchParams({period:boardPeriod,sort:boardOrder}));
       if (!active()) return;
-      period.textContent = data.start.slice(5).replace('-','.') + ' – ' + data.end.slice(5).replace('-','.') + ' · 순공감순';
       list.replaceChildren();
-      if (!data.quotes.length) list.append(element('p','dialog-hint','이번 주 첫 문장을 남겨 보세요.'));
+      if (!data.quotes.length) list.append(element('p','dialog-hint','표시할 문장이 없어요.'));
       for (const quote of data.quotes) {
         const item = element('article','weekly-item');
         const actions = element('div','dialog-actions');
@@ -415,10 +431,10 @@ export function initCommunity({ shareQuote, onChange }) {
         await request(`${path}/comments`, 'POST', { text: comment.value.trim() });
         if (screen.active()) await back({ notice: '댓글을 남겼어요.', focus: comment.id, draft: '' });
       });
-      form.classList.add('thread-composer');
+      form.classList.add('thread-composer','compact-composer');
       comment.rows = 2;
       comment.placeholder = '댓글을 남겨 주세요';
-      form.append(field('댓글 남기기', comment, counter), submit);
+      form.append(element('p','composer-meta',user.name + ' · 최대 400자'),field('댓글 남기기', comment, counter), submit);
       screen.node.append(form);
     } else {
       const returnToComment = () => back({ focus: 'community-comment' });
@@ -470,24 +486,39 @@ export function initCommunity({ shareQuote, onChange }) {
     if (screen.active()) screen.node.append(button('내 계정으로','dialog-secondary',openAccount));
   }
 
-  function openAccount() {
-    if (!user) return openAuth();
-    const screen = view('내 계정', user.name);
-    const actions = element('div', 'dialog-actions');
-    actions.append(button('로그아웃', 'dialog-secondary', () => busy(screen, async () => {
-      await request('/logout', 'POST');
-      setUser(null);
-      if (screen.active()) dialog.close();
-    })));
-    actions.prepend(button('내가 올린 문장', 'dialog-secondary', openHistory, 'book'),
-      button('내가 쓴 댓글','dialog-secondary',openCommentHistory,'message'));
-    if (user.admin) {
-      const admin = element('a', 'dialog-secondary', '관리자 대시보드');
-      admin.href = '/admin';
-      actions.append(admin, button('신고 관리', 'dialog-secondary', openAdmin, 'flag'));
+  function renderAccount() {
+    const menu = document.querySelector('#account-menu');
+    document.querySelector('#profile-name').textContent = user?.name || '';
+    const row = (label, symbol, handler) => {
+      const item = button(label,'profile-row',handler,symbol);
+      const arrow = element('i');
+      arrow.innerHTML = icon('chevron-right',16);
+      item.append(arrow);
+      return item;
+    };
+    menu.replaceChildren();
+    if (!user) {
+      menu.append(row('로그인','user',() => openAuth()));
+      return;
     }
-    actions.append(button('계정 삭제', 'dialog-link', openDeleteAccount));
-    screen.node.append(actions);
+    menu.append(row('내가 올린 문장','book',openHistory),
+      row('내가 쓴 댓글','message',openCommentHistory),
+      row('로그아웃','arrow-left',async () => {
+        try { await request('/logout','POST'); setUser(null); }
+        catch (error) { document.querySelector('#page-status').textContent = error.message; }
+      }),
+      row('계정 삭제','x',openDeleteAccount));
+    if (user.admin) {
+      const admin = element('a','profile-row');
+      admin.href = '/admin';
+      admin.innerHTML = icon('flag',16) + '<span>관리자 대시보드</span>' + icon('chevron-right',16);
+      menu.append(admin);
+    }
+  }
+  function openAccount() {
+    const dialog = document.querySelector('#community-dialog');
+    if (dialog.open) dialog.close();
+    document.querySelector('[data-page="profile"]').click();
   }
 
   function openDeleteAccount() {
@@ -570,5 +601,5 @@ export function initCommunity({ shareQuote, onChange }) {
     if (userVersion === 1) setUser(null);
   });
 
-  return { openDetail, openAuth, openBoard, openAccount, openAdmin, refreshUser };
+  return { openDetail, openAuth, openBoard, openAccount, openAdmin, refreshUser, renderAccount };
 }

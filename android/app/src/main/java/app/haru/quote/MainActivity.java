@@ -172,7 +172,7 @@ public final class MainActivity extends ComponentActivity {
                 if ("haru-image".equals(url.getScheme())) {
                     boolean save = "save".equals(url.getHost());
                     if ((save || "share".equals(url.getHost())) && view.getUrl() != null
-                            && sameOrigin(origin, Uri.parse(view.getUrl()))) exportImage(url.getFragment(), save);
+                            && sameOrigin(origin, Uri.parse(view.getUrl()))) exportImage(url.getFragment(), save, url.getQueryParameter("text"));
                     return true;
                 }
                 if (sameOrigin(origin, url)) return false;
@@ -481,7 +481,7 @@ public final class MainActivity extends ComponentActivity {
         }
     }
 
-    private void exportImage(String payload, boolean save) {
+    private void exportImage(String payload, boolean save, String text) {
         if (payload == null || payload.length() > 5_000_000) return;
         try {
             byte[] content = Base64.decode(payload, Base64.DEFAULT);
@@ -503,6 +503,7 @@ public final class MainActivity extends ComponentActivity {
             Intent send = new Intent(Intent.ACTION_SEND).setType("image/jpeg")
                     .putExtra(Intent.EXTRA_STREAM, uri)
                     .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            if (text != null && text.length() <= 1024) send.putExtra(Intent.EXTRA_TEXT, text);
             send.setClipData(ClipData.newUri(getContentResolver(), "하루한문장", uri));
             startActivity(Intent.createChooser(send, "문장 이미지 공유"));
         } catch (IOException | IllegalArgumentException | android.content.ActivityNotFoundException error) {
