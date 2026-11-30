@@ -116,7 +116,7 @@ def credentials(body, minimum):
     name = normalized(body.get('name'), 24, '이름을 1~24자로 입력해 주세요.', single_line=True)
     password = body.get('password')
     if not isinstance(password, str) or not minimum <= len(password) <= 128 or any(unicodedata.category(char) == 'Cs' for char in password):
-        raise APIError(400, '비밀번호는 8~128자로 입력해 주세요.')
+        raise APIError(400, '비밀번호는 6~128자로 입력해 주세요.')
     return name, password
 
 
@@ -244,10 +244,11 @@ class Handler(BaseHTTPRequestHandler):
     def api(self, db, method, path, params, body):
         token = self.get_token()
         user = None
+        now = int(time.time())
         if token:
             user = db.execute(
-                'SELECT u.* FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token=? AND s.expires>? AND u.suspended=0',
-                (token_digest(token), int(time.time())),
+                'SELECT u.*,s.expires AS session_expires FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token=? AND s.expires>? AND u.suspended=0',
+                (token_digest(token), now),
             ).fetchone()
         if method == 'GET':
             if path == '/api/daily':
@@ -255,6 +256,13 @@ class Handler(BaseHTTPRequestHandler):
             if path == '/api/weekly':
                 return self.weekly_board(db, user)
             if path == '/api/me':
+                if user and user['session_expires'] <= now + 7 * 86400:
+                    renewed = db.execute(
+                        'UPDATE sessions SET expires=? WHERE token=? AND expires>? AND expires<=?',
+                        (now + SESSION_AGE, token_digest(token), now, now + 7 * 86400),
+                    )
+                    if renewed.rowcount:
+                        self.session(token, SESSION_AGE)
                 return {'user': self.public_user(user)}
             match = re.fullmatch(r'/api/quotes/([A-Za-z0-9_-]+)', path)
             if match:
@@ -332,7 +340,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def authenticate(self, db, path, body, token):
         signup = path == '/api/signup'
-        name, password = credentials(body, 8 if signup else 1)
+        name, password = credentials(body, 6 if signup else 1)
         if signup:
             try:
                 db.execute('INSERT INTO users(name,password) VALUES(?,?)', (name, password_hash(password)))

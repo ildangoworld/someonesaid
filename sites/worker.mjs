@@ -46,7 +46,7 @@ async function verify(password, stored) {
 }
 function validatePassword(value,min) {
   if (typeof value !== 'string' || [...value].length < min || [...value].length > 128) {
-    fail(400,'비밀번호는 8~128자로 입력해 주세요.');
+    fail(400,'비밀번호는 6~128자로 입력해 주세요.');
   }
   return value;
 }
@@ -210,7 +210,7 @@ async function handle(request, env, url) {
   const token = request.headers.get('Cookie')?.match(/(?:^|;\s*)__Host-haru=([a-f0-9]{48})(?:;|$)/)?.[1];
   const digest = token ? await hash(token) : '';
   const now = Math.floor(Date.now()/1000);
-  const user = token ? await db.first(`SELECT u.* FROM sessions s JOIN users u ON u.id=s.user_id
+  const user = token ? await db.first(`SELECT u.*,s.expires AS sessionExpires FROM sessions s JOIN users u ON u.id=s.user_id
     WHERE s.token=? AND s.expires>? AND u.suspended=0`,digest,now) : null;
   const requireUser = () => { if (!user) fail(401,'로그인 후 이용해 주세요.'); };
   const requireAdmin = () => { requireUser(); if (!user.admin) fail(403,'관리자만 이용할 수 있어요.'); };
@@ -218,7 +218,14 @@ async function handle(request, env, url) {
   const [, kind, id, action] = match || [];
 
   if (method === 'GET') {
-    if (path === '/api/me') return json({user:publicUser(user)});
+    if (path === '/api/me') {
+      if (user && user.sessionExpires <= now + 7 * 86400) {
+        const renewed = await db.run('UPDATE sessions SET expires=? WHERE token=? AND expires>? AND expires<=?',
+          now + sessionAge,digest,now,now + 7 * 86400);
+        if (renewed.meta.changes) return json({user:publicUser(user)},200,cookie(token,sessionAge));
+      }
+      return json({user:publicUser(user)});
+    }
     if (path === '/api/weekly') return json(await db.weeklyBoard(user));
     if (path === '/api/me/comments') {
       requireUser();
@@ -255,7 +262,7 @@ async function handle(request, env, url) {
     if (method === 'POST' && (path === '/api/signup' || path === '/api/login')) {
       const signup = path.endsWith('/signup');
       const name = clean(body.name,24,'닉네임을 1~24자로 입력해 주세요.',true);
-      const password = validatePassword(body.password,signup ? 8 : 1);
+      const password = validatePassword(body.password,signup ? 6 : 1);
       if (signup) {
         const salt = random();
         const inserted = await db.run('INSERT OR IGNORE INTO users(name,password) VALUES(?,?)',name,salt+':'+await passwordHash(password,salt));

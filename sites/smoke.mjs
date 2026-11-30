@@ -61,6 +61,24 @@ assert.equal((await call('/api/me',{method:'DELETE',body:{password:'testpassword
 assert.equal((await call('/api/me',{session:reader.session})).data.user,null);
 console.log('Sites Worker API and permission checks passed');
 
+const shortPassword = await submit('/api/signup',{name:'짧은암호',password:'12345'});
+assert.equal(shortPassword.status,400);
+const sixCharacter = await submit('/api/signup',{name:'여섯글자',password:'123456'});
+assert.equal(sixCharacter.status,200);
+const wallClock = Date.now;
+const signupTime = Date.now();
+try {
+  Date.now = () => signupTime + 25 * 86400000;
+  const renewed = await call('/api/me',{session:sixCharacter.session});
+  assert.equal(renewed.session,sixCharacter.session);
+  Date.now = () => signupTime + 31 * 86400000;
+  assert.equal((await call('/api/me',{session:sixCharacter.session})).data.user.name,'여섯글자');
+  await submit('/api/logout',{},sixCharacter.session);
+  assert.equal((await call('/api/me',{session:sixCharacter.session})).data.user,null);
+} finally {
+  Date.now = wallClock;
+}
+
 const realNow = Date.now;
 try {
   Date.now = () => Date.parse('2030-01-06T14:59:00Z');

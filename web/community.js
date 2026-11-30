@@ -1,6 +1,16 @@
 import { icon } from './icons.js';
 
 const categories = fetch('/submission-rules.json').then(response => response.json()).then(rules => rules.categories).catch(() => ['명언']);
+const rememberedNameKey = 'haru.account.last-name';
+function rememberedName() {
+  try { return localStorage.getItem(rememberedNameKey) || ''; } catch { return ''; }
+}
+function rememberName(name) {
+  try {
+    if (name) localStorage.setItem(rememberedNameKey,name);
+    else localStorage.removeItem(rememberedNameKey);
+  } catch {}
+}
 const dateFormat = new Intl.DateTimeFormat('ko-KR', { dateStyle: 'medium' });
 const singleLineBreak = /[\r\n\v\f\u001c-\u001e\u0085\u2028\u2029]/u;
 
@@ -86,6 +96,7 @@ export function initCommunity({ shareQuote, onChange }) {
   function setUser(nextUser) {
     userVersion += 1;
     user = nextUser;
+    if (user?.name) rememberName(user.name);
     onChange(user);
     return user;
   }
@@ -152,12 +163,13 @@ export function initCommunity({ shareQuote, onChange }) {
     return { form, submit };
   }
 
-  function openAuth({ after, back, signup = false } = {}) {
+  function openAuth({ after, back, signup = false, name } = {}) {
     const screen = view('하루 한 문장', signup ? '회원가입' : '로그인');
-    const username = control('input', 'community-name', { type: 'text', autocomplete: 'username' });
+    const username = control('input', 'community-name', { type: 'text', autocomplete: 'username', value: name ?? (signup ? '' : rememberedName()) });
     const password = control('input', 'community-password', { type: 'password', autocomplete: signup ? 'new-password' : 'current-password' });
     limitText(username, 24, '닉네임을 24자 이내로 입력해 주세요.');
     const { form, submit } = formFor(screen, signup ? '가입하기' : '로그인', async () => {
+      if (signup && [...password.value].length < 6) throw new Error('비밀번호는 6자 이상으로 입력해 주세요.');
       const result = await request(signup ? '/signup' : '/login', 'POST', {
         name: username.value.normalize('NFC').trim(),
         password: password.value,
@@ -171,11 +183,10 @@ export function initCommunity({ shareQuote, onChange }) {
     });
     const actions = element('div', 'dialog-actions');
     actions.append(submit, button(signup ? '이미 계정이 있어요' : '새 계정 만들기', 'dialog-secondary', () => {
-      openAuth({ after, back, signup: !signup });
-      document.getElementById('community-name').value = username.value;
+      openAuth({ after, back, signup: !signup, name: username.value || undefined });
     }));
     if (back) actions.append(button('돌아가기', 'dialog-link', back, 'arrow-left'));
-    const passwordHint = signup ? element('span', 'dialog-hint', '8~128자로 입력해 주세요.') : null;
+    const passwordHint = signup ? element('span', 'dialog-hint', '6~128자로 입력해 주세요.') : null;
     form.append(field('닉네임', username), field('비밀번호', password, passwordHint), actions);
     screen.node.append(form);
   }
@@ -484,6 +495,7 @@ export function initCommunity({ shareQuote, onChange }) {
     const password = control('input', 'community-delete-password', { type: 'password', autocomplete: 'current-password' });
     const { form, submit } = formFor(screen, '계정 영구 삭제', async () => {
       await request('/me', 'DELETE', { password: password.value });
+      if (rememberedName() === user?.name) rememberName(null);
       setUser(null);
       if (screen.active()) dialog.close();
     });
