@@ -143,6 +143,7 @@ public final class MainActivity extends ComponentActivity {
         browser.setBackgroundColor(PAPER);
         browser.setOverScrollMode(View.OVER_SCROLL_NEVER);
         browser.getSettings().setJavaScriptEnabled(true);
+        browser.getSettings().setSupportZoom(false);
         browser.getSettings().setUserAgentString(browser.getSettings().getUserAgentString() + " HaruAndroid");
         browser.setWebChromeClient(new WebChromeClient() {
             @Override

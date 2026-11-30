@@ -75,7 +75,13 @@ class Community {
       WHERE q.user_id IS NOT NULL AND q.hidden=0 AND q.day BETWEEN ? AND ?
       GROUP BY q.id ORDER BY ${order} LIMIT 100`,
       user?.id ?? null,start,today);
-    return {quotes};
+    const counts = await this.first(`SELECT
+      COUNT(CASE WHEN day>=? THEN 1 END) AS week,
+      COUNT(CASE WHEN day>=? THEN 1 END) AS month,
+      COUNT(*) AS "all"
+      FROM quotes WHERE user_id IS NOT NULL AND hidden=0 AND day<=?`,
+      monday,today.slice(0,7)+'-01',today);
+    return {quotes,counts};
   }
   async weeklySlate(day) {
     const start = weekStart(day);

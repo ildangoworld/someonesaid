@@ -17,11 +17,23 @@ struct CommunityWebView: UIViewRepresentable {
         configuration.userContentController.add(context.coordinator, name: "haruShare")
         configuration.userContentController.add(context.coordinator, name: "haruShareCard")
         configuration.userContentController.add(context.coordinator, name: "haruSave")
+        configuration.ignoresViewportScaleLimits = false
+        configuration.userContentController.addUserScript(WKUserScript(
+            source: """
+            const viewport = document.querySelector('meta[name="viewport"]');
+            if (viewport) viewport.content += ',maximum-scale=1,user-scalable=no';
+            """,
+            injectionTime: .atDocumentEnd, forMainFrameOnly: true
+        ))
         let browser = HaruSafeAreaWebView(frame: .zero, configuration: configuration)
         browser.scrollView.contentInsetAdjustmentBehavior = .never
         browser.navigationDelegate = context.coordinator
         browser.allowsBackForwardNavigationGestures = true
         browser.scrollView.bounces = false
+        browser.scrollView.bouncesZoom = false
+        browser.scrollView.minimumZoomScale = 1
+        browser.scrollView.maximumZoomScale = 1
+        browser.scrollView.pinchGestureRecognizer?.isEnabled = false
         browser.isOpaque = false
         browser.backgroundColor = .clear
         return browser

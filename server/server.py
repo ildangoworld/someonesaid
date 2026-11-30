@@ -395,7 +395,13 @@ class Handler(BaseHTTPRequestHandler):
                GROUP BY q.id ORDER BY {order} LIMIT 100""",
             (user['id'] if user else None, start.isoformat(), now.isoformat()),
         )
-        return {'quotes': [dict(row) for row in rows]}
+        counts = db.execute(
+            """SELECT COUNT(CASE WHEN day>=? THEN 1 END) AS week,
+               COUNT(CASE WHEN day>=? THEN 1 END) AS month,COUNT(*) AS "all"
+               FROM quotes WHERE user_id IS NOT NULL AND hidden=0 AND day<=?""",
+            ((now - timedelta(days=now.weekday())).isoformat(), now.replace(day=1).isoformat(), now.isoformat()),
+        ).fetchone()
+        return {'quotes': [dict(row) for row in rows], 'counts': dict(counts)}
 
     @staticmethod
     def weekly_slate(db, day):
