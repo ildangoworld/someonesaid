@@ -830,3 +830,94 @@ html:has(.reader-app), .reader-app {
   background: var(--paper);
   color: var(--muted);
 }
+
+#reader-splash:not([hidden]) {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  background: #172b47 url('/assets/sea.webp') center / cover no-repeat;
+}
+#reader-splash img { border-radius: 1.1rem; }
+
+#reader-options:not(.image-sharing) {
+  max-height: calc(100dvh - var(--reader-safe-top) - .75rem);
+}
+#reader-options .theme-grid {
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: .45rem;
+}
+#reader-options .theme-choice {
+  min-height: clamp(44px,calc((100dvh - var(--reader-safe-top) - var(--reader-safe-bottom) - 10rem) / 5),5rem);
+  font-size: .85rem;
+}
+#reader-options.image-sharing .dialog-actions {
+  min-height: 3.5rem;
+  margin: 0;
+}
+#reader-options.image-sharing .reader-options-content { padding-bottom: .25rem; }
+
+.discussion-header { border-bottom: 1px solid var(--line); }
+.reader-app .quote-discussion .discussion-scroll {
+  margin-inline: 0;
+  padding-inline: 0;
+}
+.quote-discussion #dialog-content { max-inline-size: none; padding-inline: 0; }
+.quote-discussion .discussion-quote {
+  border-radius: 0;
+  padding: 1.1rem 1.25rem .45rem;
+}
+.quote-discussion .quote-reactions { justify-content: center; margin: 0; }
+.quote-discussion .comment-header { margin-inline: 0; }
+.quote-discussion .comment-list { gap: 0; }
+.quote-discussion .comment-card {
+  padding: .9rem 1.25rem .45rem;
+  gap: .3rem;
+}
+.quote-discussion .comment-list > .dialog-copy { padding: 1rem 1.25rem; }
+.comment-actions { display: flex; justify-content: space-between; align-items: center; }
+.comment-actions .detail-votes { gap: .15rem; }
+.reader-app .quote-discussion :is(.thread-composer,.comment-login) { margin-inline: .75rem; }
+.reader-app :is(.thread-composer,#weekly-composer .compact-composer):is(:focus-within,:has(input:not(:placeholder-shown)),:has(textarea:not(:placeholder-shown))) {
+  background: var(--surface);
+  padding: .35rem .65rem;
+  gap: .1rem;
+}
+.reader-app .thread-composer textarea {
+  line-height: 1.3;
+  min-height: 44px;
+  max-height: calc(3lh + 1.1rem);
+}
+.reader-app #main[data-screen="today"] > #page-status.reader-toast:not(:empty),
+.discussion-toast {
+  padding: .55rem 1.4rem;
+  background: color-mix(in srgb,var(--ink) 84%,transparent);
+  color: var(--surface);
+}
+.discussion-toast {
+  position: absolute;
+  z-index: 3;
+  inset: calc(var(--reader-safe-top) + 3.85rem) auto auto 50%;
+  translate: -50% 0;
+  width: max-content;
+  max-width: calc(100% - 2rem);
+  border-radius: 999px;
+  backdrop-filter: blur(8px);
+  font-size: .875rem;
+  pointer-events: none;
+  transition: opacity .2s ease;
+}
+.discussion-toast.toast-leaving { opacity: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .discussion-toast { transition: none; }
+}
+.reader-app .weekly-item {
+  padding: .8rem 1rem .4rem;
+  border: 0;
+  border-radius: 1rem;
+  background: var(--pale);
+  text-align: center;
+}
+.weekly-item .detail-quote { background: none; padding: .3rem 0 0; }
+.weekly-item .dialog-actions { justify-content: center; margin: 0; }

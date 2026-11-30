@@ -103,8 +103,10 @@ async function loadDaily() {
     loadedDate = key;
     $('#page-status').textContent = '';
     paintQuote();
+    $('#reader-splash').hidden = true;
   } catch {
     if (version !== requestSerial) return;
+    $('#reader-splash').hidden = true;
     $('#page-status').textContent = '오늘의 문장을 불러올 수 없어요. ';
     const retry = make('button', 'dialog-link', '다시 시도');
     retry.onclick = loadDaily;
@@ -212,6 +214,12 @@ function syncKeyboardViewport() {
 }
 window.visualViewport?.addEventListener('resize',syncKeyboardViewport);
 window.visualViewport?.addEventListener('scroll',syncKeyboardViewport);
+document.addEventListener('pointerdown', (event) => {
+  const editor = document.activeElement;
+  if (editor?.matches('.compact-composer :is(input,textarea)') &&
+      event.target.closest('.discussion-scroll,.weekly-board') &&
+      !event.target.closest('button,a')) editor.blur();
+});
 
 let touchStart;
 document.addEventListener('touchstart', (event) => {

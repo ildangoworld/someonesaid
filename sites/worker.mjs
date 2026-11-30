@@ -169,8 +169,13 @@ class Community {
       (SELECT COUNT(*) FROM quote_votes WHERE quote_id=quotes.id AND value=1) AS up,
       (SELECT COUNT(*) FROM quote_votes WHERE quote_id=quotes.id AND value=-1) AS down FROM quotes ORDER BY day DESC,id`);
     for (const quote of quotes) { quote.seed = !!quote.seed; quote.hidden = !!quote.hidden; }
-    const reports = await this.all(`SELECT r.*,u.name AS reporter,q.text,q.hidden FROM reports r
-      JOIN users u ON u.id=r.user_id JOIN quotes q ON q.id=r.quote_id ORDER BY r.reviewed,r.quote_id`);
+    const reports = await this.all(`SELECT r.quote_id,r.user_id,r.reason,r.reviewed,u.name AS reporter,q.text,q.hidden,NULL AS comment_id
+      FROM reports r JOIN users u ON u.id=r.user_id JOIN quotes q ON q.id=r.quote_id
+      UNION ALL
+      SELECT q.id,r.user_id,r.reason,r.reviewed,u.name,c.text,q.hidden,c.id
+      FROM comment_reports r JOIN users u ON u.id=r.user_id
+      JOIN comments c ON c.id=r.comment_id JOIN quotes q ON q.id=c.quote_id
+      ORDER BY 4,1,2`);
     const totals = await this.first(`SELECT (SELECT COUNT(*) FROM comments) AS comments,
       (SELECT COUNT(*) FROM quote_votes)+(SELECT COUNT(*) FROM comment_votes) AS votes`);
     return {day,members,quotes,reports, daily:(await this.daily(day)).quotes,queue:await this.queue(),
@@ -188,6 +193,8 @@ class Community {
       await this.run('UPDATE quotes SET hidden=? WHERE id=?',Number(body.hidden),id);
     } else if (action === 'review' && typeof id === 'string' && Number.isInteger(body.reporter)) {
       await this.run('UPDATE reports SET reviewed=1 WHERE quote_id=? AND user_id=?',id,body.reporter);
+    } else if (action === 'review-comment' && typeof id === 'string' && Number.isInteger(body.reporter)) {
+      await this.run('UPDATE comment_reports SET reviewed=1 WHERE comment_id=? AND user_id=?',id,body.reporter);
     } else if (action === 'seed') {
       const text = clean(body.text,48,'문장을 1~48자로 입력해 주세요.',true);
       const author = clean(body.author,48,'출처를 입력해 주세요.',true);
@@ -213,6 +220,8 @@ class Community {
 async function ensureInitialSchema(db) {
   const marker = await db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='reports'").bind().first();
   if (!marker) await db.batch(initialSchema.map(sql => db.prepare(sql).bind()));
+  const commentReports = await db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='comment_reports'").bind().first();
+  if (!commentReports) await db.prepare(commentReportSchema).bind().run();
 }
 
 async function handle(request, env, url) {
@@ -335,11 +344,15 @@ async function handle(request, env, url) {
       if (!result.meta.changes) fail(409,'문장은 하루에 한 번 올릴 수 있어요.');
       return json({id});
     }
-    if (kind === 'comments' && action === 'vote') {
+    if (kind === 'comments' && ['vote','report'].includes(action)) {
       const comment = await db.first('SELECT quote_id FROM comments WHERE id=?',id);
       if (!comment) fail(404,'댓글을 찾을 수 없어요.');
       await db.quote(comment.quote_id);
-      return json(await db.vote('comment_votes','comment_id',id,user,body.value));
+      if (action === 'vote') return json(await db.vote('comment_votes','comment_id',id,user,body.value));
+      const reason = clean(body.reason,400,'신고 이유를 1~400자로 입력해 주세요.');
+      await db.run(`INSERT INTO comment_reports(comment_id,user_id,reason) VALUES(?,?,?)
+        ON CONFLICT(comment_id,user_id) DO UPDATE SET reason=excluded.reason,reviewed=0`,id,user.id,reason);
+      return json({});
     }
     if (kind === 'quotes' && action) {
       await db.seed();
