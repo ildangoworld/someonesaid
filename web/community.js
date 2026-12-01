@@ -701,9 +701,6 @@ export function initCommunity({ navigate, shareQuote, isSaved, toggleSaved, toas
               activity:{title, commentId:submissions ? null : entry.id},
             }));
             detail.replaceChildren(body);
-            const arrow = element('span');
-            arrow.innerHTML = icon('chevron-right',16);
-            detail.append(arrow);
             card.append(detail);
           }
           card.append(deletionMenu(submissions ? 'quotes' : 'comments',entry.id,() => {
