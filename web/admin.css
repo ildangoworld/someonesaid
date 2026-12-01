@@ -36,3 +36,7 @@
 .admin-detail-inner > h2 { margin-bottom: 1.25rem; padding-inline-end: 2.5rem; }
 #admin-detail-content { display: grid; gap: .75rem; overflow-wrap: anywhere; }
 #admin-detail-content h3 { margin-top: .5rem; }
+
+@media (max-width: 740px) {
+  .admin-app .site-header { padding-top: max(.75rem, env(safe-area-inset-top), var(--native-safe-top, 0px)); }
+}

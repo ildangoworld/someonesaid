@@ -267,6 +267,7 @@ export function initCommunity({ navigate, shareQuote, onChange }) {
       iconSubmit(submit,'한 줄 올리기');
       const categoryField = field('카테고리', category);
       categoryField.classList.add('composer-category');
+      categoryField.querySelector('span').classList.add('visually-hidden');
       categoryField.insertAdjacentHTML('afterbegin', icon('tag', 16));
       const editor = field('나의 문장', quote, counter);
       const toolbar = element('div', 'composer-toolbar');
@@ -280,8 +281,9 @@ export function initCommunity({ navigate, shareQuote, onChange }) {
       if (!active()) return;
       for (const option of document.querySelectorAll('#board-period button')) {
         const count = data.counts?.[option.dataset.period];
-        option.textContent = option.dataset.label ??= option.textContent;
-        if (Number.isInteger(count)) option.textContent += ' (' + count.toLocaleString('ko-KR') + ')';
+        const label = option.firstElementChild;
+        label.textContent = option.dataset.label ??= label.textContent;
+        if (Number.isInteger(count)) label.textContent += ' (' + count.toLocaleString('ko-KR') + ')';
       }
       list.replaceChildren();
       if (!data.quotes.length) list.append(element('p','dialog-hint','표시할 문장이 없어요.'));
@@ -458,6 +460,7 @@ export function initCommunity({ navigate, shareQuote, onChange }) {
         for (const item of sortButtons.children) item.setAttribute('aria-pressed',String(item === option));
         renderComments();
       });
+      option.replaceChildren(element('span','',label));
       option.setAttribute('aria-pressed',String(sort === key));
       sortButtons.append(option);
     }

@@ -19,6 +19,10 @@ struct CommunityWebView: UIViewRepresentable {
         configuration.userContentController.add(context.coordinator, name: "haruSave")
         configuration.ignoresViewportScaleLimits = false
         configuration.userContentController.addUserScript(WKUserScript(
+            source: "window.haruLaunchStarted = \(Int(Date().timeIntervalSince1970 * 1000));",
+            injectionTime: .atDocumentStart, forMainFrameOnly: true
+        ))
+        configuration.userContentController.addUserScript(WKUserScript(
             source: """
             const viewport = document.querySelector('meta[name="viewport"]');
             if (viewport) viewport.content += ',maximum-scale=1,user-scalable=no';
@@ -184,6 +188,8 @@ struct CommunityWebView: UIViewRepresentable {
 }
 
 private final class HaruSafeAreaWebView: WKWebView {
+    override var inputAccessoryView: UIView? { nil }
+
     private var lastInsets: UIEdgeInsets?
 
     override func layoutSubviews() {

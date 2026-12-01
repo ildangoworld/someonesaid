@@ -1016,3 +1016,84 @@ html:has(.reader-app), .reader-app {
 .reader-app :is(.thread-composer,#weekly-composer .compact-composer) .composer-toolbar { gap: .3rem; }
 #community-dialog.quote-discussion { padding-bottom: max(0px,calc(var(--reader-safe-bottom) - var(--keyboard-offset,0px))); }
 .reader-app :is(.thread-composer,#weekly-composer .compact-composer):focus-within { margin-bottom: .15rem; }
+
+.reader-app #main[data-screen="write"] { --board-gutter: 1rem; padding-inline: 0; }
+.reader-app #main[data-screen="write"] > #screen-heading { padding-inline: var(--board-gutter); }
+.reader-app #write { max-inline-size: none; }
+.reader-app #write :is(.board-order,#weekly-list,#weekly-composer) {
+  width: min(100%, 52rem);
+  margin-inline: auto;
+  padding-inline: var(--board-gutter);
+}
+.reader-app #write .board-tabs {
+  justify-content: center;
+  gap: 0;
+}
+.board-tabs button { flex: 0 1 17rem; }
+:is(.board-tabs,.board-order,.comment-sort-tabs) button { border: 0; }
+:is(.board-tabs,.board-order,.comment-sort-tabs) button span { position: relative; }
+:is(.board-tabs,.board-order,.comment-sort-tabs) button[aria-pressed="true"] span::after {
+  content: '';
+  position: absolute;
+  inset: auto -.22em -.45rem;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--green);
+}
+.quote-discussion .comment-sort-tab[aria-pressed="true"]::after { content: none; }
+.reader-app #weekly-composer,.reader-app .quote-discussion #dialog-content > .dialog-view {
+  position: relative;
+}
+.reader-app #weekly-composer { border-top: 0; }
+.reader-app #weekly-composer::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto auto 50%;
+  width: 100vw;
+  translate: -50% 0;
+  border-top: 1px solid var(--line);
+}
+.reader-app .quote-discussion :is(.thread-composer,.comment-login)::before {
+  content: '';
+  position: absolute;
+  inset: -.2rem -.75rem auto;
+  border-top: 1px solid var(--discussion-line);
+  pointer-events: none;
+}
+.reader-app .quote-discussion :is(.thread-composer,.comment-login) { position: relative; }
+.reader-app .quote-discussion .thread-composer { border-top: 0; margin-top: .2rem; }
+html[data-keyboard-open] .reader-app #weekly-composer { padding-bottom: 0; }
+html[data-keyboard-open] .reader-app :is(.thread-composer,#weekly-composer .compact-composer) { margin-bottom: 0; }
+
+#reader-options:not(.image-sharing) .theme-choice {
+  min-height: clamp(44px,calc((100dvh - var(--reader-safe-top) - var(--reader-safe-bottom) - 9.75rem) / 5),5.65rem);
+}
+#widget .widget-demo .lock-quote {
+  display: grid;
+  justify-items: start;
+  gap: 3px;
+  width: min(100%, 15rem);
+  text-align: start;
+  padding: .4rem .6rem;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: white;
+}
+#widget #lock-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 1rem; font-weight: 650; }
+#widget #lock-author { font-size: .7rem; }
+#widget .android-widget-demo {
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background: #173858 url('/assets/sea.webp') center / cover;
+}
+#widget .android-widget-demo :is(.clock,.lockdate) { display: none; }
+#widget .android-widget-demo .lock-quote {
+  padding: 1rem;
+  border-radius: 22px;
+  background: #f8e8da;
+  color: #372a24;
+}
+#widget .android-widget-demo #lock-text { font-family: var(--reading-font); font-weight: 500; -webkit-line-clamp: 4; }
+#widget .android-widget-demo #lock-author { color: #65483b; font-size: .75rem; }
