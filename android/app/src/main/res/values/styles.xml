@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">하루한문장</string>
+    <string name="app_name">누군가의 한 문장</string>
     <style name="BaseAppTheme" parent="android:style/Theme.Material.Light.NoActionBar">
         <item name="android:windowLightStatusBar">true</item>
         <item name="android:statusBarColor">#FFF9F3</item>

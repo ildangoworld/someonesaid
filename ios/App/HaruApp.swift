@@ -73,7 +73,7 @@ struct HomeView: View {
                                     }
                             }
                             .ignoresSafeArea()
-                            .accessibilityLabel("하루한문장 시작 중")
+                            .accessibilityLabel("누군가의 한 문장 시작 중")
                         }
                     }
                 } else {
@@ -94,7 +94,7 @@ struct HomeView: View {
         }
         .task {
             guard !launchElapsed else { return }
-            try? await Task.sleep(for: .milliseconds(1700))
+            try? await Task.sleep(for: .seconds(2))
             if !Task.isCancelled { launchElapsed = true }
         }
         .tint(HaruDesign.accent)

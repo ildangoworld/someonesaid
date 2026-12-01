@@ -6,7 +6,7 @@ const $ = (selector) => document.querySelector(selector);
 document.querySelectorAll('[data-icon]').forEach((node) => { node.innerHTML = icon(node.dataset.icon); });
 const splash = $('#reader-splash');
 const splashStarted = window.haruLaunchStarted || performance.timeOrigin;
-const splashReady = new Promise(resolve => setTimeout(resolve, Math.max(0, 1700 - (Date.now() - splashStarted))));
+const splashReady = new Promise(resolve => setTimeout(resolve, Math.max(0, 2000 - (Date.now() - splashStarted))));
 function finishSplash() { splashReady.then(() => { splash.hidden = true; }); }
 const timezone = 'Asia/Seoul';
 const dateFormat = (options) => new Intl.DateTimeFormat('ko-KR', { timeZone: timezone, ...options });
@@ -172,15 +172,15 @@ function navigate(next, focus = true) {
   back.dataset.page = fromAccount ? 'profile' : 'today';
   back.setAttribute('aria-label',fromAccount ? '내 정보로 돌아가기' : '홈으로');
   $('#page-title').textContent = titles[next];
-  document.title = titles[next] + ' · 하루한문장';
+  document.title = titles[next] + ' · 누군가의 한 문장';
   if (focus) { $('#main').focus({preventScroll:true}); $('#main').scrollTop = 0; }
   if (page === 'saved') paintSaved();
   if (page === 'write') community.openBoard();
   if (page === 'my-quotes' || page === 'my-comments') community.loadActivity(page);
 }
 const steps = {
-  ios: ['잠금 화면을 길게 누르고 ‘사용자화’를 선택하세요.', '잠금 화면의 시계 아래 ‘위젯 추가’를 누르세요.', '하루한문장을 선택해 직사각형 위젯을 추가하고 ‘완료’를 누르세요.'],
-  android: ['홈 화면 빈 곳을 길게 누르고 ‘위젯’을 선택하세요.', '하루한문장 위젯을 길게 눌러 원하는 곳에 놓으세요.'],
+  ios: ['잠금 화면을 길게 누르고 ‘사용자화’를 선택하세요.', '잠금 화면의 시계 아래 ‘위젯 추가’를 누르세요.', '누군가의 한 문장을 선택해 직사각형 위젯을 추가하고 ‘완료’를 누르세요.'],
+  android: ['홈 화면 빈 곳을 길게 누르고 ‘위젯’을 선택하세요.', '누군가의 한 문장 위젯을 길게 눌러 원하는 곳에 놓으세요.'],
 };
 function platform(name) {
   const android = name === 'android';
@@ -220,12 +220,12 @@ function syncKeyboardViewport() {
   const viewport = window.visualViewport;
   if (!viewport || viewport.scale > 1.05) return;
   const viewportReduction = document.documentElement.clientHeight - viewport.height;
-  const offset = Math.max(0, viewportReduction - viewport.offsetTop);
+  const offset = Math.max(0, viewportReduction);
   document.documentElement.toggleAttribute('data-keyboard-open',viewportReduction > 80);
-  document.documentElement.style.setProperty('--keyboard-offset',offset+'px');
+  document.documentElement.style.setProperty('--visual-keyboard-inset',offset+'px');
 }
 window.visualViewport?.addEventListener('resize',syncKeyboardViewport);
-window.visualViewport?.addEventListener('scroll',syncKeyboardViewport);
+
 document.addEventListener('click', (event) => {
   const editor = document.activeElement;
   if (editor?.matches('.compact-composer :is(input,textarea)') &&

@@ -116,7 +116,10 @@ struct CommunityWebView: UIViewRepresentable {
         }
 
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-            (webView as? HaruSafeAreaWebView)?.syncSafeArea()
+            if let reader = webView as? HaruSafeAreaWebView {
+                reader.syncSafeArea()
+                reader.syncKeyboardInset(force: true)
+            }
             reportFailure?(false)
         }
 
@@ -191,9 +194,49 @@ private final class HaruSafeAreaWebView: WKWebView {
     override var inputAccessoryView: UIView? { nil }
 
     private var lastInsets: UIEdgeInsets?
+    private var keyboardFrame: CGRect?
+    private var lastKeyboardInset: CGFloat = 0
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        let center = NotificationCenter.default
+        center.removeObserver(self, name: UIResponder.keyboardWillChangeFrameNotification, object: nil)
+        center.removeObserver(self, name: UIResponder.keyboardWillHideNotification, object: nil)
+        guard window != nil else { return }
+        center.addObserver(self, selector: #selector(keyboardFrameChanged), name: UIResponder.keyboardWillChangeFrameNotification, object: nil)
+        center.addObserver(self, selector: #selector(keyboardWillHide), name: UIResponder.keyboardWillHideNotification, object: nil)
+    }
+
+    @objc private func keyboardFrameChanged(_ notification: Notification) {
+        keyboardFrame = (notification.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? NSValue)?.cgRectValue
+        syncKeyboardInset()
+    }
+
+    @objc private func keyboardWillHide(_ notification: Notification) {
+        keyboardFrame = nil
+        syncKeyboardInset()
+    }
+
+    func syncKeyboardInset(force: Bool = false) {
+        var inset: CGFloat = 0
+        if let window, let keyboardFrame {
+            let frameInWindow = window.convert(keyboardFrame, from: window.screen.coordinateSpace)
+            let frame = convert(frameInWindow, from: window)
+            if frame.maxY >= bounds.maxY - 1 {
+                inset = bounds.intersection(frame).height
+            }
+        }
+        guard force || lastKeyboardInset != inset else { return }
+        lastKeyboardInset = inset
+        let action = inset > 0
+            ? "style.setProperty('--native-keyboard-inset', '\(inset)px');"
+            : "style.removeProperty('--native-keyboard-inset');"
+        evaluateJavaScript("(() => { const style = document.documentElement.style; \(action) })()", completionHandler: nil)
+    }
 
     override func layoutSubviews() {
         super.layoutSubviews()
+        syncKeyboardInset()
         guard window?.safeAreaInsets != lastInsets else { return }
         syncSafeArea()
     }

@@ -142,6 +142,8 @@ class CommunityServer(ThreadingHTTPServer):
         with closing(connect(database)) as db, db:
             db.execute('PRAGMA journal_mode = WAL')
             db.executescript(SCHEMA)
+            db.execute("UPDATE quotes SET author=? WHERE user_id IS NULL AND author=?",
+                       ('누군가의 한 문장 편집부', '하루한문장 편집부'))
             for table, column in [('users', 'suspended'), ('reports', 'reviewed')]:
                 if column not in {row['name'] for row in db.execute(f'PRAGMA table_info({table})')}:
                     db.execute(f'ALTER TABLE {table} ADD COLUMN {column} INTEGER NOT NULL DEFAULT 0')

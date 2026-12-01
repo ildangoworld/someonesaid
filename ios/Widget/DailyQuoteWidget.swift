@@ -112,7 +112,7 @@ struct DailyQuoteWidget: Widget {
         StaticConfiguration(kind: HaruWidgetIdentity.kind, provider: QuoteProvider()) { entry in
             DailyWidgetView(entry: entry)
         }
-        .configurationDisplayName("하루한문장")
+        .configurationDisplayName("누군가의 한 문장")
         .description("오늘의 문장 한 줄을 만나요.")
         .supportedFamilies([.systemSmall, .systemMedium, .accessoryRectangular, .accessoryInline])
     }
