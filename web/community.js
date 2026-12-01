@@ -759,6 +759,7 @@ export function initCommunity({ navigate, shareQuote, isSaved, toggleSaved, toas
 
   function editAccount(passwordChange) {
     const screen = view('',passwordChange ? '비밀번호 변경' : '닉네임 변경');
+    screen.node.dataset.dismissOnBackdrop = '';
     const nickname = control('input','edit-nickname',{value:user.name, autocomplete:'nickname'});
     const current = control('input','current-password',{type:'password',autocomplete:'current-password'});
     const password = control('input','new-password',{type:'password',autocomplete:'new-password',minLength:6});

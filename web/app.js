@@ -296,9 +296,11 @@ window.haruSaveFromWidget = id => {
   return true;
 };
 $('#save').onclick = () => { if (quotes[index]) toggleSaved(quotes[index].id); };
-for (const dialog of [$('#reader-options'),$('#report-dialog')]) {
+for (const dialog of [$('#reader-options'),$('#report-dialog'),$('#community-dialog')]) {
   dialog.addEventListener('click', (event) => {
     if (event.target !== dialog) return;
+    if (dialog.id === 'community-dialog' &&
+        !dialog.querySelector('[data-dismiss-on-backdrop]:not([aria-busy="true"])')) return;
     const rect = dialog.getBoundingClientRect();
     if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) dialog.close();
   });
