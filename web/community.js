@@ -287,6 +287,11 @@ export function initCommunity({ navigate, shareQuote, isSaved, toggleSaved, toas
       const trigger = button('', 'category-trigger', openCategories);
       trigger.id = 'community-category';
       trigger.setAttribute('aria-haspopup','dialog');
+      trigger.setAttribute('aria-expanded','false');
+      // Keep the empty composer expanded until the button's click opens the picker.
+      trigger.addEventListener('pointerdown', (event) => {
+        if (event.isPrimary && event.button === 0 && document.activeElement === quote) event.preventDefault();
+      });
       function applyCategory(value) {
         category = value;
         form.dataset.categoryValue = value;
@@ -295,6 +300,8 @@ export function initCommunity({ navigate, shareQuote, isSaved, toggleSaved, toas
         trigger.setAttribute('aria-label', '카테고리 · ' + value);
       }
       function openCategories() {
+        trigger.setAttribute('aria-expanded','true');
+        reportDialog.addEventListener('close', () => trigger.setAttribute('aria-expanded','false'), { once:true });
         const screen = view('', '카테고리', null, false, reportDialog);
         const options = element('div','category-dialog-grid');
         for (const value of choices) {

@@ -791,14 +791,14 @@ html:has(.reader-app), .reader-app {
   align-items: center;
   margin-inline-end: auto;
 }
-.reader-app :is(.thread-composer,#weekly-composer .compact-composer):is(:focus-within,:has(input:not(:placeholder-shown)),:has(textarea:not(:placeholder-shown))) {
+.reader-app :is(.thread-composer,#weekly-composer .compact-composer):is(:focus-within,:has(input:not(:placeholder-shown),textarea:not(:placeholder-shown),.category-trigger[aria-expanded="true"])) {
   grid-template-columns: minmax(0,1fr);
   border: 1px solid var(--line);
   border-radius: 1.35rem;
   padding: .6rem .75rem;
   margin-block-end: .5rem;
 }
-.reader-app :is(.thread-composer,#weekly-composer .compact-composer):is(:focus-within,:has(input:not(:placeholder-shown)),:has(textarea:not(:placeholder-shown))) :is(input,textarea) {
+.reader-app :is(.thread-composer,#weekly-composer .compact-composer):is(:focus-within,:has(input:not(:placeholder-shown),textarea:not(:placeholder-shown),.category-trigger[aria-expanded="true"])) :is(input,textarea) {
   padding-inline: 0;
   background: transparent;
   border: 0;
@@ -869,7 +869,7 @@ html:has(.reader-app), .reader-app {
 .comment-actions { display: flex; justify-content: space-between; align-items: center; }
 .comment-actions .detail-votes { gap: .15rem; }
 .reader-app .quote-discussion :is(.thread-composer,.comment-login) { margin-inline: .75rem; }
-.reader-app :is(.thread-composer,#weekly-composer .compact-composer):is(:focus-within,:has(input:not(:placeholder-shown)),:has(textarea:not(:placeholder-shown))) {
+.reader-app :is(.thread-composer,#weekly-composer .compact-composer):is(:focus-within,:has(input:not(:placeholder-shown),textarea:not(:placeholder-shown),.category-trigger[aria-expanded="true"])) {
   background: var(--surface);
   padding: .35rem .65rem;
   gap: .1rem;
@@ -980,8 +980,8 @@ html:has(.reader-app), .reader-app {
 }
 
 .reader-app :is(.thread-composer,#weekly-composer .compact-composer) { gap: .1rem; }
-.reader-app :is(.thread-composer,#weekly-composer .compact-composer):not(:focus-within):not(:has(:is(input,textarea):not(:placeholder-shown))) .composer-category { display: none; }
-.reader-app :is(.thread-composer,#weekly-composer .compact-composer):not(:focus-within):not(:has(:is(input,textarea):not(:placeholder-shown))) :is(input,textarea) {
+.reader-app :is(.thread-composer,#weekly-composer .compact-composer):not(:focus-within):not(:has(:is(input,textarea):not(:placeholder-shown),.category-trigger[aria-expanded="true"])) .composer-category { display: none; }
+.reader-app :is(.thread-composer,#weekly-composer .compact-composer):not(:focus-within):not(:has(:is(input,textarea):not(:placeholder-shown),.category-trigger[aria-expanded="true"])) :is(input,textarea) {
   box-sizing: border-box;
   height: 40px;
   min-height: 40px;
