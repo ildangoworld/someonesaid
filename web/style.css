@@ -350,10 +350,15 @@ h1, h2, h3, strong, .brand { letter-spacing: -.035em; }
 }
 #community-dialog.quote-discussion {
   margin: 0;
-  inset: 0;
+  position: fixed;
+  inset-inline: 0;
+  inset-block: var(--discussion-viewport-top,0px) auto;
   inline-size: 100%;
   max-inline-size: none;
-  block-size: 100dvh;
+  block-size: min(
+    var(--visual-composer-height,100dvh),
+    calc(var(--native-composer-height,100dvh) - var(--discussion-viewport-top,0px))
+  );
   max-block-size: none;
   border: 0;
   border-radius: 0;
@@ -1135,7 +1140,7 @@ html:is([data-keyboard-open],[data-native-keyboard-open]) .reader-app :is(.threa
 @media (prefers-reduced-motion: reduce) { #reader-splash { transition: none; } }
 
 .reader-app #write #weekly-list { padding-top: .8rem; }
-.reader-app #main[data-screen="write"], #community-dialog.quote-discussion {
+.reader-app #main[data-screen="write"] {
   height: min(100dvh,var(--native-composer-height,var(--visual-composer-height,100dvh)));
 }
 .reader-app #main[data-screen="write"] { position: fixed; inset: 0 0 auto; }

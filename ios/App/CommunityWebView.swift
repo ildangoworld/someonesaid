@@ -215,9 +215,11 @@ private final class HaruSafeAreaWebView: WKWebView {
     override func didMoveToWindow() {
         super.didMoveToWindow()
         let center = NotificationCenter.default
+        center.removeObserver(self, name: UIResponder.keyboardWillShowNotification, object: nil)
         center.removeObserver(self, name: UIResponder.keyboardWillChangeFrameNotification, object: nil)
         center.removeObserver(self, name: UIResponder.keyboardWillHideNotification, object: nil)
         guard window != nil else { return }
+        center.addObserver(self, selector: #selector(keyboardFrameChanged), name: UIResponder.keyboardWillShowNotification, object: nil)
         center.addObserver(self, selector: #selector(keyboardFrameChanged), name: UIResponder.keyboardWillChangeFrameNotification, object: nil)
         center.addObserver(self, selector: #selector(keyboardWillHide), name: UIResponder.keyboardWillHideNotification, object: nil)
     }
