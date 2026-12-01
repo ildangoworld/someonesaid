@@ -6,8 +6,13 @@ const $ = (selector) => document.querySelector(selector);
 document.querySelectorAll('[data-icon]').forEach((node) => { node.innerHTML = icon(node.dataset.icon); });
 const splash = $('#reader-splash');
 const splashStarted = window.haruLaunchStarted || performance.timeOrigin;
-const splashReady = new Promise(resolve => setTimeout(resolve, Math.max(0, 2000 - (Date.now() - splashStarted))));
-function finishSplash() { splashReady.then(() => { splash.hidden = true; }); }
+const splashReady = new Promise(resolve => setTimeout(resolve, Math.max(0, 1700 - (Date.now() - splashStarted))));
+function finishSplash() {
+  splashReady.then(() => {
+    splash.classList.add('splash-fading');
+    setTimeout(() => { splash.hidden = true; }, 300);
+  });
+}
 const timezone = 'Asia/Seoul';
 const dateFormat = (options) => new Intl.DateTimeFormat('ko-KR', { timeZone: timezone, ...options });
 const shortDate = dateFormat({ month: 'long', day: 'numeric', weekday: 'long' });
@@ -20,7 +25,7 @@ try {
 } catch {}
 let page, index = 0, quotes = [], loadedDate = '', currentUser = null;
 let requestSerial = 0, savedSerial = 0;
-const community = initCommunity({ navigate: go, shareQuote: (quote) => shareCard(quote), onChange(user) {
+const community = initCommunity({ navigate:go, shareQuote:(quote) => shareCard(quote), isSaved:id => saved.includes(id), toggleSaved, toast:showToast, onChange(user) {
   const changed = currentUser?.name !== user?.name;
   currentUser = user;
   if (changed && page === 'write' && !$('#community-dialog').open) community.openBoard();
@@ -107,7 +112,7 @@ async function loadDaily() {
     quotes = entries;
     index = Math.max(0, quotes.findIndex((q) => q.id === prior));
     loadedDate = key;
-    $('#page-status').textContent = '';
+    if (!$('#page-status').classList.contains('reader-toast')) $('#page-status').textContent = '';
     paintQuote();
     finishSplash();
   } catch {
@@ -219,10 +224,11 @@ function showToast(message) {
 function syncKeyboardViewport() {
   const viewport = window.visualViewport;
   if (!viewport || viewport.scale > 1.05) return;
-  const viewportReduction = document.documentElement.clientHeight - viewport.height;
-  const offset = Math.max(0, viewportReduction);
-  document.documentElement.toggleAttribute('data-keyboard-open',viewportReduction > 80);
-  document.documentElement.style.setProperty('--visual-keyboard-inset',offset+'px');
+  const height = Math.round(viewport.height);
+  const keyboardOpen = document.documentElement.clientHeight - height > 80;
+  document.documentElement.toggleAttribute('data-keyboard-open', keyboardOpen);
+  if (keyboardOpen) document.documentElement.style.setProperty('--visual-composer-height',height+'px');
+  else document.documentElement.style.removeProperty('--visual-composer-height');
 }
 window.visualViewport?.addEventListener('resize',syncKeyboardViewport);
 
@@ -273,13 +279,25 @@ document.addEventListener('touchend', (event) => {
 }, {passive:true});
 document.addEventListener('touchcancel', () => { touchStart = null; });
 
-$('#save').onclick = () => {
-  const q = quotes[index]; if (!q) return;
-  const included = saved.includes(q.id);
-  if (saveIDs(included ? saved.filter((id) => id !== q.id) : [q.id,...saved])) {
-    showToast(included ? '보관함에서 뺐어요.' : '보관함에 담았어요.');
-  }
+function toggleSaved(id, notify = true) {
+  const included = saved.includes(id);
+  if (!saveIDs(included ? saved.filter(item => item !== id) : [id,...saved])) return null;
+  if (notify) showToast(included ? '보관함에서 뺐어요.' : '보관함에 담았어요.');
+  return !included;
+}
+window.haruSaveFromWidget = id => {
+  if (!/^[\w-]{1,100}$/.test(id)) return false;
+  if (!saved.includes(id)) return saveIDs([id,...saved]);
+  return true;
 };
+$('#save').onclick = () => { if (quotes[index]) toggleSaved(quotes[index].id); };
+for (const dialog of [$('#reader-options'),$('#report-dialog')]) {
+  dialog.addEventListener('click', (event) => {
+    if (event.target !== dialog) return;
+    const rect = dialog.getBoundingClientRect();
+    if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) dialog.close();
+  });
+}
 $('#community-dialog').addEventListener('close', () => {
   if (/^\/q\//.test(location.pathname)) history.replaceState(history.state,'','/' + location.hash);
   loadDaily();
@@ -298,4 +316,7 @@ navigate(currentScreen(), false);
 window.addEventListener('popstate', () => navigate(currentScreen()));
 loadDaily();
 const match = location.pathname.match(/^\/q\/([\w-]+)\/?$/);
-if (match) splashReady.then(() => community.openDetail(match[1]));
+if (match && new URLSearchParams(location.search).get('scrap') === '1') {
+  if (window.haruSaveFromWidget(match[1])) showToast('보관함에 담았어요.');
+  history.replaceState(null,'','/');
+} else if (match) splashReady.then(() => community.openDetail(match[1]));

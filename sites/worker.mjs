@@ -17,7 +17,7 @@ const kst = () => new Date(Date.now() + 32400000).toISOString().slice(0,10);
 const dayNumber = date => Math.floor(Date.parse(date + 'T00:00:00Z') / 86400000);
 const dateAt = day => new Date(day * 86400000).toISOString().slice(0,10);
 function weekStart(day) { return day - (((day + 3) % 7 + 7) % 7); }
-const publicUser = (user) => user ? {name:user.name,admin:!!user.admin} : null;
+const publicUser = (user) => user ? {name:user.name,loginId:user.login_id ?? user.name,admin:!!user.admin} : null;
 const cookie = (token, age) => ({'Set-Cookie':`__Host-haru=${token}; Path=/; Max-Age=${age}; Secure; HttpOnly; SameSite=Lax`});
 const json = (value, status=200, headers={}) => Response.json(value, {status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff',...headers}});
 
@@ -150,12 +150,12 @@ class Community {
       COALESCE(MAX(CASE WHEN user_id=? THEN value END),0) AS vote FROM ${table} WHERE ${column}=?`,user?.id ?? null,id);
   }
   async detail(q,user) {
-    const comments = await this.all(`SELECT c.id,c.text,u.name AS author,c.created_at AS createdAt,
+    const comments = await this.all(`SELECT c.id,c.text,u.name AS author,c.created_at AS createdAt,COALESCE(c.user_id=?,0) AS owned,
       (SELECT COUNT(*) FROM comment_votes WHERE comment_id=c.id AND value=1) AS up,
       (SELECT COUNT(*) FROM comment_votes WHERE comment_id=c.id AND value=-1) AS down,
       COALESCE((SELECT value FROM comment_votes WHERE comment_id=c.id AND user_id=?),0) AS vote
-      FROM comments c JOIN users u ON u.id=c.user_id WHERE c.quote_id=? ORDER BY c.created_at,c.id`,user?.id ?? null,q.id);
-    return {...quoteFields(q),...await this.tally('quote_votes','quote_id',q.id,user),comments};
+      FROM comments c JOIN users u ON u.id=c.user_id WHERE c.quote_id=? ORDER BY c.created_at,c.id`,user?.id ?? null,user?.id ?? null,q.id);
+    return {...quoteFields(q),owned:!!user && q.user_id===user.id,...await this.tally('quote_votes','quote_id',q.id,user),comments};
   }
   async queue() {
     const rows = await this.all(`WITH review AS (SELECT q.*,
@@ -228,6 +228,13 @@ async function ensureInitialSchema(db) {
   if (!marker) await db.batch(initialSchema.map(sql => db.prepare(sql).bind()));
   const commentReports = await db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='comment_reports'").bind().first();
   if (!commentReports) await db.prepare(commentReportSchema).bind().run();
+  const columns = async () => (await db.prepare('PRAGMA table_info(users)').bind().all()).results;
+  if (!(await columns()).some(column => column.name === 'login_id')) {
+    try { await db.prepare('ALTER TABLE users ADD COLUMN login_id TEXT COLLATE NOCASE').bind().run(); }
+    catch (error) { if (!(await columns()).some(column => column.name === 'login_id')) throw error; }
+  }
+  const index = await db.prepare("SELECT name FROM sqlite_master WHERE type='index' AND name='users_login_id'").bind().first();
+  if (!index) await db.prepare('CREATE UNIQUE INDEX IF NOT EXISTS users_login_id ON users(login_id)').bind().run();
 }
 
 async function handle(request, env, url) {
@@ -276,7 +283,7 @@ async function handle(request, env, url) {
         (SELECT COUNT(*) FROM comment_votes WHERE comment_id=c.id AND value=1) AS up,
         (SELECT COUNT(*) FROM comment_votes WHERE comment_id=c.id AND value=-1) AS down
         FROM comments c JOIN quotes q ON q.id=c.quote_id
-        WHERE c.user_id=? AND q.hidden=0 ORDER BY c.created_at DESC,c.id LIMIT 100`,user.id);
+        WHERE c.user_id=? AND q.hidden=0 ORDER BY c.created_at DESC,c.id`,user.id);
       return json({comments});
     }
     if (path === '/api/me/submissions') {
@@ -304,15 +311,19 @@ async function handle(request, env, url) {
     if (!body || typeof body !== 'object' || Array.isArray(body)) fail(400,'요청 내용을 확인해 주세요.');
     if (method === 'POST' && (path === '/api/signup' || path === '/api/login')) {
       const signup = path.endsWith('/signup');
-      const name = clean(body.name,24,'닉네임을 1~24자로 입력해 주세요.',true);
+      const loginId = clean(body.loginId ?? body.name,24,'아이디를 입력해 주세요.',true);
       const password = validatePassword(body.password,signup ? 6 : 1);
       if (signup) {
+        if (!/^[A-Za-z0-9]{1,24}$/.test(loginId) || typeof body.loginId !== 'string') fail(400,'아이디는 영문 또는 숫자 1~24자로 입력해 주세요.');
+        const name = clean(body.nickname,24,'닉네임을 1~24자로 입력해 주세요.',true);
         const salt = random();
-        const inserted = await db.run('INSERT OR IGNORE INTO users(name,password) VALUES(?,?)',name,salt+':'+await passwordHash(password,salt));
-        if (!inserted.meta.changes) fail(409,'이미 사용 중인 이름이에요.');
+        const inserted = await db.run(`INSERT OR IGNORE INTO users(name,password,login_id)
+          SELECT ?,?,? WHERE NOT EXISTS (SELECT 1 FROM users WHERE login_id IS NULL AND name=? COLLATE NOCASE)`,
+          name,salt+':'+await passwordHash(password,salt),loginId,loginId);
+        if (!inserted.meta.changes) fail(409,'이미 사용 중인 아이디 또는 닉네임이에요.');
       }
-      const account = await db.first('SELECT * FROM users WHERE name=?',name);
-      if (!signup && (!(await verify(password,account?.password)) || account.suspended)) fail(401,'이름 또는 비밀번호를 확인해 주세요.');
+      const account = await db.first('SELECT * FROM users WHERE login_id=? OR (login_id IS NULL AND name=?) ORDER BY login_id IS NULL LIMIT 1',loginId,loginId);
+      if (!signup && (!(await verify(password,account?.password)) || account.suspended)) fail(401,'아이디 또는 비밀번호를 확인해 주세요.');
       const next = random();
       await db.db.batch([
         db.statement('DELETE FROM sessions WHERE expires<=? OR token=?',now,digest),
@@ -329,6 +340,35 @@ async function handle(request, env, url) {
       if (!await verify(validatePassword(body.password,1),user.password)) fail(403,'비밀번호를 확인해 주세요.');
       await db.run('DELETE FROM users WHERE id=?',user.id);
       return json({},200,cookie('',0));
+    }
+    if (method === 'DELETE' && kind && !action) {
+      requireUser();
+      const table = kind === 'quotes' ? 'quotes' : 'comments';
+      const removed = await db.run(`DELETE FROM ${table} WHERE id=? AND user_id=?`,id,user.id);
+      if (!removed.meta.changes) fail(404,'삭제할 글을 찾을 수 없어요.');
+      return json({});
+    }
+    if (method === 'POST' && path === '/api/me/profile') {
+      requireUser();
+      const name = clean(body.nickname,24,'닉네임을 1~24자로 입력해 주세요.',true);
+      const updated = await db.db.batch([
+        db.statement('UPDATE OR IGNORE users SET login_id=COALESCE(login_id,name),name=? WHERE id=?',name,user.id),
+        db.statement('UPDATE quotes SET author=(SELECT name FROM users WHERE id=?) WHERE user_id=?',user.id,user.id),
+      ]);
+      if (!updated[0].meta.changes) fail(409,'이미 사용 중인 닉네임이에요.');
+      return json({user:publicUser({...user,name,login_id:user.login_id ?? user.name})});
+    }
+    if (method === 'POST' && path === '/api/me/password') {
+      requireUser();
+      if (!await verify(validatePassword(body.currentPassword,1),user.password)) fail(403,'현재 비밀번호를 확인해 주세요.');
+      const salt = random();
+      const password = salt+':'+await passwordHash(validatePassword(body.password,6),salt);
+      const updated = await db.db.batch([
+        db.statement('UPDATE users SET password=? WHERE id=? AND password=?',password,user.id,user.password),
+        db.statement('DELETE FROM sessions WHERE user_id=? AND token<>? AND EXISTS(SELECT 1 FROM users WHERE id=? AND password=?)',user.id,digest,user.id,password),
+      ]);
+      if (!updated[0].meta.changes) fail(409,'비밀번호가 변경됐어요. 다시 시도해 주세요.');
+      return json({});
     }
     if (method !== 'POST') fail(404,'페이지를 찾을 수 없어요.');
     requireUser();

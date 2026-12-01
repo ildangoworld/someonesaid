@@ -660,8 +660,6 @@ html:has(.reader-app), .reader-app {
 .activity-row { padding: .75rem 0; border-bottom: 1px solid var(--line); font-size: .9rem; }
 .activity-row p { overflow-wrap: anywhere; }
 .activity-row .detail-quote { font-size: 1.05rem; }
-.reader-app #main[data-screen="write"],
-#community-dialog.quote-discussion { height: calc(100dvh - var(--keyboard-offset,0px)); }
 #community-dialog.quote-discussion { overflow: hidden; }
 .quote-discussion #dialog-content { height: 100%; overflow: hidden; }
 .quote-discussion #dialog-content > :has(> .discussion-scroll) {
@@ -686,7 +684,7 @@ html:has(.reader-app), .reader-app {
 .reader-app .thread-composer,.reader-app #weekly-composer {
   position: static;
   flex: none;
-  padding: .35rem 0 max(.35rem,calc(var(--reader-safe-bottom) - var(--keyboard-offset,0px)));
+  padding: .35rem 0 .35rem;
 }
 .reader-app .compact-composer textarea {
   min-height: 44px;
@@ -793,13 +791,6 @@ html:has(.reader-app), .reader-app {
   display: flex;
   align-items: center;
   margin-inline-end: auto;
-}
-.reader-app .composer-category svg { position: absolute; left: .6rem; pointer-events: none; }
-.reader-app .composer-category select {
-  background: var(--paper);
-  border: 1px solid var(--line);
-  border-radius: 1.25rem;
-  padding-inline: 1.9rem .55rem;
 }
 .reader-app :is(.thread-composer,#weekly-composer .compact-composer):is(:focus-within,:has(input:not(:placeholder-shown)),:has(textarea:not(:placeholder-shown))) {
   grid-template-columns: minmax(0,1fr);
@@ -1014,7 +1005,6 @@ html:has(.reader-app), .reader-app {
   color: var(--green);
 }
 .reader-app :is(.thread-composer,#weekly-composer .compact-composer) .composer-toolbar { gap: .3rem; }
-#community-dialog.quote-discussion { padding-bottom: max(0px,calc(var(--reader-safe-bottom) - var(--keyboard-offset,0px))); }
 .reader-app :is(.thread-composer,#weekly-composer .compact-composer):focus-within { margin-bottom: .15rem; }
 
 .reader-app #main[data-screen="write"] { --board-gutter: 1rem; padding-inline: 0; }
@@ -1062,8 +1052,7 @@ html:has(.reader-app), .reader-app {
 }
 .reader-app .quote-discussion :is(.thread-composer,.comment-login) { position: relative; }
 .reader-app .quote-discussion .thread-composer { border-top: 0; margin-top: .2rem; }
-html[data-keyboard-open] .reader-app #weekly-composer { padding-bottom: 0; }
-html[data-keyboard-open] .reader-app :is(.thread-composer,#weekly-composer .compact-composer) { margin-bottom: 0; }
+html:is([data-keyboard-open],[data-native-keyboard-open]) .reader-app :is(.thread-composer,#weekly-composer .compact-composer) { margin-bottom: 0; }
 
 #reader-options:not(.image-sharing) .theme-choice {
   min-height: clamp(44px,calc((100dvh - var(--reader-safe-top) - var(--reader-safe-bottom) - 9.25rem) / 5),6.05rem);
@@ -1098,10 +1087,6 @@ html[data-keyboard-open] .reader-app :is(.thread-composer,#weekly-composer .comp
 #widget .android-widget-demo #lock-text { font-family: var(--reading-font); font-weight: 500; -webkit-line-clamp: 4; }
 #widget .android-widget-demo #lock-author { color: #65483b; font-size: .75rem; }
 
-:root {
-  --keyboard-offset: var(--native-keyboard-inset,var(--visual-keyboard-inset,0px));
-  --composer-bottom-gap: max(.85rem,calc(var(--reader-safe-bottom) + .55rem - var(--keyboard-offset)));
-}
 .reader-app #write { grid-template-rows: auto minmax(0,1fr) auto; }
 .weekly-board-header { background: var(--paper); }
 .reader-app #write :is(.board-tabs,.board-order) {
@@ -1126,11 +1111,6 @@ html[data-keyboard-open] .reader-app :is(.thread-composer,#weekly-composer .comp
 .quote-discussion .discussion-header { z-index: 2; background: var(--surface); }
 .quote-discussion .dialog-close { z-index: 3; }
 .discussion-scroll,.reader-app #write .weekly-board { overscroll-behavior: contain; touch-action: pan-y; }
-.reader-app #weekly-composer,
-.reader-app .quote-discussion #dialog-content > .dialog-view:has(.discussion-scroll) {
-  padding-bottom: var(--composer-bottom-gap);
-}
-html[data-keyboard-open] .reader-app #weekly-composer { padding-bottom: var(--composer-bottom-gap); }
 .reader-app .quote-discussion .thread-composer { padding-bottom: .35rem; margin-bottom: 0; }
 .reader-app .quote-discussion .comment-login { margin-bottom: 0; }
 .reader-app #weekly-composer .compact-composer { margin-bottom: 0; }
@@ -1147,21 +1127,86 @@ html[data-keyboard-open] .reader-app #weekly-composer { padding-bottom: var(--co
 }
 .category-trigger img { width: .7rem; height: .7rem; opacity: .7; }
 @media (prefers-color-scheme: dark) { .category-trigger img { filter: invert(1); } }
-.category-options {
-  position: absolute;
-  z-index: 4;
-  inset: auto auto calc(100% + .35rem) 0;
-  width: min(16rem,calc(100vw - 3rem));
-  max-height: min(10rem,25dvh);
-  overflow-y: auto;
-  display: grid;
-  grid-template-columns: repeat(3,minmax(0,1fr));
-  gap: .15rem;
-  padding: .3rem;
-  border: 1px solid var(--line);
-  border-radius: .75rem;
-  background: var(--surface);
-  box-shadow: 0 3px 14px #0002;
-}
 .category-option { border-radius: .45rem; font-size: .8rem; }
 .category-option[aria-pressed="true"] { background: var(--pale); color: var(--green); font-weight: 650; }
+
+#reader-splash { transition: opacity .3s ease-out; }
+#reader-splash.splash-fading { opacity: 0; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { #reader-splash { transition: none; } }
+
+.reader-app #write #weekly-list { padding-top: .8rem; }
+.reader-app #main[data-screen="write"], #community-dialog.quote-discussion {
+  height: min(100dvh,var(--native-composer-height,var(--visual-composer-height,100dvh)));
+}
+.reader-app #main[data-screen="write"] { position: fixed; inset: 0 0 auto; }
+.reader-app #weekly-composer,
+.reader-app .quote-discussion #dialog-content > .dialog-view:has(.discussion-scroll) {
+  padding-bottom: max(.85rem,var(--reader-safe-bottom));
+}
+html:is([data-keyboard-open],[data-native-keyboard-open]) .reader-app #weekly-composer,
+html:is([data-keyboard-open],[data-native-keyboard-open]) .reader-app .quote-discussion #dialog-content > .dialog-view:has(.discussion-scroll) {
+  padding-bottom: .55rem;
+}
+html:is([data-keyboard-open],[data-native-keyboard-open]) .reader-app #weekly-composer {
+  background: transparent;
+}
+html:is([data-keyboard-open],[data-native-keyboard-open]) .reader-app #weekly-composer::before,
+html:is([data-keyboard-open],[data-native-keyboard-open]) .reader-app .thread-composer::before { display: none; }
+.reader-app .quote-discussion #dialog-content > .dialog-view:has(.discussion-scroll) { overflow: hidden; }
+.reader-app :is(.thread-composer,#weekly-composer .compact-composer):focus-within .composer-toolbar { margin-top: .4rem; }
+.category-dialog-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: .4rem; }
+
+.reader-app #page-status.reader-toast:not(:empty) {
+  position: fixed;
+  top: calc(var(--reader-safe-top) + .75rem);
+  inset-inline-start: 50%;
+  translate: -50% 0;
+  z-index: 5;
+  width: max-content;
+  max-width: calc(100% - 1rem);
+  border-radius: 999px;
+  padding: .55rem 1.4rem;
+  color: var(--surface);
+  background: color-mix(in srgb,var(--ink) 84%,transparent);
+  transition: opacity .2s;
+  pointer-events: none;
+}
+.reader-app #main:is([data-screen="my-quotes"],[data-screen="my-comments"]) {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.activity-screen { min-height: 0; display: flex; flex-direction: column; }
+.activity-list { overflow-y: auto; overscroll-behavior: contain; }
+.activity-order { flex: none; }
+.activity-row { display: flex; align-items: center; padding-inline-end: 0; }
+.activity-open { display: flex; align-items: center; justify-content: space-between; gap: .5rem; flex: 1; text-align: start; min-width: 0; }
+.activity-open p { white-space: normal; }
+.activity-body { flex: 1; min-width: 0; }
+.activity-order button { display: inline-grid; place-items: center; }
+.delete-menu { position: relative; margin-inline-start: auto; }
+.delete-menu summary {
+  min-width: 44px;
+  min-height: 44px;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  list-style: none;
+}
+.delete-menu summary::-webkit-details-marker { display: none; }
+.delete-option {
+  position: absolute;
+  right: 0;
+  top: 100%;
+  z-index: 3;
+  padding-inline: .9rem;
+  white-space: nowrap;
+  border: 1px solid var(--line);
+  border-radius: .6rem;
+  background: var(--surface);
+  color: #c33c47;
+}
+.delete-option { right: calc(100% + .2rem); top: 0; }
+.detail-bookmark[aria-pressed="true"] svg { fill: var(--green); color: var(--green); }
+#widget .platform-switch button[aria-pressed="true"] { color: var(--ink); background: var(--surface); }
+#widget .platform-switch button[aria-pressed="false"] { color: var(--muted); }

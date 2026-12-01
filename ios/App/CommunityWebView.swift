@@ -46,6 +46,7 @@ struct CommunityWebView: UIViewRepresentable {
         let coordinator = context.coordinator
         coordinator.origin = origin
         coordinator.reportFailure = reportFailure
+        coordinator.syncWidgetScraps(browser)
         guard coordinator.requestedPage != page || coordinator.reload != reload else { return }
         coordinator.requestedPage = page
         coordinator.reload = reload
@@ -120,6 +121,7 @@ struct CommunityWebView: UIViewRepresentable {
                 reader.syncSafeArea()
                 reader.syncKeyboardInset(force: true)
             }
+            syncWidgetScraps(webView)
             reportFailure?(false)
         }
 
@@ -183,6 +185,19 @@ struct CommunityWebView: UIViewRepresentable {
             presenter.present(sheet, animated: true)
         }
 
+        func syncWidgetScraps(_ browser: WKWebView) {
+            guard let documentURL = browser.url, ServerAddress.contains(documentURL, origin: origin) else { return }
+            let scraps = DailyQuotes.defaults.stringArray(forKey: HaruWidgetIdentity.pendingScraps) ?? []
+            for id in scraps where id.range(of: "^[A-Za-z0-9_-]{1,100}$", options: .regularExpression) != nil {
+                browser.evaluateJavaScript("window.haruSaveFromWidget?.('\(id)')") { result, _ in
+                    guard result as? Bool == true else { return }
+                    let defaults = DailyQuotes.defaults
+                    let current = defaults.stringArray(forKey: HaruWidgetIdentity.pendingScraps) ?? []
+                    defaults.set(current.filter { $0 != id }, forKey: HaruWidgetIdentity.pendingScraps)
+                }
+            }
+        }
+
         private func failure(_ error: Error) {
             guard (error as? URLError)?.code != .cancelled else { return }
             reportFailure?(true)
@@ -195,7 +210,7 @@ private final class HaruSafeAreaWebView: WKWebView {
 
     private var lastInsets: UIEdgeInsets?
     private var keyboardFrame: CGRect?
-    private var lastKeyboardInset: CGFloat = 0
+    private var lastComposerHeight: CGFloat = 0
 
     override func didMoveToWindow() {
         super.didMoveToWindow()
@@ -218,20 +233,20 @@ private final class HaruSafeAreaWebView: WKWebView {
     }
 
     func syncKeyboardInset(force: Bool = false) {
-        var inset: CGFloat = 0
+        var available: CGFloat = 0
         if let window, let keyboardFrame {
             let frameInWindow = window.convert(keyboardFrame, from: window.screen.coordinateSpace)
             let frame = convert(frameInWindow, from: window)
-            if frame.maxY >= bounds.maxY - 1 {
-                inset = bounds.intersection(frame).height
+            if frame.maxY >= bounds.maxY - 1 && frame.minY > 0 && frame.minY < bounds.maxY {
+                available = min(bounds.height, frame.minY)
             }
         }
-        guard force || lastKeyboardInset != inset else { return }
-        lastKeyboardInset = inset
-        let action = inset > 0
-            ? "style.setProperty('--native-keyboard-inset', '\(inset)px');"
-            : "style.removeProperty('--native-keyboard-inset');"
-        evaluateJavaScript("(() => { const style = document.documentElement.style; \(action) })()", completionHandler: nil)
+        guard force || lastComposerHeight != available else { return }
+        lastComposerHeight = available
+        let action = available > 0
+            ? "style.setProperty('--native-composer-height', '\(available)px');"
+            : "style.removeProperty('--native-composer-height');"
+        evaluateJavaScript("(() => { const root = document.documentElement; const style = root.style; \(action) root.toggleAttribute('data-native-keyboard-open', \(available > 0)); })()", completionHandler: nil)
     }
 
     override func layoutSubviews() {

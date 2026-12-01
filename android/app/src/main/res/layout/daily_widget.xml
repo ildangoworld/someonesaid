@@ -3,6 +3,15 @@
     android:layout_height="match_parent" android:orientation="vertical"
     android:gravity="center_vertical" android:padding="16dp"
     android:background="@drawable/widget_background">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="36dp"
+        android:orientation="horizontal" android:gravity="center_vertical">
+        <ImageView android:layout_width="22dp" android:layout_height="22dp"
+            android:src="@drawable/ic_quote" android:importantForAccessibility="no" />
+        <TextView android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1" />
+        <ImageView android:id="@+id/widget_scrap" android:layout_width="40dp" android:layout_height="36dp"
+            android:scaleType="centerInside" android:src="@drawable/widget_bookmark"
+            android:contentDescription="문장 스크랩" />
+    </LinearLayout>
     <TextView android:id="@+id/widget_quote" android:layout_width="match_parent"
         android:layout_height="wrap_content" android:ellipsize="end" android:maxLines="4"
         android:fontFamily="serif" android:textSize="16sp" android:textColor="#372A24"

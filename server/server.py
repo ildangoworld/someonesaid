@@ -119,12 +119,10 @@ def normalized(value, maximum, message, minimum=1, single_line=False):
     return value
 
 
-def credentials(body, minimum):
-    name = normalized(body.get('name'), 24, '이름을 1~24자로 입력해 주세요.', single_line=True)
-    password = body.get('password')
+def validated_password(password, minimum):
     if not isinstance(password, str) or not minimum <= len(password) <= 128 or any(unicodedata.category(char) == 'Cs' for char in password):
         raise APIError(400, '비밀번호는 6~128자로 입력해 주세요.')
-    return name, password
+    return password
 
 
 def token_digest(token):
@@ -147,6 +145,9 @@ class CommunityServer(ThreadingHTTPServer):
             for table, column in [('users', 'suspended'), ('reports', 'reviewed')]:
                 if column not in {row['name'] for row in db.execute(f'PRAGMA table_info({table})')}:
                     db.execute(f'ALTER TABLE {table} ADD COLUMN {column} INTEGER NOT NULL DEFAULT 0')
+            if 'login_id' not in {row['name'] for row in db.execute('PRAGMA table_info(users)')}:
+                db.execute('ALTER TABLE users ADD COLUMN login_id TEXT COLLATE NOCASE')
+            db.execute('CREATE UNIQUE INDEX IF NOT EXISTS users_login_id ON users(login_id)')
             db.executemany(
                 'INSERT OR IGNORE INTO quotes(id, text, author, category) VALUES(:id,:text,:author,:category)',
                 self.seeds,
@@ -288,7 +289,7 @@ class Handler(BaseHTTPRequestHandler):
                        (SELECT COUNT(*) FROM comment_votes WHERE comment_id=c.id AND value=1) AS up,
                        (SELECT COUNT(*) FROM comment_votes WHERE comment_id=c.id AND value=-1) AS down
                        FROM comments c JOIN quotes q ON q.id=c.quote_id
-                       WHERE c.user_id=? AND q.hidden=0 ORDER BY c.created_at DESC,c.id LIMIT 100""",
+                       WHERE c.user_id=? AND q.hidden=0 ORDER BY c.created_at DESC,c.id""",
                     (user['id'],),
                 )
                 return {'comments': [dict(row) for row in comments]}
@@ -327,6 +328,33 @@ class Handler(BaseHTTPRequestHandler):
             if match:
                 self.require_user(user)
                 return self.interact(db, user, match.groups(), body)
+        if method == 'DELETE':
+            target = re.fullmatch(r'/api/(quotes|comments)/([A-Za-z0-9_-]+)', path)
+            if target:
+                self.require_user(user)
+                table = 'quotes' if target[1] == 'quotes' else 'comments'
+                if not db.execute(f'DELETE FROM {table} WHERE id=? AND user_id=?', (target[2], user['id'])).rowcount:
+                    raise APIError(404, '삭제할 글을 찾을 수 없어요.')
+                return {}
+        if method == 'POST' and path == '/api/me/profile':
+            self.require_user(user)
+            name = normalized(body.get('nickname'), 24, '닉네임을 1~24자로 입력해 주세요.', single_line=True)
+            try:
+                db.execute('UPDATE users SET login_id=COALESCE(login_id,name),name=? WHERE id=?', (name,user['id']))
+            except sqlite3.IntegrityError:
+                raise APIError(409, '이미 사용 중인 닉네임이에요.') from None
+            db.execute('UPDATE quotes SET author=? WHERE user_id=?', (name,user['id']))
+            return {'user': self.public_user(db.execute('SELECT * FROM users WHERE id=?', (user['id'],)).fetchone())}
+        if method == 'POST' and path == '/api/me/password':
+            self.require_user(user)
+            if not password_matches(validated_password(body.get('currentPassword'),1),user['password']):
+                raise APIError(403, '현재 비밀번호를 확인해 주세요.')
+            updated = db.execute('UPDATE users SET password=? WHERE id=? AND password=?',
+                (password_hash(validated_password(body.get('password'),6)),user['id'],user['password']))
+            if not updated.rowcount:
+                raise APIError(409, '비밀번호가 변경됐어요. 다시 시도해 주세요.')
+            db.execute('DELETE FROM sessions WHERE user_id=? AND token<>?',(user['id'],token_digest(token)))
+            return {}
         if (method, path) in {('DELETE', '/api/me'), ('POST', '/api/delete-account')}:
             self.require_user(user)
             password = body.get('password')
@@ -350,21 +378,30 @@ class Handler(BaseHTTPRequestHandler):
 
     @staticmethod
     def public_user(user):
-        return {'name': user['name'], 'admin': bool(user['admin'])} if user else None
+        return {'name': user['name'], 'loginId': user['login_id'] or user['name'], 'admin': bool(user['admin'])} if user else None
 
     def authenticate(self, db, path, body, token):
         signup = path == '/api/signup'
-        name, password = credentials(body, 6 if signup else 1)
+        login_id = normalized(body.get('loginId', body.get('name')), 24, '아이디를 입력해 주세요.', single_line=True)
+        password = validated_password(body.get('password'), 6 if signup else 1)
         if signup:
+            if 'loginId' not in body or not re.fullmatch(r'[A-Za-z0-9]{1,24}', login_id):
+                raise APIError(400, '아이디는 영문 또는 숫자 1~24자로 입력해 주세요.')
+            nickname = normalized(body.get('nickname'), 24, '닉네임을 1~24자로 입력해 주세요.', single_line=True)
             try:
-                db.execute('INSERT INTO users(name,password) VALUES(?,?)', (name, password_hash(password)))
+                inserted = db.execute('''INSERT INTO users(name,password,login_id) SELECT ?,?,?
+                    WHERE NOT EXISTS(SELECT 1 FROM users WHERE login_id IS NULL AND name=? COLLATE NOCASE)''',
+                    (nickname,password_hash(password),login_id,login_id))
+                if not inserted.rowcount:
+                    raise sqlite3.IntegrityError()
             except sqlite3.IntegrityError:
-                raise APIError(409, '이미 사용 중인 이름이에요.') from None
-        user = db.execute('SELECT * FROM users WHERE name=?', (name,)).fetchone()
+                raise APIError(409, '이미 사용 중인 아이디 또는 닉네임이에요.') from None
+        user = db.execute('SELECT * FROM users WHERE login_id=? OR (login_id IS NULL AND name=?) ORDER BY login_id IS NULL LIMIT 1',
+                          (login_id,login_id)).fetchone()
         if not signup:
             stored = user['password'] if user else '0' * 32 + ':' + '0' * 128
             if not password_matches(password, stored) or not user or user['suspended']:
-                raise APIError(401, '이름 또는 비밀번호를 확인해 주세요.')
+                raise APIError(401, '아이디 또는 비밀번호를 확인해 주세요.')
         now = int(time.time())
         new_token = secrets.token_urlsafe(32)
         db.execute('DELETE FROM sessions WHERE expires<=? OR token=?', (now, token_digest(token)))
@@ -519,14 +556,17 @@ class Handler(BaseHTTPRequestHandler):
 
     def quote_detail(self, db, quote, user):
         detail = self.public_quote(quote)
+        detail['owned'] = bool(user and quote['user_id'] == user['id'])
         detail.update(self.tally(db, 'quote_votes', 'quote_id', quote['id'], user))
         rows = db.execute(
-            '''SELECT c.id,c.text,u.name AS author,c.created_at AS createdAt
+            '''SELECT c.id,c.text,u.name AS author,c.created_at AS createdAt,c.user_id
                FROM comments c JOIN users u ON u.id=c.user_id
                WHERE c.quote_id=? ORDER BY c.created_at,c.id''', (quote['id'],)
         )
         detail['comments'] = [
-            dict(row) | self.tally(db, 'comment_votes', 'comment_id', row['id'], user)
+            {key:row[key] for key in row.keys() if key != 'user_id'}
+            | {'owned':bool(user and row['user_id'] == user['id'])}
+            | self.tally(db, 'comment_votes', 'comment_id', row['id'], user)
             for row in rows
         ]
         return detail

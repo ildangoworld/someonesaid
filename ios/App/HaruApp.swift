@@ -11,6 +11,7 @@ struct HaruApp: App {
 
 struct HomeView: View {
     @AppStorage(DailyQuotes.serverKey, store: DailyQuotes.defaults) private var addressOverride: String?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
     @State private var date = Date()
     @State private var daily = DailyQuotes.local(on: Date(), server: DailyQuotes.configuredServer)
@@ -40,7 +41,7 @@ struct HomeView: View {
                 if let server, let page {
                     CommunityWebView(origin: server, page: page, reload: reload) { failed in
                         webFailed = failed
-                        webLoaded = !failed
+                        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.3)) { webLoaded = !failed }
                     }
                     .ignoresSafeArea(.container, edges: [.top, .bottom])
                     .ignoresSafeArea(.keyboard, edges: .bottom)
@@ -74,6 +75,7 @@ struct HomeView: View {
                             }
                             .ignoresSafeArea()
                             .accessibilityLabel("누군가의 한 문장 시작 중")
+                            .transition(.opacity)
                         }
                     }
                 } else {
@@ -94,8 +96,10 @@ struct HomeView: View {
         }
         .task {
             guard !launchElapsed else { return }
-            try? await Task.sleep(for: .seconds(2))
-            if !Task.isCancelled { launchElapsed = true }
+            try? await Task.sleep(for: .milliseconds(1700))
+            if !Task.isCancelled {
+                withAnimation(reduceMotion ? nil : .easeOut(duration: 0.3)) { launchElapsed = true }
+            }
         }
         .tint(HaruDesign.accent)
         .onOpenURL { url in
