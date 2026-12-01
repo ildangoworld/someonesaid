@@ -57,8 +57,14 @@ class Community {
   first(sql,...params) { return this.statement(sql,...params).first(); }
   run(sql,...params) { return this.statement(sql,...params).run(); }
   async seed() {
-    const existing = await this.first('SELECT id FROM quotes WHERE id=?',seeds[0].id);
-    if (existing) return;
+    const { seeded, legacy } = await this.first(`SELECT
+      EXISTS(SELECT 1 FROM quotes WHERE id=?) AS seeded,
+      EXISTS(SELECT 1 FROM quotes WHERE user_id IS NULL AND author=?) AS legacy`,seeds[0].id,'하루한문장 편집부');
+    if (legacy) {
+      await this.run('UPDATE quotes SET author=? WHERE user_id IS NULL AND author=?',
+        '누군가의 한 문장 편집부','하루한문장 편집부');
+    }
+    if (seeded) return;
     await this.db.batch(seeds.map(q => this.statement('INSERT OR IGNORE INTO quotes(id,text,author,category) VALUES(?,?,?,?)',q.id,q.text,q.author,q.category)));
   }
   async weeklyBoard(user,period,sort) {

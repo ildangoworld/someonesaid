@@ -30,6 +30,8 @@ async function call(path,{method='GET',body,session}={}) {
 const submit = (path,body,session)=>call(path,{method:'POST',body,session});
 assert.equal((await worker.fetch(new Request(root+'/admin'),env)).status,200);
 assert.equal((await call('/api/daily')).data.quotes.length,3);
+sqlite.prepare('UPDATE quotes SET author=? WHERE user_id IS NULL').run('하루한문장 편집부');
+assert.ok((await call('/api/daily')).data.quotes.every(quote => quote.author === '누군가의 한 문장 편집부'));
 const reader = await submit('/api/signup',{name:'독자',password:'testpassword'});
 const operator = await submit('/api/signup',{name:'운영자',password:'testpassword'});
 assert.equal(reader.status,200);
