@@ -1195,17 +1195,21 @@ html:is([data-keyboard-open],[data-native-keyboard-open]) .reader-app .thread-co
 .delete-menu summary::-webkit-details-marker { display: none; }
 .delete-option {
   position: absolute;
-  right: 0;
-  top: 100%;
+  inset: 0 calc(100% + .2rem) auto auto;
   z-index: 3;
-  padding-inline: .9rem;
+  padding-inline: 1.3rem;
   white-space: nowrap;
+  color: #c33c47;
+}
+.delete-option::before {
+  content: '';
+  position: absolute;
+  inset: 4px 0;
+  z-index: -1;
   border: 1px solid var(--line);
   border-radius: .6rem;
   background: var(--surface);
-  color: #c33c47;
 }
-.delete-option { right: calc(100% + .2rem); top: 0; }
 .detail-bookmark[aria-pressed="true"] svg { fill: var(--green); color: var(--green); }
 #widget .platform-switch button[aria-pressed="true"] { color: var(--ink); background: var(--surface); }
 #widget .platform-switch button[aria-pressed="false"] { color: var(--muted); }
