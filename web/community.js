@@ -107,15 +107,20 @@ export function initCommunity({ navigate, shareQuote, onChange }) {
     return version === userVersion ? setUser(result.user ?? null) : user;
   }
 
-  function view(eyebrow, title, description, fullScreen = false) {
-    dialog.classList.toggle('quote-discussion', fullScreen);
-    const header = dialog.querySelector('.discussion-header');
-    header.hidden = !fullScreen;
-    if (fullScreen) header.querySelector('span').textContent = title;
-    const version = ++viewVersion;
+  const reportDialog = document.querySelector('#report-dialog');
+  function view(eyebrow, title, description, fullScreen = false, host = dialog) {
+    const overlay = host === reportDialog;
+    const container = overlay ? host.querySelector('.report-content') : content;
+    if (!overlay) {
+      dialog.classList.toggle('quote-discussion', fullScreen);
+      const header = dialog.querySelector('.discussion-header');
+      header.hidden = !fullScreen;
+      if (fullScreen) header.querySelector('span').textContent = title;
+    }
+    const version = overlay ? null : ++viewVersion;
     const node = element('section', 'dialog-view');
     const heading = element('h2', 'dialog-title', title);
-    heading.id = 'community-dialog-title';
+    heading.id = overlay ? 'report-dialog-title' : 'community-dialog-title';
     heading.tabIndex = -1;
     const error = element('p', 'dialog-error');
     error.setAttribute('role', 'alert');
@@ -124,11 +129,11 @@ export function initCommunity({ navigate, shareQuote, onChange }) {
     node.append(heading);
     if (description) node.append(element('p', 'dialog-copy', description));
     node.append(error);
-    content.replaceChildren(node);
-    if (!dialog.open) dialog.showModal();
-    if (typeof content.scrollTo === 'function') content.scrollTo(0, 0);
+    container.replaceChildren(node);
+    if (!host.open) host.showModal();
+    container.scrollTo(0, 0);
     heading.focus({ preventScroll: true });
-    return { node, error, active: () => dialog.open && viewVersion === version };
+    return { node, error, active: () => host.open && node.isConnected && (overlay || viewVersion === version) };
   }
 
   function errorTo(target, error) {
@@ -166,8 +171,8 @@ export function initCommunity({ navigate, shareQuote, onChange }) {
     return { form, submit };
   }
 
-  function openAuth({ after, back, signup = false, name } = {}) {
-    const screen = view('하루 한 문장', signup ? '회원가입' : '로그인');
+  function openAuth({ after, back, signup = false, name, host = dialog } = {}) {
+    const screen = view('하루 한 문장', signup ? '회원가입' : '로그인', null, false, host);
     const username = control('input', 'community-name', { type: 'text', autocomplete: 'username', value: name ?? (signup ? '' : rememberedName()) });
     const password = control('input', 'community-password', { type: 'password', autocomplete: signup ? 'new-password' : 'current-password' });
     limitText(username, 24, '닉네임을 24자 이내로 입력해 주세요.');
@@ -181,12 +186,12 @@ export function initCommunity({ navigate, shareQuote, onChange }) {
       else await refreshUser();
       if (screen.active()) {
         if (after) await after(screen.active);
-        else dialog.close();
+        else host.close();
       }
     });
     const actions = element('div', 'dialog-actions');
     actions.append(submit, button(signup ? '이미 계정이 있어요' : '새 계정 만들기', 'dialog-secondary', () => {
-      openAuth({ after, back, signup: !signup, name: username.value || undefined });
+      openAuth({ after, back, host, signup: !signup, name: username.value || undefined });
     }));
     if (back) actions.append(button('돌아가기', 'dialog-link', back, 'arrow-left'));
     const passwordHint = signup ? element('span', 'dialog-hint', '6~128자로 입력해 주세요.') : null;
@@ -197,7 +202,7 @@ export function initCommunity({ navigate, shareQuote, onChange }) {
   function iconSubmit(control,label) {
     control.className = 'round composer-send';
     control.setAttribute('aria-label',label);
-    control.innerHTML = icon('send',20);
+    control.innerHTML = icon('send',24);
   }
 
   function bindSendButton(input, submit) {
@@ -206,6 +211,14 @@ export function initCommunity({ navigate, shareQuote, onChange }) {
     };
     input.addEventListener('input', update);
     update();
+  }
+
+  function loadingCards(label) {
+    const loading = element('div', 'discussion-loading');
+    loading.setAttribute('role', 'status');
+    loading.setAttribute('aria-label', label);
+    for (let index = 0; index < 3; index++) loading.append(element('div','skeleton'));
+    return loading;
   }
 
   let boardVersion = 0;
@@ -225,6 +238,7 @@ export function initCommunity({ navigate, shareQuote, onChange }) {
     const version = ++boardVersion;
     const composer = document.querySelector('#weekly-composer');
     const list = document.querySelector('#weekly-list');
+    if (!list.firstElementChild) list.append(loadingCards('문장 목록 불러오는 중'));
     const draftText = preserveDraft ? composer.querySelector('input')?.value : '';
     const draftCategory = preserveDraft ? composer.querySelector('select')?.value : '';
     const active = () => version === boardVersion && !document.querySelector('#write').hidden;
@@ -257,7 +271,7 @@ export function initCommunity({ navigate, shareQuote, onChange }) {
       const editor = field('나의 문장', quote, counter);
       const toolbar = element('div', 'composer-toolbar');
       toolbar.append(categoryField, counter, submit);
-      form.append(element('p', 'composer-meta', user.name), editor, toolbar);
+      form.append(editor, toolbar);
       bindSendButton(quote, submit);
       composer.append(form);
     }
@@ -282,25 +296,10 @@ export function initCommunity({ navigate, shareQuote, onChange }) {
             const result = await request(`/quotes/${encodeURIComponent(quote.id)}/vote`,'POST',
               {value:quote.vote === value ? 0 : value});
             Object.assign(quote,result);
-            await loadRows();
+            if (active()) await openBoard({preserveDraft:true});
           });
         };
-        async function loadRows() {
-          // Preserve an unfinished draft while replacing only the ranked cards.
-          const draft = composer.querySelector('input')?.value;
-          const chosen = composer.querySelector('select')?.value;
-          await openBoard();
-          const input = composer.querySelector('input');
-          if (chosen && composer.querySelector('select')) composer.querySelector('select').value = chosen;
-          if (draft && input) {
-            input.value = draft;
-            input.dispatchEvent(new Event('input'));
-          }
-          document.getElementById(`week-${quote.id}`)?.focus({preventScroll:true});
-        }
         actions.append(voteButtons(quote,'quote',vote),comments);
-        item.id = `week-${quote.id}`;
-        item.tabIndex = -1;
         const metadata = element('p','detail-byline',[quote.author,quote.category].filter(Boolean).join(' · '));
         if (quote.day) {
           const date = element('time','',quote.day.replaceAll('-','.'));
@@ -333,18 +332,39 @@ export function initCommunity({ navigate, shareQuote, onChange }) {
     return group;
   }
 
-  function openReport(id, back, kind = 'quotes') {
-    if (!user) return openAuth({ after: () => openReport(id, back, kind), back });
-    const screen = view('하루 한 문장', kind === 'comments' ? '댓글 신고하기' : '문장 신고하기', '어떤 점이 문제였는지 알려 주세요.');
+  function showDiscussionToast(node, message) {
+    node.querySelector('.discussion-toast')?.remove();
+    const status = element('p', 'discussion-toast', message);
+    status.setAttribute('role', 'status');
+    node.append(status);
+    setTimeout(() => {
+      status.classList.add('toast-leaving');
+      setTimeout(() => status.remove(), 200);
+    }, 1500);
+  }
+
+  function openReport(subject, discussion, kind = 'quotes') {
+    if (!user) return openAuth({
+      host: reportDialog, after: () => openReport(subject, discussion, kind),
+    });
+    const screen = view('', kind === 'comments' ? '댓글 신고하기' : '문장 신고하기',
+      null, false, reportDialog);
+    const excerpt = element('blockquote', 'report-excerpt', subject.text);
+    screen.node.append(excerpt);
     const reason = control('textarea', 'community-reason', { rows: 4 });
     limitText(reason, 400, '신고 사유를 400자 이내로 입력해 주세요.');
     const { form, submit } = formFor(screen, '신고 보내기', async () => {
       if (!reason.value.trim()) throw new Error('신고 사유를 입력해 주세요.');
-      await request(`/${kind}/${encodeURIComponent(id)}/report`, 'POST', { reason: reason.value.trim() });
-      if (screen.active()) await back({ notice: '신고를 접수했어요.' });
+      await request(`/${kind}/${encodeURIComponent(subject.id)}/report`, 'POST', { reason: reason.value.trim() });
+      if (screen.active()) {
+        reportDialog.close();
+        if (discussion.active()) showDiscussionToast(discussion.node, '신고를 접수했어요.');
+      }
     });
     const actions = element('div', 'dialog-actions');
-    actions.append(submit, button('돌아가기', 'dialog-secondary', () => back(), 'arrow-left'));
+    iconSubmit(submit,'신고 보내기');
+    bindSendButton(reason, submit);
+    actions.append(submit);
     form.append(field('신고 사유', reason), actions);
     screen.node.append(form);
   }
@@ -352,8 +372,7 @@ export function initCommunity({ navigate, shareQuote, onChange }) {
   async function openDetail(id, { sort = 'best', notice = '', focus = '', fromAdmin = false, failure = '', draft = '' } = {}) {
     const path = `/quotes/${encodeURIComponent(id)}`;
     const screen = view('', '댓글', null, true);
-    const loading = element('p', 'dialog-copy', '문장을 불러오는 중이에요.');
-    loading.setAttribute('role', 'status');
+    const loading = loadingCards('댓글 불러오는 중');
     screen.node.append(loading);
     let quote;
     try {
@@ -384,26 +403,32 @@ export function initCommunity({ navigate, shareQuote, onChange }) {
           }
         } });
       }
+      const keyboardFocus = document.getElementById(buttonID)?.matches(':focus-visible');
       await busy(screen, async () => {
-        await apply(subject.vote === value ? 0 : value);
-        if (screen.active()) await back({ focus: buttonID });
+        const tally = await apply(subject.vote === value ? 0 : value);
+        if (!screen.active()) return;
+        Object.assign(subject, tally);
+        if (kind === 'comment') renderComments();
+        else {
+          quoteActions.replaceChild(voteButtons(quote, 'quote', (...args) => vote(quote, 'quote', ...args)), quoteActions.firstChild);
+        }
+        const updated = document.getElementById(buttonID);
+        if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+          updated?.querySelector('svg')?.animate(
+            [{ transform: 'scale(.86)' }, { transform: 'scale(1.18)' }, { transform: 'scale(1)' }],
+            { duration: 230, easing: 'ease-out' },
+          );
+        }
+        if (keyboardFocus) updated?.focus({preventScroll:true});
       });
     }
 
     if (failure) screen.error.textContent = failure;
-    if (notice) {
-      const status = element('p', 'discussion-toast', notice);
-      status.setAttribute('role', 'status');
-      screen.node.append(status);
-      setTimeout(() => {
-        status.classList.add('toast-leaving');
-        setTimeout(() => status.remove(), 200);
-      }, 1500);
-    }
+    if (notice) showDiscussionToast(screen.node, notice);
     const quoteActions = element('div', 'dialog-actions quote-reactions');
     const share = button('', 'round discussion-action', () => shareQuote(quote), 'share');
     share.setAttribute('aria-label','문장 공유');
-    const report = button('', 'round discussion-action', () => openReport(id, back), 'flag');
+    const report = button('', 'round discussion-action', () => openReport(quote, screen), 'flag');
     report.setAttribute('aria-label','신고');
     quoteActions.append(
       voteButtons(quote, 'quote', (...args) => vote(quote, 'quote', ...args)),
@@ -442,9 +467,9 @@ export function initCommunity({ navigate, shareQuote, onChange }) {
       || String(b.createdAt ?? '').localeCompare(a.createdAt ?? '')
       || String(b.id).localeCompare(a.id);
     const score = (comment) => (comment.up ?? 0) - (comment.down ?? 0);
-    const ranked = [...comments].sort((a, b) => score(b) - score(a) || newestFirst(a, b));
-    const best = score(ranked[0] ?? {}) > 0 ? ranked[0] : null;
     function renderComments() {
+      const ranked = [...comments].sort((a, b) => score(b) - score(a) || newestFirst(a, b));
+      const best = score(ranked[0] ?? {}) > 0 ? ranked[0] : null;
       const ordered = sort === 'best' ? ranked : [...comments].sort(newestFirst);
       list.replaceChildren();
       if (!ordered.length) list.append(element('p', 'dialog-copy', '아직 댓글이 없어요.'));
@@ -460,7 +485,7 @@ export function initCommunity({ navigate, shareQuote, onChange }) {
           byline.append(time);
         }
         const actions = element('div', 'comment-actions');
-        const reportComment = button('', 'round discussion-action', () => openReport(comment.id, back, 'comments'), 'flag');
+        const reportComment = button('', 'round discussion-action', () => openReport(comment, screen, 'comments'), 'flag');
         reportComment.setAttribute('aria-label', '댓글 신고');
         actions.append(voteButtons(comment, 'comment', (...args) => vote(comment, 'comment', ...args)), reportComment);
         card.append(byline, element('p', 'comment-text', comment.text), actions);
@@ -494,7 +519,7 @@ export function initCommunity({ navigate, shareQuote, onChange }) {
       const editor = field('댓글 남기기', comment, counter);
       const toolbar = element('div', 'composer-toolbar');
       toolbar.append(counter, submit);
-      form.append(element('p', 'composer-meta', user.name), editor, toolbar);
+      form.append(editor, toolbar);
       bindSendButton(comment, submit);
       screen.node.append(form);
     } else {
@@ -519,7 +544,7 @@ export function initCommunity({ navigate, shareQuote, onChange }) {
       }})));
       return;
     }
-    target.replaceChildren(element('p','dialog-hint','불러오는 중이에요.'));
+    target.replaceChildren(loadingCards('내 활동 불러오는 중'));
     try {
       const submissions = screen === 'my-quotes';
       const data = await request(submissions ? '/me/submissions' : '/me/comments');

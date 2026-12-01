@@ -921,3 +921,98 @@ html:has(.reader-app), .reader-app {
 }
 .weekly-item .detail-quote { background: none; padding: .3rem 0 0; }
 .weekly-item .dialog-actions { justify-content: center; margin: 0; }
+
+.splash-brand { display: grid; justify-items: center; gap: .7rem; padding-inline: 1.25rem; }
+.splash-brand p { color: white; text-shadow: 0 1px 4px #000; text-align: center; font-size: .9rem; font-weight: 650; }
+
+#reader-options { padding-bottom: max(.15rem,calc(var(--reader-safe-bottom) - .75rem)); }
+#reader-options:not(.image-sharing) .reader-options-content { padding-bottom: .4rem; }
+#reader-options.image-sharing .dialog-actions { min-height: 3.75rem; padding-top: .45rem; }
+#reader-options .share-preview { aspect-ratio: 4 / 5; overflow: hidden; background-color: var(--paper); }
+.share-preview-image { display: block; width: 100%; height: 100%; object-fit: cover; }
+#reader-options .share-preview.skeleton,.skeleton {
+  background: linear-gradient(105deg,var(--pale) 35%,var(--paper) 50%,var(--pale) 65%);
+  background-size: 220% 100%;
+  animation: skeleton-sweep 1.25s ease-in-out infinite;
+}
+@keyframes skeleton-sweep { from { background-position: 100% 0; } to { background-position: -70% 0; } }
+.discussion-loading { display: grid; gap: .85rem; padding: 1rem 1.25rem; }
+.discussion-loading .skeleton { border-radius: .7rem; height: 2.75rem; }
+.discussion-loading .skeleton:first-child { height: 7rem; }
+.discussion-loading .skeleton:last-child { width: 75%; }
+@media (prefers-reduced-motion: reduce) {
+  #reader-options .share-preview.skeleton,.skeleton { animation: none; }
+}
+
+.reader-app :is(.vote-button,.discussion-action,.weekly-item button) {
+  -webkit-tap-highlight-color: transparent;
+}
+.reader-app :is(.weekly-item,.quote-discussion) .vote-button[aria-pressed="true"] {
+  background: transparent;
+  color: var(--green);
+}
+.reader-app .weekly-item { outline: none; }
+.reader-app .weekly-item button svg { transition: transform .16s ease; }
+.reader-app .weekly-item button:active svg { transform: scale(.85); }
+@media (prefers-reduced-motion: reduce) {
+  .reader-app .weekly-item button svg { transition: none; }
+  .reader-app .weekly-item button:active svg { transform: none; }
+}
+
+#report-dialog { width: min(100% - 1.5rem, 28rem); padding: 0; }
+#report-dialog::backdrop { backdrop-filter: none; background: #10182070; }
+#report-dialog .report-content { padding: 1.15rem; }
+#report-dialog .dialog-title { font-size: 1.125rem; }
+#report-dialog .report-excerpt {
+  padding: .75rem .85rem;
+  border-radius: .75rem;
+  background: var(--paper);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 8rem;
+  overflow: auto;
+}
+#report-dialog .dialog-actions { justify-content: flex-end; }
+#report-dialog .composer-send { color: var(--green); background: none; border: 0; }
+
+.quote-discussion { --discussion-line: color-mix(in srgb,var(--line) 65%,var(--surface)); }
+.quote-discussion :is(.discussion-header,.comment-header,.comment-card) { border-color: var(--discussion-line); }
+.quote-discussion .comment-sort-tab { position: relative; border: 0; }
+.quote-discussion .comment-sort-tab[aria-pressed="true"]::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  margin-inline: auto;
+  width: 3.25em;
+  height: 2px;
+  border-radius: 2px;
+  background: currentColor;
+}
+
+.reader-app :is(.thread-composer,#weekly-composer .compact-composer) { gap: .1rem; }
+.reader-app :is(.thread-composer,#weekly-composer .compact-composer):not(:focus-within):not(:has(:is(input,textarea):not(:placeholder-shown))) .composer-category { display: none; }
+.reader-app :is(.thread-composer,#weekly-composer .compact-composer):not(:focus-within):not(:has(:is(input,textarea):not(:placeholder-shown))) :is(input,textarea) {
+  box-sizing: border-box;
+  height: 40px;
+  min-height: 40px;
+  padding-block: 9px;
+  line-height: 20px;
+}
+.reader-app :is(.thread-composer,#weekly-composer .compact-composer):focus-within {
+  outline: 1px solid var(--line);
+  outline-offset: -1px;
+}
+.reader-app :is(.thread-composer,#weekly-composer .compact-composer) :is(input,textarea):focus {
+  outline: none;
+}
+.reader-app :is(.thread-composer,#weekly-composer .compact-composer):focus-within :is(input,textarea) {
+  min-height: 30px;
+  padding: .3rem .1rem;
+}
+.reader-app :is(.thread-composer,#weekly-composer .compact-composer) .composer-toolbar .composer-send {
+  background: none;
+  color: var(--green);
+}
+.reader-app :is(.thread-composer,#weekly-composer .compact-composer) .composer-toolbar { gap: .3rem; }
+#community-dialog.quote-discussion { padding-bottom: max(0px,calc(var(--reader-safe-bottom) - var(--keyboard-offset,0px))); }
+.reader-app :is(.thread-composer,#weekly-composer .compact-composer):focus-within { margin-bottom: .15rem; }
