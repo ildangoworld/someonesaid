@@ -40,7 +40,7 @@ h1 {font-size:clamp(29px,3vw,38px);line-height:1.35;letter-spacing:-.07em}
 .date svg {width:16px;height:16px}
 .daily-layout {display:grid;grid-template-columns:minmax(0,2.15fr) minmax(265px,1fr);gap:26px;align-items:start}
 .reading-column,aside {min-width:0}
-.hero,.widget-card,.compose-card,.quote-row,.guide-panel,.empty,.saved-item {border:1px solid var(--line);border-radius:var(--radius);background:var(--surface)}
+.hero,.widget-card,.compose-card,.quote-row,.guide-panel,.empty {border:1px solid var(--line);border-radius:var(--radius);background:var(--surface)}
 .hero {overflow:hidden}
 .hero-art {position:relative;isolation:isolate;display:flex;flex-direction:column;justify-content:space-between;min-height:380px;padding:22px 26px 48px;background:#edebce url('/assets/morning.webp') center center / cover}
 .hero-art:before {content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,rgba(252,245,215,.42),transparent 95%)}
@@ -101,14 +101,10 @@ aside {display:grid;gap:16px}
 .compose-card small {margin-top:3px;font-size:12px}
 .compose-card>i:last-child {margin-inline-start:auto}
 .compose-card>i:last-child svg {width:17px}
-#saved-list {display:grid;gap:12px;max-width:850px}
 .empty,.guide-panel {padding:clamp(20px,4vw,46px)}
 .empty {text-align:center;display:grid;justify-items:center;gap:12px}
 .empty>.glyph {color:var(--green);background:var(--pale);padding:15px;border-radius:50%}
 .empty p,.guide-panel>p {color:var(--muted)}
-.saved-item {display:flex;align-items:center;padding-inline-end:8px}
-.saved-item .quote-row {border:0}
-.saved-item>p {padding:16px;flex:1}
 .guide-panel {max-width:800px}
 .guide-panel h2 {margin-block:12px 6px}
 .platform-switch {display:inline-flex;gap:4px;background:var(--pale);border-radius:10px;padding:3px;margin-top:24px}
@@ -745,8 +741,6 @@ html:has(.reader-app), .reader-app {
 .quote-discussion .comment-card,.weekly-item .dialog-actions { gap: .25rem; }
 .weekly-item .vote-button,.quote-discussion .comment-card .vote-button { min-height: 44px; padding: 0 .45rem; }
 
-/* Keep the card outline visible around its full perimeter. */
-.reader-app .saved-item .quote-row { background: transparent; }
 
 .discussion-header:not([hidden]) {
   position: absolute;
@@ -1176,7 +1170,7 @@ html:is([data-keyboard-open],[data-native-keyboard-open]) .reader-app .thread-co
   transition: opacity .2s;
   pointer-events: none;
 }
-.reader-app #main:is([data-screen="my-quotes"],[data-screen="my-comments"]) {
+.reader-app #main:is([data-screen="saved"],[data-screen="my-quotes"],[data-screen="my-comments"]) {
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -1215,3 +1209,8 @@ html:is([data-keyboard-open],[data-native-keyboard-open]) .reader-app .thread-co
 .detail-bookmark[aria-pressed="true"] svg { fill: var(--green); color: var(--green); }
 #widget .platform-switch button[aria-pressed="true"] { color: var(--ink); background: var(--surface); }
 #widget .platform-switch button[aria-pressed="false"] { color: var(--muted); }
+
+.reader-app #saved { min-height: 0; flex: 1; overflow-y: auto; overscroll-behavior: contain; }
+.reader-app #saved-list { display: grid; max-inline-size: 52rem; margin-inline: auto; align-content: start; gap: .75rem; }
+.saved-card-open { width: 100%; display: grid; gap: inherit; padding: 0; }
+.saved-card-remove svg { fill: currentColor; }
