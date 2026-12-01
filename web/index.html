@@ -39,10 +39,10 @@
       <section class="weekly-board" aria-labelledby="weekly-heading">
         <h2 id="weekly-heading" class="visually-hidden">문장 게시판</h2>
         <div id="board-period" class="board-tabs" role="group" aria-label="기간">
-          <button data-period="week" aria-pressed="true">주간</button><button data-period="month" aria-pressed="false">월간</button><button data-period="all" aria-pressed="false">전체</button>
+          <button data-period="week" aria-pressed="true"><span>주간</span></button><button data-period="month" aria-pressed="false"><span>월간</span></button><button data-period="all" aria-pressed="false"><span>전체</span></button>
         </div>
         <div id="board-order" class="board-order" role="group" aria-label="정렬">
-          <button data-order="popular" aria-pressed="true">인기순</button><button data-order="latest" aria-pressed="false">최신순</button>
+          <button data-order="popular" aria-pressed="true"><span>인기순</span></button><button data-order="latest" aria-pressed="false"><span>최신순</span></button>
         </div>
         <div id="weekly-list" aria-live="polite"></div>
       </section>
@@ -64,12 +64,12 @@
       <div class="widget-layout">
           <section class="widget-card"><div class="card-heading"><span class="icon-tile"><i data-icon="widgets"></i></span><h2>위젯 미리보기</h2></div>
             <div class="widget-demo" aria-label="잠금 화면 미리보기">
-              <div class="island" aria-hidden="true"></div><div class="lockdate" id="lockdate"></div><div class="clock" id="clock"></div>
-              <button class="lock-quote" id="lock-quote" aria-label="위젯 문장 상세 보기"><span class="lock-brand"><i data-icon="leaf"></i>하루한문장</span><span id="lock-text"></span></button>
+              <div class="lockdate" id="lockdate"></div><div class="clock" id="clock"></div>
+              <button class="lock-quote" id="lock-quote" aria-label="위젯 문장 상세 보기"><span id="lock-text"></span><span id="lock-author" hidden></span></button>
             </div>
           </section>
 
-      <div class="guide-panel"><span class="icon-tile"><i data-icon="phone"></i></span><h2>잠금 화면에서 만나는 오늘의 문장</h2><p>하루한문장 앱을 설치하고 위젯을 추가하세요. 문장을 누르면 작성자와 댓글을 볼 수 있어요.</p>
+      <div class="guide-panel"><span class="icon-tile"><i data-icon="phone"></i></span><h2 id="widget-guide-title">iPhone 잠금 화면에 추가</h2><p>하루한문장 앱을 설치하고 위젯을 추가하세요. 문장을 누르면 작성자와 댓글을 볼 수 있어요.</p>
         <div class="platform-switch" aria-label="사용하는 기기"><button data-platform="ios" aria-pressed="true">iPhone</button><button data-platform="android" aria-pressed="false">Android</button></div>
         <div id="platform-steps"></div>
       </div>

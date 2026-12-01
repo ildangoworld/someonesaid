@@ -23,6 +23,7 @@ struct HomeView: View {
     @State private var showSettings = false
     @State private var webFailed = false
     @State private var webLoaded = false
+    @State private var launchElapsed = false
 
     private var address: String { addressOverride ?? DailyQuotes.defaultServer?.absoluteString ?? "" }
     private var server: URL? { ServerAddress.parse(address) }
@@ -47,9 +48,9 @@ struct HomeView: View {
                     .accessibilityHidden(webFailed)
                     .opacity(webFailed ? 0 : 1)
                     .overlay {
-                        if webFailed {
+                        if webFailed && launchElapsed {
                             offlineView(connectionFailed: true)
-                        } else if !webLoaded {
+                        } else if !launchElapsed || !webLoaded {
                             GeometryReader { geometry in
                                 Image("SeaSplash")
                                     .resizable()
@@ -90,6 +91,11 @@ struct HomeView: View {
                 }
             }
 
+        }
+        .task {
+            guard !launchElapsed else { return }
+            try? await Task.sleep(for: .milliseconds(1700))
+            if !Task.isCancelled { launchElapsed = true }
         }
         .tint(HaruDesign.accent)
         .onOpenURL { url in

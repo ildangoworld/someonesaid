@@ -106,7 +106,7 @@ export function initCardTools(currentQuote) {
   const retained = retired?.startsWith('data:image/jpeg;base64,')
     ? {...slots[0],id:'photo-5',image:retired} : null;
   let theme = [...themes,...slots.filter(slot => slot.image),...(retained ? [retained] : [])]
-    .find(option => option.id === (selected === 'photo' ? 'photo-1' : selected)) || themes.find(t => t.id === 'dusk');
+    .find(option => option.id === (selected === 'photo' ? 'photo-1' : selected)) || themes.find(t => t.id === 'sea');
   function apply(next) {
     theme = next;
     card.style.setProperty('--card-color',theme.color);

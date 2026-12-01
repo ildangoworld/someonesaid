@@ -4,6 +4,10 @@ import { initCommunity } from './community.js';
 
 const $ = (selector) => document.querySelector(selector);
 document.querySelectorAll('[data-icon]').forEach((node) => { node.innerHTML = icon(node.dataset.icon); });
+const splash = $('#reader-splash');
+const splashStarted = window.haruLaunchStarted || performance.timeOrigin;
+const splashReady = new Promise(resolve => setTimeout(resolve, Math.max(0, 1700 - (Date.now() - splashStarted))));
+function finishSplash() { splashReady.then(() => { splash.hidden = true; }); }
 const timezone = 'Asia/Seoul';
 const dateFormat = (options) => new Intl.DateTimeFormat('ko-KR', { timeZone: timezone, ...options });
 const shortDate = dateFormat({ month: 'long', day: 'numeric', weekday: 'long' });
@@ -58,6 +62,8 @@ function paintQuote() {
   $('.pager').hidden = quotes.length < 2;
   $('#quote-author').textContent = q?.author || '';
   $('#quote-author').hidden = !q?.author;
+  $('#lock-author').textContent = quotes[0]?.author || '';
+  $('#lock-author').hidden = !quotes[0]?.author;
   if (!q) {
     $('#quote').textContent = '지금 공개된 문장이 없어요.';
     $('#lock-text').textContent = '새 문장을 기다리고 있어요.';
@@ -103,10 +109,10 @@ async function loadDaily() {
     loadedDate = key;
     $('#page-status').textContent = '';
     paintQuote();
-    $('#reader-splash').hidden = true;
+    finishSplash();
   } catch {
     if (version !== requestSerial) return;
-    $('#reader-splash').hidden = true;
+    finishSplash();
     $('#page-status').textContent = '오늘의 문장을 불러올 수 없어요. ';
     const retry = make('button', 'dialog-link', '다시 시도');
     retry.onclick = loadDaily;
@@ -177,6 +183,10 @@ const steps = {
   android: ['홈 화면 빈 곳을 길게 누르고 ‘위젯’을 선택하세요.', '하루한문장 위젯을 길게 눌러 원하는 곳에 놓으세요.'],
 };
 function platform(name) {
+  const android = name === 'android';
+  $('.widget-demo').classList.toggle('android-widget-demo',android);
+  $('.widget-demo').setAttribute('aria-label',android ? 'Android 홈 화면 위젯 미리보기' : 'iPhone 잠금 화면 위젯 미리보기');
+  $('#widget-guide-title').textContent = android ? 'Android 홈 화면에 추가' : 'iPhone 잠금 화면에 추가';
   for (const btn of document.querySelectorAll('[data-platform]')) btn.setAttribute('aria-pressed', btn.dataset.platform === name);
   const list = make('ol', 'steps');
   for (const entry of steps[name]) list.append(make('li','',entry));
@@ -209,12 +219,14 @@ function showToast(message) {
 function syncKeyboardViewport() {
   const viewport = window.visualViewport;
   if (!viewport || viewport.scale > 1.05) return;
-  const offset = Math.max(0,window.innerHeight - viewport.height - viewport.offsetTop);
+  const viewportReduction = document.documentElement.clientHeight - viewport.height;
+  const offset = Math.max(0, viewportReduction - viewport.offsetTop);
+  document.documentElement.toggleAttribute('data-keyboard-open',viewportReduction > 80);
   document.documentElement.style.setProperty('--keyboard-offset',offset+'px');
 }
 window.visualViewport?.addEventListener('resize',syncKeyboardViewport);
 window.visualViewport?.addEventListener('scroll',syncKeyboardViewport);
-document.addEventListener('pointerdown', (event) => {
+document.addEventListener('click', (event) => {
   const editor = document.activeElement;
   if (editor?.matches('.compact-composer :is(input,textarea)') &&
       event.target.closest('.discussion-scroll,.weekly-board') &&
@@ -224,7 +236,7 @@ document.addEventListener('pointerdown', (event) => {
 let touchStart;
 document.addEventListener('touchstart', (event) => {
   touchStart = null;
-  if (event.touches.length !== 1 || event.target.closest('input, textarea, select, [contenteditable]')) return;
+  if (event.touches.length !== 1 || event.target.closest('input, textarea, select, [contenteditable], [data-platform]')) return;
   const point = event.touches[0];
   const dialogs = [...document.querySelectorAll('dialog[open]')];
   const modal = event.target.closest('dialog[open]') ?? dialogs.at(-1);
@@ -286,4 +298,4 @@ navigate(currentScreen(), false);
 window.addEventListener('popstate', () => navigate(currentScreen()));
 loadDaily();
 const match = location.pathname.match(/^\/q\/([\w-]+)\/?$/);
-if (match) community.openDetail(match[1]);
+if (match) splashReady.then(() => community.openDetail(match[1]));
