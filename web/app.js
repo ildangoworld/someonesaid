@@ -224,13 +224,18 @@ function showToast(message) {
 function syncKeyboardViewport() {
   const viewport = window.visualViewport;
   if (!viewport || viewport.scale > 1.05) return;
-  const height = Math.round(viewport.height);
-  const keyboardOpen = document.documentElement.clientHeight - height > 80;
-  document.documentElement.toggleAttribute('data-keyboard-open', keyboardOpen);
-  if (keyboardOpen) document.documentElement.style.setProperty('--visual-composer-height',height+'px');
-  else document.documentElement.style.removeProperty('--visual-composer-height');
+  const root = document.documentElement;
+  const height = Math.floor(viewport.height);
+  const top = Math.max(0, Math.round(viewport.offsetTop));
+  const keyboardOpen = root.clientHeight - height > 80;
+  root.toggleAttribute('data-keyboard-open', keyboardOpen);
+  root.style.setProperty('--visual-composer-height', height+'px');
+  root.style.setProperty('--discussion-viewport-top', top+'px');
 }
 window.visualViewport?.addEventListener('resize',syncKeyboardViewport);
+window.visualViewport?.addEventListener('scroll',syncKeyboardViewport);
+window.addEventListener('resize',syncKeyboardViewport);
+syncKeyboardViewport();
 
 document.addEventListener('click', (event) => {
   const editor = document.activeElement;
