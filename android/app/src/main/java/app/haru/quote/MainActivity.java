@@ -93,8 +93,20 @@ public final class MainActivity extends ComponentActivity {
     @Override
     protected void onResume() {
         super.onResume();
+        if (web != null) syncWidgetScraps(web);
         if (web == null && requestedId == null && readerDate != null && !readerDate.equals(Quotes.today())) {
             open();
+        }
+    }
+
+    private void syncWidgetScraps(WebView browser) {
+        String address = browser.getUrl();
+        if (address == null || !sameOrigin(store.server(),Uri.parse(address))) return;
+        for (String id : DailyWidget.pendingScraps(this)) {
+            if (!Quotes.validId(id)) continue;
+            browser.evaluateJavascript("window.haruSaveFromWidget?.('" + id + "')", result -> {
+                if ("true".equals(result)) DailyWidget.consumeScrap(this,id);
+            });
         }
     }
 
@@ -191,6 +203,7 @@ public final class MainActivity extends ComponentActivity {
             @Override
             public void onPageFinished(WebView view, String url) {
                 CookieManager.getInstance().flush();
+                syncWidgetScraps(view);
                 updateBackHandling();
             }
 

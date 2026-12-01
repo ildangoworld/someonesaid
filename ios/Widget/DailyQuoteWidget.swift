@@ -1,13 +1,16 @@
 import SwiftUI
+import AppIntents
 import WidgetKit
 
 struct QuoteEntry: TimelineEntry {
     let date: Date
     let primary: Quote
+    let scrapped: Bool
 
     init(date: Date, primary: Quote) {
         self.date = date
         self.primary = primary
+        scrapped = (DailyQuotes.defaults.stringArray(forKey: ScrapQuoteIntent.historyKey) ?? []).contains(primary.id)
     }
 
     init(date: Date, server: URL?) {
@@ -83,12 +86,22 @@ struct DailyWidgetView: View {
             .accessibilityElement(children: .combine)
         default:
             VStack(alignment: .leading, spacing: 8) {
-                Image(systemName: "quote.closing")
-                    .font(.system(size: 10, weight: .bold))
-                    .foregroundStyle(.white)
-                    .frame(width: 21, height: 21)
-                    .background(.black, in: RoundedRectangle(cornerRadius: 5))
-                    .accessibilityHidden(true)
+                HStack {
+                    Image("WidgetMark")
+                        .resizable()
+                        .frame(width: 21, height: 21)
+                        .clipShape(RoundedRectangle(cornerRadius: 5))
+                        .accessibilityHidden(true)
+                    Spacer()
+                    if !entry.primary.id.isEmpty && entry.primary.deepLink != nil {
+                        Button(intent: ScrapQuoteIntent(id: entry.primary.id)) {
+                            Image(systemName: entry.scrapped ? "bookmark.fill" : "bookmark")
+                                .frame(minWidth: 32, minHeight: 30)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(entry.scrapped ? "보관한 문장" : "문장 스크랩")
+                    }
+                }
                 Text(entry.primary.text)
                     .font(.system(.headline, design: .serif))
                     .lineLimit(family == .systemSmall ? 4 : 3)
@@ -103,6 +116,27 @@ struct DailyWidgetView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
             .accessibilityElement(children: .combine)
         }
+    }
+}
+
+struct ScrapQuoteIntent: AppIntent {
+    static let title: LocalizedStringResource = "문장 스크랩"
+    static let historyKey = "haru.widget.scrap-history"
+
+    @Parameter(title: "문장") var id: String
+
+    init() {}
+    init(id: String) { self.id = id }
+
+    func perform() async throws -> some IntentResult {
+        guard id.range(of: "^[A-Za-z0-9_-]{1,100}$", options: .regularExpression) != nil else { return .result() }
+        let defaults = DailyQuotes.defaults
+        for key in [HaruWidgetIdentity.pendingScraps, Self.historyKey] {
+            let existing = defaults.stringArray(forKey: key) ?? []
+            if !existing.contains(id) { defaults.set([id] + existing, forKey: key) }
+        }
+        WidgetCenter.shared.reloadTimelines(ofKind: HaruWidgetIdentity.kind)
+        return .result()
     }
 }
 

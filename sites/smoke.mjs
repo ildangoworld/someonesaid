@@ -28,12 +28,15 @@ async function call(path,{method='GET',body,session}={}) {
   return {status:response.status,data:await response.json(),session:response.headers.get('set-cookie')?.split(';')[0]};
 }
 const submit = (path,body,session)=>call(path,{method:'POST',body,session});
+const signup = (nickname,password) => submit('/api/signup',{
+  loginId:'user'+Buffer.from(nickname).toString('hex').slice(0,20),nickname,password,
+});
 assert.equal((await worker.fetch(new Request(root+'/admin'),env)).status,200);
 assert.equal((await call('/api/daily')).data.quotes.length,3);
 sqlite.prepare('UPDATE quotes SET author=? WHERE user_id IS NULL').run('하루한문장 편집부');
 assert.ok((await call('/api/daily')).data.quotes.every(quote => quote.author === '누군가의 한 문장 편집부'));
-const reader = await submit('/api/signup',{name:'독자',password:'testpassword'});
-const operator = await submit('/api/signup',{name:'운영자',password:'testpassword'});
+const reader = await signup('독자','testpassword');
+const operator = await signup('운영자','testpassword');
 assert.equal(reader.status,200);
 assert.equal((await submit('/api/quotes',{text:'씨. 발',category:'명언'},reader.session)).status,400);
 
@@ -69,11 +72,27 @@ assert.equal(history.data.quotes[0].comments[0].text,'좋아요');
 assert.equal(history.data.quotes[0].hidden,true);
 assert.equal((await call('/api/me',{method:'DELETE',body:{password:'testpassword'},session:reader.session})).status,200);
 assert.equal((await call('/api/me',{session:reader.session})).data.user,null);
+const account = await submit('/api/signup',{loginId:'Travel2',nickname:'별빛',password:'secret6'});
+assert.equal(account.status,200);
+assert.equal((await submit('/api/signup',{loginId:'travel2',nickname:'다른별',password:'secret6'})).status,409);
+assert.equal((await submit('/api/me/profile',{nickname:'새별빛'},account.session)).data.user.name,'새별빛');
+assert.equal((await submit('/api/me/password',{currentPassword:'wrong',password:'better6'},account.session)).status,403);
+assert.equal((await submit('/api/me/password',{currentPassword:'secret6',password:'better6'},account.session)).status,200);
+assert.equal((await submit('/api/login',{loginId:'travel2',password:'better6'})).data.user.loginId,'Travel2');
+const authored = await submit('/api/quotes',{text:'작은 길을 걸어요',category:'명언'},account.session);
+const authoredPath = '/api/quotes/'+authored.data.id;
+const ownedComment = await submit(authoredPath+'/comments',{text:'오늘도 꾸준히'},account.session);
+const ownedCommentPath = '/api/comments/'+ownedComment.data.id;
+assert.equal((await call(authoredPath,{session:account.session})).data.comments[0].owned,1);
+assert.equal((await call(ownedCommentPath,{method:'DELETE',session:operator.session})).status,404);
+assert.equal((await call(ownedCommentPath,{method:'DELETE',session:account.session})).status,200);
+assert.equal((await call(authoredPath,{method:'DELETE',session:operator.session})).status,404);
+assert.equal((await call(authoredPath,{method:'DELETE',session:account.session})).status,200);
 console.log('Sites Worker API and permission checks passed');
 
-const shortPassword = await submit('/api/signup',{name:'짧은암호',password:'12345'});
+const shortPassword = await signup('짧은암호','12345');
 assert.equal(shortPassword.status,400);
-const sixCharacter = await submit('/api/signup',{name:'여섯글자',password:'123456'});
+const sixCharacter = await signup('여섯글자','123456');
 assert.equal(sixCharacter.status,200);
 const wallClock = Date.now;
 const signupTime = Date.now();
@@ -92,8 +111,8 @@ try {
 const realNow = Date.now;
 try {
   Date.now = () => Date.parse('2030-01-06T14:59:00Z');
-  const writer = await submit('/api/signup',{name:'주간 작성자',password:'testpassword'});
-  const voter = await submit('/api/signup',{name:'주간 투표자',password:'testpassword'});
+  const writer = await signup('주간 작성자','testpassword');
+  const voter = await signup('주간 투표자','testpassword');
   const first = await submit('/api/quotes',{text:'첫 번째 주간 문장',category:'위로'},writer.session);
   const second = await submit('/api/quotes',{text:'두 번째 주간 문장',category:'위로'},voter.session);
   await submit('/api/quotes/'+first.data.id+'/vote',{value:-1},voter.session);

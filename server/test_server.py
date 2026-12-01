@@ -12,6 +12,10 @@ from unittest.mock import patch
 from server import CommunityServer, connect
 
 
+def login_id(name):
+    return 'user' + name.encode().hex()[:20]
+
+
 class CommunityTest(unittest.TestCase):
     def setUp(self):
         directory = TemporaryDirectory()
@@ -38,6 +42,12 @@ class CommunityTest(unittest.TestCase):
         self.addCleanup(self.server.shutdown)
 
     def request(self, method, path, data=None, cookie=None):
+        if data and 'name' in data and path in {'/api/signup','/api/login'}:
+            data = data.copy()
+            name = data.pop('name')
+            data['loginId'] = login_id(name)
+            if path == '/api/signup':
+                data['nickname'] = name
         connection = HTTPConnection('127.0.0.1', self.server.server_port, timeout=5)
         headers = {'Content-Type': 'application/json'}
         if cookie:
@@ -54,7 +64,7 @@ class CommunityTest(unittest.TestCase):
     def signup(self, name):
         status, body, cookie = self.request('POST', '/api/signup', {'name': name, 'password': 'password123', 'admin': True})
         self.assertEqual(status, 200)
-        self.assertEqual(body, {'user': {'name': name, 'admin': False}})
+        self.assertEqual(body, {'user': {'name': name, 'loginId': login_id(name), 'admin': False}})
         self.assertIn('HttpOnly', cookie)
         self.assertIn('SameSite=Lax', cookie)
         return cookie.split(';')[0]

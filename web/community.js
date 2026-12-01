@@ -80,7 +80,7 @@ async function request(path, method = 'GET', body) {
   return result;
 }
 
-export function initCommunity({ navigate, shareQuote, onChange }) {
+export function initCommunity({ navigate, shareQuote, isSaved, toggleSaved, toast, onChange }) {
   const dialog = document.getElementById('community-dialog');
   const content = document.getElementById('dialog-content');
   let user = null;
@@ -96,7 +96,7 @@ export function initCommunity({ navigate, shareQuote, onChange }) {
   function setUser(nextUser) {
     userVersion += 1;
     user = nextUser;
-    if (user?.name) rememberName(user.name);
+    if (user?.loginId) rememberName(user.loginId);
     onChange(user);
     return user;
   }
@@ -173,13 +173,17 @@ export function initCommunity({ navigate, shareQuote, onChange }) {
 
   function openAuth({ after, back, signup = false, name, host = dialog } = {}) {
     const screen = view('누군가의 한 문장', signup ? '회원가입' : '로그인', null, false, host);
-    const username = control('input', 'community-name', { type: 'text', autocomplete: 'username', value: name ?? (signup ? '' : rememberedName()) });
+    const username = control('input', 'community-name', { type: 'text', autocomplete: 'username', autocapitalize: 'none', spellcheck: false, value: name ?? (signup ? '' : rememberedName()) });
     const password = control('input', 'community-password', { type: 'password', autocomplete: signup ? 'new-password' : 'current-password' });
-    limitText(username, 24, '닉네임을 24자 이내로 입력해 주세요.');
+    limitText(username, 24, '아이디를 24자 이내로 입력해 주세요.');
+    if (signup) username.pattern = '[A-Za-z0-9]{1,24}';
+    const nickname = signup ? control('input','community-nickname',{autocomplete:'nickname'}) : null;
+    if (nickname) limitText(nickname,24,'닉네임을 24자 이내로 입력해 주세요.');
     const { form, submit } = formFor(screen, signup ? '가입하기' : '로그인', async () => {
       if (signup && [...password.value].length < 6) throw new Error('비밀번호는 6자 이상으로 입력해 주세요.');
       const result = await request(signup ? '/signup' : '/login', 'POST', {
-        name: username.value.normalize('NFC').trim(),
+        loginId: username.value.normalize('NFC').trim(),
+        ...(nickname ? {nickname:nickname.value.trim()} : {}),
         password: password.value,
       });
       if (result?.user) setUser(result.user);
@@ -195,7 +199,9 @@ export function initCommunity({ navigate, shareQuote, onChange }) {
     }));
     if (back) actions.append(button('돌아가기', 'dialog-link', back, 'arrow-left'));
     const passwordHint = signup ? element('span', 'dialog-hint', '6~128자로 입력해 주세요.') : null;
-    form.append(field('닉네임', username), field('비밀번호', password, passwordHint), actions);
+    form.append(field(signup ? '아이디 (영문·숫자)' : '아이디', username));
+    if (nickname) form.append(field('닉네임',nickname));
+    form.append(field('비밀번호', password, passwordHint), actions);
     screen.node.append(form);
   }
 
@@ -264,47 +270,32 @@ export function initCommunity({ navigate, shareQuote, onChange }) {
       form.classList.add('compact-composer');
       iconSubmit(submit,'한 줄 올리기');
       const categoryField = element('div', 'composer-category');
-      const options = element('div', 'category-options');
-      options.id = 'community-category-options';
-      options.hidden = true;
-      options.setAttribute('role', 'group');
-      options.setAttribute('aria-label', '카테고리');
-      const trigger = button('', 'category-trigger', () => setOptionsOpen(options.hidden));
+      const trigger = button('', 'category-trigger', openCategories);
       trigger.id = 'community-category';
-      trigger.setAttribute('aria-controls', options.id);
-      function setOptionsOpen(open) {
-        options.hidden = !open;
-        trigger.setAttribute('aria-expanded', String(open));
-      }
+      trigger.setAttribute('aria-haspopup','dialog');
       function applyCategory(value) {
         category = value;
         form.dataset.categoryValue = value;
         trigger.replaceChildren(element('span', '', value));
         trigger.insertAdjacentHTML('beforeend', '<img src="/assets/chevron-down.svg" alt="">');
         trigger.setAttribute('aria-label', '카테고리 · ' + value);
-        for (const item of options.children) item.setAttribute('aria-pressed', String(item.textContent === value));
       }
-      for (const value of choices) options.append(button(value, 'category-option', () => {
-        const restoreFocus = options.contains(document.activeElement);
-        applyCategory(value);
-        setOptionsOpen(false);
-        if (restoreFocus) trigger.focus({preventScroll:true});
-      }));
-      categoryField.addEventListener('pointerdown', (event) => {
-        if (document.activeElement === quote && event.target.closest('button')) event.preventDefault();
-      });
-      form.addEventListener('focusout', (event) => {
-        if (!form.contains(event.relatedTarget)) setOptionsOpen(false);
-      });
-      form.addEventListener('keydown', (event) => {
-        if (event.key !== 'Escape' || options.hidden) return;
-        event.preventDefault();
-        setOptionsOpen(false);
-        if (!form.contains(document.activeElement) || options.contains(document.activeElement)) trigger.focus({preventScroll:true});
-      });
-      categoryField.append(trigger, options);
+      function openCategories() {
+        const screen = view('', '카테고리', null, false, reportDialog);
+        const options = element('div','category-dialog-grid');
+        for (const value of choices) {
+          const option = button(value,'category-option',() => {
+            applyCategory(value);
+            reportDialog.close();
+            quote.focus({preventScroll:true});
+          });
+          option.setAttribute('aria-pressed',String(value===category));
+          options.append(option);
+        }
+        screen.node.append(options);
+      }
+      categoryField.append(trigger);
       applyCategory(category);
-      setOptionsOpen(false);
       const editor = field('나의 문장', quote, counter);
       const toolbar = element('div', 'composer-toolbar');
       toolbar.append(categoryField, counter, submit);
@@ -409,9 +400,9 @@ export function initCommunity({ navigate, shareQuote, onChange }) {
     screen.node.append(form);
   }
 
-  async function openDetail(id, { sort = 'best', notice = '', focus = '', fromAdmin = false, failure = '', draft = '' } = {}) {
+  async function openDetail(id, { sort = 'best', notice = '', focus = '', fromAdmin = false, failure = '', draft = '', activity } = {}) {
     const path = `/quotes/${encodeURIComponent(id)}`;
-    const screen = view('', '댓글', null, true);
+    const screen = view('', activity?.title ?? '댓글', null, true);
     const loading = loadingCards('댓글 불러오는 중');
     screen.node.append(loading);
     let quote;
@@ -428,7 +419,7 @@ export function initCommunity({ navigate, shareQuote, onChange }) {
     if (!screen.active()) return;
     loading.remove();
     const back = (options) => openDetail(id, {
-      sort, fromAdmin, draft: screen.node.querySelector('#community-comment')?.value ?? draft, ...options,
+      sort, fromAdmin, activity, draft: screen.node.querySelector('#community-comment')?.value ?? draft, ...options,
     });
     async function vote(subject, kind, value, buttonID) {
       const votePath = kind === 'quote' ? path : `/comments/${encodeURIComponent(subject.id)}`;
@@ -466,6 +457,18 @@ export function initCommunity({ navigate, shareQuote, onChange }) {
     if (failure) screen.error.textContent = failure;
     if (notice) showDiscussionToast(screen.node, notice);
     const quoteActions = element('div', 'dialog-actions quote-reactions');
+    const bookmark = button('', 'round discussion-action detail-bookmark', () => {
+      const saved = toggleSaved(quote.id, false);
+      if (saved == null) return;
+      syncBookmark();
+      showDiscussionToast(screen.node, saved ? '보관함에 담았어요.' : '보관함에서 뺐어요.');
+    }, 'bookmark');
+    function syncBookmark() {
+      const saved = isSaved(quote.id);
+      bookmark.setAttribute('aria-pressed',String(saved));
+      bookmark.setAttribute('aria-label', saved ? '보관함에서 빼기' : '문장 스크랩');
+    }
+    syncBookmark();
     const share = button('', 'round discussion-action', () => shareQuote(quote), 'share');
     share.setAttribute('aria-label','문장 공유');
     const report = button('', 'round discussion-action', () => openReport(quote, screen), 'flag');
@@ -473,8 +476,14 @@ export function initCommunity({ navigate, shareQuote, onChange }) {
     quoteActions.append(
       voteButtons(quote, 'quote', (...args) => vote(quote, 'quote', ...args)),
       share,
+      bookmark,
       report,
     );
+    if (quote.owned) quoteActions.append(deletionMenu('quotes',quote.id,() => {
+      dialog.close();
+      refreshActivityIfOpen();
+      toast('문장을 삭제했어요.');
+    }));
     if (fromAdmin) quoteActions.append(button('신고 관리로 돌아가기', 'dialog-link', openAdmin, 'arrow-left'));
     const card = element('div', 'discussion-quote');
     card.append(element('blockquote', 'detail-quote', quote.text));
@@ -485,9 +494,12 @@ export function initCommunity({ navigate, shareQuote, onChange }) {
     screen.node.append(scroll);
 
     const comments = quote.comments ?? [];
-    const title = `댓글 (${comments.length.toLocaleString('ko-KR')})`;
-    dialog.querySelector('.discussion-header span').textContent = title;
-    screen.node.querySelector('h2').textContent = title;
+    function updateDiscussionTitle() {
+      const title = activity?.title ?? `댓글 (${comments.length.toLocaleString('ko-KR')})`;
+      dialog.querySelector('.discussion-header span').textContent = title;
+      screen.node.querySelector('h2').textContent = title;
+    }
+    updateDiscussionTitle();
     const commentHeader = element('div', 'comment-header');
     const sortButtons = element('div','comment-sort-tabs');
     sortButtons.setAttribute('role','group');
@@ -516,6 +528,7 @@ export function initCommunity({ navigate, shareQuote, onChange }) {
       if (!ordered.length) list.append(element('p', 'dialog-copy', '아직 댓글이 없어요.'));
       for (const comment of ordered) {
         const card = element('article', 'comment-card');
+        card.id = 'comment-' + comment.id;
         const byline = element('p', 'comment-author');
         byline.append(element('strong', '', comment.author));
         if (comment === best) byline.append(element('span', 'comment-best', 'BEST'));
@@ -529,6 +542,19 @@ export function initCommunity({ navigate, shareQuote, onChange }) {
         const reportComment = button('', 'round discussion-action', () => openReport(comment, screen, 'comments'), 'flag');
         reportComment.setAttribute('aria-label', '댓글 신고');
         actions.append(voteButtons(comment, 'comment', (...args) => vote(comment, 'comment', ...args)), reportComment);
+        if (comment.owned) actions.append(deletionMenu('comments',comment.id,() => {
+          comments.splice(comments.indexOf(comment),1);
+          if (activity?.commentId === comment.id) {
+            dialog.close();
+            refreshActivityIfOpen();
+            toast('댓글을 삭제했어요.');
+            return;
+          }
+          updateDiscussionTitle();
+          renderComments();
+          showDiscussionToast(screen.node,'댓글을 삭제했어요.');
+          refreshActivityIfOpen();
+        }));
         card.append(byline, element('p', 'comment-text', comment.text), actions);
         list.append(card);
       }
@@ -572,9 +598,42 @@ export function initCommunity({ navigate, shareQuote, onChange }) {
       screen.node.append(login);
     }
     if (focus) document.getElementById(focus)?.focus();
+    else if (activity?.commentId) document.getElementById('comment-' + activity.commentId)?.scrollIntoView({block:'nearest'});
+  }
+
+  function deletionMenu(kind, id, after) {
+    const menu = element('details','delete-menu');
+    const trigger = element('summary');
+    trigger.setAttribute('aria-label','글 관리');
+    trigger.innerHTML = icon('more',20);
+    const remove = button('삭제','delete-option',() => {
+      menu.open = false;
+      const noun = kind === 'quotes' ? '문장' : '댓글';
+      const screen = view('',noun+'을 삭제할까요?',null,false,reportDialog);
+      const {form,submit} = formFor(screen,'삭제',async () => {
+        await request('/'+kind+'/'+encodeURIComponent(id),'DELETE');
+        if (screen.active()) {
+          reportDialog.close();
+          after();
+        }
+      });
+      submit.className = 'dialog-danger';
+      const actions = element('div','dialog-actions');
+      actions.append(button('취소','dialog-link',() => reportDialog.close()),submit);
+      form.append(actions);
+      screen.node.append(form);
+    });
+    menu.append(trigger,remove);
+    return menu;
+  }
+
+  function refreshActivityIfOpen() {
+    const active = document.querySelector('.activity-screen:not([hidden])');
+    if (active) loadActivity(active.id);
   }
 
   let activityVersion = 0;
+  const activityOrder = {};
   async function loadActivity(screen) {
     const target = document.getElementById(screen);
     const version = ++activityVersion;
@@ -591,36 +650,70 @@ export function initCommunity({ navigate, shareQuote, onChange }) {
       const data = await request(submissions ? '/me/submissions' : '/me/comments');
       if (target.hidden || version !== activityVersion) return;
       const entries = submissions ? data.quotes : data.comments;
+      const label = submissions ? '내가 올린 문장' : '내가 쓴 댓글';
+      const title = `${label} (${entries.length.toLocaleString('ko-KR')})`;
+      document.querySelector('#page-title').textContent = title;
       target.replaceChildren();
-      if (!entries.length) target.append(element('p','dialog-hint',submissions ? '아직 올린 문장이 없어요.' : '아직 쓴 댓글이 없어요.'));
-      for (const entry of entries) {
-        const card = element('article','activity-row');
-        const metadata = entry.day || entry.createdAt?.slice(0,10);
-        if (metadata) {
-          const date = element('time','detail-byline',metadata.replaceAll('-','.'));
-          date.dateTime = metadata;
-          card.append(date);
-        }
-        if (!submissions) card.append(element('p','detail-byline',entry.quote));
-        card.append(element('p','activity-text',entry.text));
-        const stats = element('div','activity-stats');
-        for (const [symbol,count,label] of [['thumb-up',entry.up,'좋아요'],['thumb-down',entry.down,'싫어요'],['message',entry.comments?.length,'댓글']]) {
-          if (count == null) continue;
-          const stat = element('span');
-          stat.setAttribute('aria-label',label+' '+count+'개');
-          stat.innerHTML = icon(symbol,15);
-          stat.append(document.createTextNode(String(count)));
-          stats.append(stat);
-        }
-        card.append(stats);
-        if (entry.hidden) card.append(element('p','detail-byline','숨김'));
-        else {
-          const detail = button('', 'round activity-detail', () => openDetail(submissions ? entry.id : entry.quoteId), 'chevron-right');
-          detail.setAttribute('aria-label','문장과 댓글 보기');
-          card.append(detail);
-        }
-        target.append(card);
+      const tabs = element('div','board-order activity-order');
+      const list = element('div','activity-list');
+      tabs.setAttribute('role','group');
+      tabs.setAttribute('aria-label','활동 정렬');
+      for (const [key,label] of [['latest','최신순'],['popular','인기순']]) {
+        const option = button(label,'',() => { activityOrder[screen] = key; draw(); });
+        option.dataset.order = key;
+        tabs.append(option);
       }
+      target.append(tabs,list);
+      function draw() {
+        const order = activityOrder[screen] ?? 'latest';
+        for (const tab of tabs.children) tab.setAttribute('aria-pressed',String(tab.dataset.order === order));
+        const dateKey = (entry) => entry.createdAt ?? entry.day ?? '';
+        const score = (entry) => (entry.up ?? 0) - (entry.down ?? 0);
+        const ordered = [...entries].sort((a,b) => (order==='popular' ? score(b)-score(a) : 0) || dateKey(b).localeCompare(dateKey(a)));
+        list.replaceChildren();
+        if (!entries.length) list.append(element('p','dialog-hint',submissions ? '아직 올린 문장이 없어요.' : '아직 쓴 댓글이 없어요.'));
+        for (const entry of ordered) {
+          const card = element('article','activity-row');
+          const body = element('div','activity-body');
+          const metadata = entry.day || entry.createdAt?.slice(0,10);
+          if (metadata) {
+            const date = element('time','detail-byline',metadata.replaceAll('-','.'));
+            date.dateTime = metadata;
+            body.append(date);
+          }
+          if (!submissions) body.append(element('p','detail-byline',entry.quote));
+          body.append(element('p','activity-text',entry.text));
+          const stats = element('div','activity-stats');
+          for (const [symbol,count,label] of [['thumb-up',entry.up,'좋아요'],['thumb-down',entry.down,'싫어요'],['message',entry.comments?.length,'댓글']]) {
+            if (count == null) continue;
+            const stat = element('span');
+            stat.setAttribute('aria-label',label+' '+count+'개');
+            stat.innerHTML = icon(symbol,15);
+            stat.append(document.createTextNode(String(count)));
+            stats.append(stat);
+          }
+          body.append(stats);
+          if (entry.hidden) {
+            body.append(element('p','detail-byline','숨김'));
+            card.append(body);
+          } else {
+            const detail = button('', 'activity-open', () => openDetail(submissions ? entry.id : entry.quoteId, {
+              activity:{title, commentId:submissions ? null : entry.id},
+            }));
+            detail.replaceChildren(body);
+            const arrow = element('span');
+            arrow.innerHTML = icon('chevron-right',16);
+            detail.append(arrow);
+            card.append(detail);
+          }
+          card.append(deletionMenu(submissions ? 'quotes' : 'comments',entry.id,() => {
+            loadActivity(screen);
+            toast(submissions ? '문장을 삭제했어요.' : '댓글을 삭제했어요.');
+          }));
+          list.append(card);
+        }
+      }
+      draw();
     } catch (error) {
       if (version === activityVersion && !target.hidden) target.replaceChildren(
         element('p','dialog-error',error.message),button('다시 시도','dialog-link',() => loadActivity(screen)));
@@ -645,7 +738,9 @@ export function initCommunity({ navigate, shareQuote, onChange }) {
       return;
     }
     menu.append(row('내가 올린 문장',() => navigate('my-quotes')),
-      row('내가 쓴 댓글',() => navigate('my-comments')));
+      row('내가 쓴 댓글',() => navigate('my-comments')),
+      row('닉네임 변경',() => editAccount(false)),
+      row('비밀번호 변경',() => editAccount(true)));
     if (user.admin) {
       const admin = element('a','profile-row');
       admin.href = '/admin';
@@ -662,12 +757,31 @@ export function initCommunity({ navigate, shareQuote, onChange }) {
     navigate('profile');
   }
 
+  function editAccount(passwordChange) {
+    const screen = view('',passwordChange ? '비밀번호 변경' : '닉네임 변경');
+    const nickname = control('input','edit-nickname',{value:user.name, autocomplete:'nickname'});
+    const current = control('input','current-password',{type:'password',autocomplete:'current-password'});
+    const password = control('input','new-password',{type:'password',autocomplete:'new-password',minLength:6});
+    const {form,submit} = formFor(screen,'저장',async () => {
+      if (passwordChange) await request('/me/password','POST',{currentPassword:current.value,password:password.value});
+      else setUser((await request('/me/profile','POST',{nickname:nickname.value.trim()})).user);
+      if (screen.active()) {
+        dialog.close();
+        toast(passwordChange ? '비밀번호를 변경했어요.' : '닉네임을 변경했어요.');
+      }
+    });
+    if (passwordChange) form.append(field('현재 비밀번호',current),field('새 비밀번호',password));
+    else form.append(field('닉네임',nickname));
+    form.append(submit);
+    screen.node.append(form);
+  }
+
   function openDeleteAccount() {
     const screen = view('내 계정', '계정 삭제', '계정 삭제를 확인하려면 비밀번호를 입력해 주세요. 삭제한 계정은 복구할 수 없어요.');
     const password = control('input', 'community-delete-password', { type: 'password', autocomplete: 'current-password' });
     const { form, submit } = formFor(screen, '계정 영구 삭제', async () => {
       await request('/me', 'DELETE', { password: password.value });
-      if (rememberedName() === user?.name) rememberName(null);
+      if (rememberedName() === user?.loginId) rememberName(null);
       setUser(null);
       if (screen.active()) dialog.close();
     });

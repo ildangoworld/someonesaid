@@ -12,10 +12,13 @@ import android.widget.RemoteViews;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 public final class DailyWidget extends AppWidgetProvider {
+    private static final String SCRAP = "app.haru.quote.SCRAP_WIDGET";
     private static final String REFRESH = "app.haru.quote.REFRESH_WIDGET";
     private static final ExecutorService UPDATES = Executors.newSingleThreadExecutor();
 
@@ -23,6 +26,14 @@ public final class DailyWidget extends AppWidgetProvider {
     public void onReceive(Context context, Intent intent) {
         super.onReceive(context, intent);
         String action = intent.getAction();
+        if (SCRAP.equals(action) && intent.getData() != null) {
+            String id = intent.getData().getLastPathSegment();
+            if (Quotes.validId(id)) {
+                saveScrap(context,id);
+                update(context);
+            }
+            return;
+        }
         if (AppWidgetManager.ACTION_APPWIDGET_UPDATE.equals(action) || REFRESH.equals(action)
                 || Intent.ACTION_BOOT_COMPLETED.equals(action) || Intent.ACTION_MY_PACKAGE_REPLACED.equals(action)
                 || Intent.ACTION_TIME_CHANGED.equals(action) || Intent.ACTION_TIMEZONE_CHANGED.equals(action)) {
@@ -76,6 +87,27 @@ public final class DailyWidget extends AppWidgetProvider {
         });
     }
 
+    static synchronized Set<String> pendingScraps(Context context) {
+        return new HashSet<>(context.getSharedPreferences("widget_scraps",Context.MODE_PRIVATE)
+                .getStringSet("pending",java.util.Collections.emptySet()));
+    }
+
+    static synchronized void consumeScrap(Context context,String id) {
+        Set<String> pending = pendingScraps(context);
+        pending.remove(id);
+        context.getSharedPreferences("widget_scraps",Context.MODE_PRIVATE).edit().putStringSet("pending",pending).apply();
+    }
+
+    private static synchronized void saveScrap(Context context,String id) {
+        Set<String> pending = pendingScraps(context);
+        pending.add(id);
+        Set<String> history = new HashSet<>(context.getSharedPreferences("widget_scraps",Context.MODE_PRIVATE)
+                .getStringSet("history",java.util.Collections.emptySet()));
+        history.add(id);
+        context.getSharedPreferences("widget_scraps",Context.MODE_PRIVATE).edit()
+                .putStringSet("pending",pending).putStringSet("history",history).apply();
+    }
+
     private static PendingIntent alarm(Context context) {
         Intent refresh = new Intent(context, DailyWidget.class).setAction(REFRESH);
         return PendingIntent.getBroadcast(context, 0, refresh, PendingIntent.FLAG_IMMUTABLE);
@@ -89,10 +121,18 @@ public final class DailyWidget extends AppWidgetProvider {
             Quotes.Quote quote = quotes.get(0);
             view.setTextViewText(R.id.widget_quote, quote.text());
             view.setTextViewText(R.id.widget_author, quote.author());
+            boolean saved = context.getSharedPreferences("widget_scraps",Context.MODE_PRIVATE)
+                    .getStringSet("history",java.util.Collections.emptySet()).contains(quote.id());
+            view.setImageViewResource(R.id.widget_scrap,saved ? R.drawable.widget_bookmark_saved : R.drawable.widget_bookmark);
+            view.setViewVisibility(R.id.widget_scrap,android.view.View.VISIBLE);
+            Intent scrap = new Intent(context,DailyWidget.class).setAction(SCRAP)
+                    .setData(new Uri.Builder().scheme("haru").authority("scrap").appendPath(quote.id()).build());
+            view.setOnClickPendingIntent(R.id.widget_scrap,PendingIntent.getBroadcast(context,0,scrap,PendingIntent.FLAG_IMMUTABLE));
             click.setAction(Quotes.OPEN_QUOTE);
             click.setData(new Uri.Builder().scheme("haru").authority("quote").appendPath(quote.id())
                     .appendQueryParameter("origin", origin).build());
         } else {
+            view.setViewVisibility(R.id.widget_scrap,android.view.View.GONE);
             view.setTextViewText(R.id.widget_quote, "오늘 읽을 문장이 아직 없어요.");
             view.setTextViewText(R.id.widget_author, "");
         }
