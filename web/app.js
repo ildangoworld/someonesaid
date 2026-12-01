@@ -1,6 +1,6 @@
 import { initCardTools } from './card-tools.js';
 import { icon } from './icons.js';
-import { initCommunity } from './community.js';
+import { initCommunity, quoteCardContent } from './community.js';
 
 const $ = (selector) => document.querySelector(selector);
 document.querySelectorAll('[data-icon]').forEach((node) => { node.innerHTML = icon(node.dataset.icon); });
@@ -52,14 +52,6 @@ function clockTick() {
   $('#lockdate').textContent = shortDate.format(now);
   $('#clock').textContent = time.format(now);
   if (loadedDate && loadedDate !== dayKey(now)) loadDaily();
-}
-function quoteRow(quote, action) {
-  const button = make('button', 'quote-row');
-  const body = make('span', 'row-copy');
-  body.append(make('strong', '', quote.text));
-  button.append(body, glyph('chevron-right', 17));
-  button.onclick = action;
-  return button;
 }
 function paintQuote() {
   const q = quotes[index];
@@ -127,30 +119,47 @@ async function loadDaily() {
 async function paintSaved() {
   const version = ++savedSerial;
   const list = $('#saved-list');
-  if (!saved.length) {
+  const ids = [...saved];
+  if (page === 'saved') $('#page-title').textContent = `문장 보관함 (${ids.length.toLocaleString('ko-KR')})`;
+  if (!ids.length) {
     const empty = make('div', 'empty');
     empty.append(glyph('bookmark',28), make('h2','','아직 보관한 문장이 없어요'), make('p','','문장 오른쪽의 책갈피를 눌러 이 기기에 간직하세요.'));
     list.replaceChildren(empty);
     return;
   }
   list.replaceChildren(make('p','', '보관한 문장을 펼치고 있어요.'));
-  const results = await Promise.allSettled(saved.map((id) => json('/api/quotes/' + encodeURIComponent(id))));
+  const results = await Promise.allSettled(ids.map((id) => json('/api/quotes/' + encodeURIComponent(id))));
   if (version !== savedSerial) return;
   list.replaceChildren();
   results.forEach((result,i) => {
-    const id = saved[i];
-    const holder = make('div','saved-item');
-    if (result.status === 'fulfilled') holder.append(quoteRow(result.value, () => community.openDetail(id)));
-    else holder.append(make('p','',result.reason.status === 404 ? '공개가 종료된 문장이에요.' : '연결 후 다시 열어 주세요.'));
-    const remove = make('button','round');
-    remove.setAttribute('aria-label','보관함에서 빼기'); remove.append(glyph('x',16));
-    remove.onclick = () => { if (saveIDs(saved.filter((value) => value !== id))) paintSaved(); };
-    holder.append(remove);
+    const id = ids[i];
+    const holder = make('article','weekly-item');
+    if (result.status === 'fulfilled') {
+      const open = make('button','saved-card-open');
+      open.type = 'button';
+      open.append(quoteCardContent(result.value));
+      open.onclick = () => community.openDetail(id);
+      holder.append(open);
+    } else holder.append(make('p','detail-byline',result.reason.status === 404 ? '공개가 종료된 문장이에요.' : '연결 후 다시 열어 주세요.'));
+    const actions = make('div','dialog-actions');
+    const remove = make('button','vote-button saved-card-remove');
+    remove.type = 'button';
+    remove.setAttribute('aria-label','보관함에서 빼기');
+    remove.append(glyph('bookmark',16));
+    remove.onclick = () => saveIDs(saved.filter((value) => value !== id));
+    actions.append(remove);
+    holder.append(actions);
     list.append(holder);
   });
 }
 function saveIDs(ids) {
-  try { localStorage.setItem(storageKey, JSON.stringify(ids)); saved = ids; paintQuote(); return true; }
+  try {
+    localStorage.setItem(storageKey, JSON.stringify(ids));
+    saved = ids;
+    paintQuote();
+    if (page === 'saved') paintSaved();
+    return true;
+  }
   catch { $('#page-status').textContent = '이 기기에 저장할 수 없어요. 브라우저 저장 공간을 확인해 주세요.'; return false; }
 }
 const screens = ['today','saved','widget','profile','write','my-quotes','my-comments'];
@@ -178,7 +187,7 @@ function navigate(next, focus = true) {
   back.setAttribute('aria-label',fromAccount ? '내 정보로 돌아가기' : '홈으로');
   $('#page-title').textContent = titles[next];
   document.title = titles[next] + ' · 누군가의 한 문장';
-  if (focus) { $('#main').focus({preventScroll:true}); $('#main').scrollTop = 0; }
+  if (focus) { $('#main').focus({preventScroll:true}); $('#main').scrollTop = 0; if (next === 'saved') $('#saved').scrollTop = 0; }
   if (page === 'saved') paintSaved();
   if (page === 'write') community.openBoard();
   if (page === 'my-quotes' || page === 'my-comments') community.loadActivity(page);

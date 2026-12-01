@@ -30,6 +30,20 @@ function button(label, className, action, iconName) {
   return node;
 }
 
+export function quoteCardContent(quote) {
+  const content = document.createDocumentFragment();
+  const metadata = element('p','detail-byline',[quote.author,quote.category].filter(Boolean).join(' · '));
+  if (quote.day) {
+    const date = element('time','',quote.day.replaceAll('-','.'));
+    date.dateTime = quote.day;
+    if (metadata.textContent) metadata.append(document.createTextNode(' · '));
+    metadata.append(date);
+  }
+  content.append(element('blockquote','detail-quote',quote.text));
+  if (metadata.hasChildNodes()) content.append(metadata);
+  return content;
+}
+
 function field(label, input, hint) {
   const node = element('label', 'dialog-field');
   node.append(element('span', '', label), input);
@@ -329,13 +343,7 @@ export function initCommunity({ navigate, shareQuote, isSaved, toggleSaved, toas
           });
         };
         actions.append(voteButtons(quote,'quote',vote),comments);
-        const metadata = element('p','detail-byline',[quote.author,quote.category].filter(Boolean).join(' · '));
-        if (quote.day) {
-          const date = element('time','',quote.day.replaceAll('-','.'));
-          date.dateTime = quote.day;
-          metadata.append(document.createTextNode(' · '),date);
-        }
-        item.append(element('blockquote','detail-quote',quote.text),metadata,actions);
+        item.append(quoteCardContent(quote),actions);
         list.append(item);
       }
     } catch (reason) {
