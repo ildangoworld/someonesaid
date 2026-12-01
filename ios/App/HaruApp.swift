@@ -42,6 +42,7 @@ struct HomeView: View {
                         webLoaded = !failed
                     }
                     .ignoresSafeArea(.container, edges: [.top, .bottom])
+                    .ignoresSafeArea(.keyboard, edges: .bottom)
                     .id(server)
                     .accessibilityHidden(webFailed)
                     .opacity(webFailed ? 0 : 1)
@@ -56,10 +57,18 @@ struct HomeView: View {
                                     .frame(width: geometry.size.width, height: geometry.size.height)
                                     .clipped()
                                     .overlay {
-                                        Image("SplashMark")
-                                            .resizable()
-                                            .frame(width: 76, height: 76)
-                                            .clipShape(RoundedRectangle(cornerRadius: 18))
+                                        VStack(spacing: 12) {
+                                            Image("SplashMark")
+                                                .resizable()
+                                                .frame(width: 76, height: 76)
+                                                .clipShape(RoundedRectangle(cornerRadius: 18))
+                                            Text("누군가의 한 문장, 나를 위한 확언 위젯")
+                                                .font(.subheadline.weight(.semibold))
+                                                .multilineTextAlignment(.center)
+                                                .foregroundStyle(.white)
+                                                .shadow(color: .black.opacity(0.75), radius: 3)
+                                        }
+                                        .padding(.horizontal, 24)
                                     }
                             }
                             .ignoresSafeArea()

@@ -74,10 +74,9 @@ async function renderCard(quote,theme) {
   context.fillText(quote.author,540,start+lines.length*102+10,840);
   context.globalAlpha = 1;
   const mark = await loadImage('/assets/mark.svg');
-  context.drawImage(mark,968,1204,56,56);
+  context.drawImage(mark,512,1204,56,56);
   context.font = '600 30px '+family;
-  context.textAlign = 'right';
-  context.fillText('하루한문장',1024,1285);
+  context.fillText('하루한문장',540,1285);
   return new Promise((resolve,reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('Image export failed')),'image/jpeg',.9));
 }
 function action(label,handler) {
@@ -195,7 +194,12 @@ export function initCardTools(currentQuote) {
     if (!quote) return;
     show('이미지로 공유');
     const request = presentation;
-    status.textContent = '이미지를 만드는 중이에요.';
+    const previewSlot = document.createElement('div');
+    previewSlot.className = 'share-preview skeleton';
+    previewSlot.setAttribute('aria-busy','true');
+    const actions = document.createElement('div');
+    actions.className = 'dialog-actions';
+    body.append(previewSlot, actions);
     try {
       const [blob, shareInfo] = await Promise.all([renderCard(quote,theme),
         fetch('/api/share-info').then(response => response.json()).catch(() => ({}))]);
@@ -207,10 +211,12 @@ export function initCardTools(currentQuote) {
       const preview = new Image();
       preview.src = url;
       preview.alt = quote.text;
-      preview.className = 'share-preview';
-      body.append(preview);
-      const actions = document.createElement('div');
-      actions.className = 'dialog-actions';
+      preview.className = 'share-preview-image';
+      await preview.decode();
+      if (!dialog.open || request !== presentation) return;
+      previewSlot.classList.remove('skeleton');
+      previewSlot.removeAttribute('aria-busy');
+      previewSlot.append(preview);
       const save = document.createElement('a');
       save.href = url;
       save.download = file.name;
@@ -257,9 +263,12 @@ export function initCardTools(currentQuote) {
         }));
         actions.append(save);
       }
-      body.append(actions);
-      status.textContent = '';
-    } catch { status.textContent = '이미지를 만들지 못했어요.'; }
+    } catch {
+      if (!dialog.open || request !== presentation) return;
+      previewSlot.classList.remove('skeleton');
+      previewSlot.removeAttribute('aria-busy');
+      status.textContent = '이미지를 만들지 못했어요.';
+    }
   }
   document.querySelector('#share-quote').onclick = () => shareQuote(currentQuote());
   return shareQuote;

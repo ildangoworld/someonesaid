@@ -17,7 +17,7 @@
     </div>
     <section id="today" aria-label="오늘의 문장">
       <article class="hero immersive">
-        <div id="reader-splash" role="status" aria-label="하루한문장 시작 중"><img src="/assets/mark.svg" alt="" width="76" height="76"></div><div class="hero-art" aria-hidden="true"></div>
+        <div id="reader-splash" role="status" aria-label="하루한문장 시작 중"><div class="splash-brand"><img src="/assets/mark.svg" alt="" width="76" height="76"><p>누군가의 한 문장, 나를 위한 확언 위젯</p></div></div><div class="hero-art" aria-hidden="true"></div>
         <div class="text-block"><blockquote id="quote" aria-live="polite"></blockquote><p id="quote-author" hidden></p></div>
         <div class="hero-foot">
           <div class="reader-tools" role="group" aria-label="문장 도구">
@@ -78,6 +78,10 @@
     <p id="page-status" role="status"></p>
   </main>
   <dialog id="community-dialog"><header class="discussion-header" hidden><span>댓글</span></header><button class="dialog-close round" data-close aria-label="닫기"><i data-icon="x"></i></button><div id="dialog-content"></div></dialog>
+<dialog id="report-dialog" aria-labelledby="report-dialog-title">
+  <form method="dialog"><button class="dialog-close round" aria-label="닫기"><i data-icon="x"></i></button></form>
+  <div class="report-content"></div>
+</dialog>
 <dialog id="reader-options" aria-labelledby="reader-options-title">
   <header class="reader-options-header">
     <h2 id="reader-options-title"></h2>
