@@ -750,7 +750,7 @@ html:has(.reader-app), .reader-app {
   inset: var(--reader-safe-top) 0 auto;
   display: grid;
   place-items: center;
-  min-height: 3.5rem;
+  height: var(--discussion-header-height,3.5rem);
   padding-inline: 4rem;
   font-weight: 700;
 }
@@ -842,7 +842,7 @@ html:has(.reader-app), .reader-app {
 #reader-splash img { border-radius: 1.1rem; }
 
 #reader-options:not(.image-sharing) {
-  max-height: calc(100dvh - var(--reader-safe-top) - .75rem);
+  max-height: calc(100dvh - var(--reader-safe-top) - .5rem);
 }
 #reader-options .theme-grid {
   grid-template-columns: repeat(2,minmax(0,1fr));
@@ -1035,7 +1035,7 @@ html:has(.reader-app), .reader-app {
 :is(.board-tabs,.board-order,.comment-sort-tabs) button[aria-pressed="true"] span::after {
   content: '';
   position: absolute;
-  inset: auto -.22em -.45rem;
+  inset: auto -.22em 0;
   height: 2px;
   border-radius: 2px;
   background: var(--green);
@@ -1066,7 +1066,7 @@ html[data-keyboard-open] .reader-app #weekly-composer { padding-bottom: 0; }
 html[data-keyboard-open] .reader-app :is(.thread-composer,#weekly-composer .compact-composer) { margin-bottom: 0; }
 
 #reader-options:not(.image-sharing) .theme-choice {
-  min-height: clamp(44px,calc((100dvh - var(--reader-safe-top) - var(--reader-safe-bottom) - 9.75rem) / 5),5.65rem);
+  min-height: clamp(44px,calc((100dvh - var(--reader-safe-top) - var(--reader-safe-bottom) - 9.25rem) / 5),6.05rem);
 }
 #widget .widget-demo .lock-quote {
   display: grid;
@@ -1097,3 +1097,71 @@ html[data-keyboard-open] .reader-app :is(.thread-composer,#weekly-composer .comp
 }
 #widget .android-widget-demo #lock-text { font-family: var(--reading-font); font-weight: 500; -webkit-line-clamp: 4; }
 #widget .android-widget-demo #lock-author { color: #65483b; font-size: .75rem; }
+
+:root {
+  --keyboard-offset: var(--native-keyboard-inset,var(--visual-keyboard-inset,0px));
+  --composer-bottom-gap: max(.85rem,calc(var(--reader-safe-bottom) + .55rem - var(--keyboard-offset)));
+}
+.reader-app #write { grid-template-rows: auto minmax(0,1fr) auto; }
+.weekly-board-header { background: var(--paper); }
+.reader-app #write :is(.board-tabs,.board-order) {
+  border-bottom: 1px solid var(--line);
+}
+.reader-app #write .board-order { width: 100%; }
+.quote-discussion .comment-header { border-top: 0; }
+:is(.board-tabs,.board-order,.comment-sort-tabs) button {
+  display: inline-grid;
+  place-items: center;
+}
+:is(.board-tabs,.board-order,.comment-sort-tabs) button span {
+  display: grid;
+  align-items: center;
+  height: 100%;
+}
+:is(.board-tabs,.board-order,.comment-sort-tabs) button[aria-pressed="true"] span::after {
+  border-radius: 2px 2px 0 0;
+}
+#community-dialog.quote-discussion { --discussion-header-height: 3.5rem; padding-bottom: 0; }
+.quote-discussion #dialog-content { padding-top: var(--discussion-header-height); }
+.quote-discussion .discussion-header { z-index: 2; background: var(--surface); }
+.quote-discussion .dialog-close { z-index: 3; }
+.discussion-scroll,.reader-app #write .weekly-board { overscroll-behavior: contain; touch-action: pan-y; }
+.reader-app #weekly-composer,
+.reader-app .quote-discussion #dialog-content > .dialog-view:has(.discussion-scroll) {
+  padding-bottom: var(--composer-bottom-gap);
+}
+html[data-keyboard-open] .reader-app #weekly-composer { padding-bottom: var(--composer-bottom-gap); }
+.reader-app .quote-discussion .thread-composer { padding-bottom: .35rem; margin-bottom: 0; }
+.reader-app .quote-discussion .comment-login { margin-bottom: 0; }
+.reader-app #weekly-composer .compact-composer { margin-bottom: 0; }
+
+.report-author { margin-bottom: .35rem; color: var(--muted); font-size: .8rem; font-weight: 650; }
+.reader-app .composer-category { min-width: 0; }
+.category-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: .25rem;
+  padding-inline: .15rem .35rem;
+  color: var(--muted);
+  font-size: .8rem;
+}
+.category-trigger img { width: .7rem; height: .7rem; opacity: .7; }
+@media (prefers-color-scheme: dark) { .category-trigger img { filter: invert(1); } }
+.category-options {
+  position: absolute;
+  z-index: 4;
+  inset: auto auto calc(100% + .35rem) 0;
+  width: min(16rem,calc(100vw - 3rem));
+  max-height: min(10rem,25dvh);
+  overflow-y: auto;
+  display: grid;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  gap: .15rem;
+  padding: .3rem;
+  border: 1px solid var(--line);
+  border-radius: .75rem;
+  background: var(--surface);
+  box-shadow: 0 3px 14px #0002;
+}
+.category-option { border-radius: .45rem; font-size: .8rem; }
+.category-option[aria-pressed="true"] { background: var(--pale); color: var(--green); font-weight: 650; }

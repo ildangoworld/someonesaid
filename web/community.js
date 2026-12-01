@@ -172,7 +172,7 @@ export function initCommunity({ navigate, shareQuote, onChange }) {
   }
 
   function openAuth({ after, back, signup = false, name, host = dialog } = {}) {
-    const screen = view('하루 한 문장', signup ? '회원가입' : '로그인', null, false, host);
+    const screen = view('누군가의 한 문장', signup ? '회원가입' : '로그인', null, false, host);
     const username = control('input', 'community-name', { type: 'text', autocomplete: 'username', value: name ?? (signup ? '' : rememberedName()) });
     const password = control('input', 'community-password', { type: 'password', autocomplete: signup ? 'new-password' : 'current-password' });
     limitText(username, 24, '닉네임을 24자 이내로 입력해 주세요.');
@@ -240,7 +240,7 @@ export function initCommunity({ navigate, shareQuote, onChange }) {
     const list = document.querySelector('#weekly-list');
     if (!list.firstElementChild) list.append(loadingCards('문장 목록 불러오는 중'));
     const draftText = preserveDraft ? composer.querySelector('input')?.value : '';
-    const draftCategory = preserveDraft ? composer.querySelector('select')?.value : '';
+    const draftCategory = preserveDraft ? composer.querySelector('form')?.dataset.categoryValue : '';
     const active = () => version === boardVersion && !document.querySelector('#write').hidden;
     const error = element('p', 'dialog-error');
     error.setAttribute('role','alert');
@@ -252,23 +252,59 @@ export function initCommunity({ navigate, shareQuote, onChange }) {
       const choices = await categories;
       if (!active()) return;
       const quote = control('input', 'community-quote', { type:'text', autocomplete:'off', placeholder:'나의 한 문장', value:draftText || '' });
-      const category = control('select','community-category');
-      for (const value of choices) category.append(element('option','',value));
-      category.value = choices.includes(draftCategory) ? draftCategory : choices[0];
+      let category = choices.includes(draftCategory) ? draftCategory : choices[0];
       const counter = element('span', 'dialog-hint', '0 / 48자');
       limitText(quote,48,'문장을 48자 이내로 적어 주세요.',counter);
       const {form,submit} = formFor({node:composer,error,active},'한 줄 올리기',async () => {
         const text = quote.value.normalize('NFC');
         if (!text.trim() || singleLineBreak.test(text)) throw new Error('문장을 한 줄로 적어 주세요.');
-        await request('/quotes','POST',{text:text.trim(),category:category.value});
+        await request('/quotes','POST',{text:text.trim(),category});
         if (active()) await openBoard();
       });
       form.classList.add('compact-composer');
       iconSubmit(submit,'한 줄 올리기');
-      const categoryField = field('카테고리', category);
-      categoryField.classList.add('composer-category');
-      categoryField.querySelector('span').classList.add('visually-hidden');
-      categoryField.insertAdjacentHTML('afterbegin', icon('tag', 16));
+      const categoryField = element('div', 'composer-category');
+      const options = element('div', 'category-options');
+      options.id = 'community-category-options';
+      options.hidden = true;
+      options.setAttribute('role', 'group');
+      options.setAttribute('aria-label', '카테고리');
+      const trigger = button('', 'category-trigger', () => setOptionsOpen(options.hidden));
+      trigger.id = 'community-category';
+      trigger.setAttribute('aria-controls', options.id);
+      function setOptionsOpen(open) {
+        options.hidden = !open;
+        trigger.setAttribute('aria-expanded', String(open));
+      }
+      function applyCategory(value) {
+        category = value;
+        form.dataset.categoryValue = value;
+        trigger.replaceChildren(element('span', '', value));
+        trigger.insertAdjacentHTML('beforeend', '<img src="/assets/chevron-down.svg" alt="">');
+        trigger.setAttribute('aria-label', '카테고리 · ' + value);
+        for (const item of options.children) item.setAttribute('aria-pressed', String(item.textContent === value));
+      }
+      for (const value of choices) options.append(button(value, 'category-option', () => {
+        const restoreFocus = options.contains(document.activeElement);
+        applyCategory(value);
+        setOptionsOpen(false);
+        if (restoreFocus) trigger.focus({preventScroll:true});
+      }));
+      categoryField.addEventListener('pointerdown', (event) => {
+        if (document.activeElement === quote && event.target.closest('button')) event.preventDefault();
+      });
+      form.addEventListener('focusout', (event) => {
+        if (!form.contains(event.relatedTarget)) setOptionsOpen(false);
+      });
+      form.addEventListener('keydown', (event) => {
+        if (event.key !== 'Escape' || options.hidden) return;
+        event.preventDefault();
+        setOptionsOpen(false);
+        if (!form.contains(document.activeElement) || options.contains(document.activeElement)) trigger.focus({preventScroll:true});
+      });
+      categoryField.append(trigger, options);
+      applyCategory(category);
+      setOptionsOpen(false);
       const editor = field('나의 문장', quote, counter);
       const toolbar = element('div', 'composer-toolbar');
       toolbar.append(categoryField, counter, submit);
@@ -351,7 +387,9 @@ export function initCommunity({ navigate, shareQuote, onChange }) {
     });
     const screen = view('', kind === 'comments' ? '댓글 신고하기' : '문장 신고하기',
       null, false, reportDialog);
-    const excerpt = element('blockquote', 'report-excerpt', subject.text);
+    const excerpt = element('div', 'report-excerpt');
+    if (subject.author) excerpt.append(element('p', 'report-author', subject.author));
+    excerpt.append(element('blockquote', '', subject.text));
     screen.node.append(excerpt);
     const reason = control('textarea', 'community-reason', { rows: 4 });
     limitText(reason, 400, '신고 사유를 400자 이내로 입력해 주세요.');

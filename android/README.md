@@ -1,4 +1,4 @@
-# 하루한문장 for Android
+# 누군가의 한 문장 for Android
 
 This Android project has its own application ID, `app.haru.quote`, and can be installed alongside MyON Memory. It uses Android SDK 36 and requires Android 8.0 or later. Use JDK 17 or later and the repository’s Gradle wrapper.
 
@@ -17,7 +17,7 @@ For development, run the local server on the host and enter `http://10.0.2.2:800
 
 ## Widget
 
-Add **하루한문장** from the home-screen widget picker. The widget also appears in the lock-screen widget picker on Android devices with a compatible lock-screen host. A host may require unlocking before opening the app.
+Add **누군가의 한 문장** from the home-screen widget picker. The widget also appears in the lock-screen widget picker on Android devices with a compatible lock-screen host. A host may require unlocking before opening the app.
 
 The widget shows the first daily quote for Asia/Seoul and opens that exact quote by ID. It uses a cached daily response when available and otherwise uses the shared bundled selection. When connected, it refreshes from the configured server. Android schedules an inexact alarm for the next midnight in Seoul and supplies periodic updates. Device power management may delay the redraw. Boot, clock changes, and app upgrades reschedule updates.
 
