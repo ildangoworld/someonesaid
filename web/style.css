@@ -1328,3 +1328,12 @@ html:is([data-keyboard-open],[data-native-keyboard-open]) .weekly-post-limit { d
   padding-inline: .55rem;
 }
 .reader-app .centered-account-dialog .dialog-primary { font-weight: 700; }
+
+/* During keyboard dismissal the viewport can stay small until the final resize. */
+.compact-composer.composer-dismissing {
+  opacity: 0;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .compact-composer.composer-dismissing { transition: opacity 80ms ease-out; }
+}
