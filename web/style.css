@@ -1211,7 +1211,6 @@ html:is([data-keyboard-open],[data-native-keyboard-open]) .reader-app .thread-co
 
 .reader-app #saved { min-height: 0; flex: 1; overflow-y: auto; overscroll-behavior: contain; }
 .reader-app #saved-list { display: grid; max-inline-size: 52rem; margin-inline: auto; align-content: start; gap: .75rem; }
-.saved-card-open { width: 100%; display: grid; gap: inherit; padding: 0; }
 .saved-card-remove svg { fill: currentColor; }
 
 .reader-app #write { grid-template-rows: auto minmax(0,1fr) auto auto; }
@@ -1293,3 +1292,39 @@ html:is([data-keyboard-open],[data-native-keyboard-open]) .weekly-post-limit { d
 .reader-app #main[data-screen="saved"] { padding-inline: 1rem; }
 .reader-app #saved-list,.reader-app .activity-list { width: 100%; }
 .reader-app #saved-list { max-inline-size: 50rem; }
+
+.quote-card-link {
+  display: inline;
+  min-height: 0;
+  max-width: 100%;
+  padding: 0;
+  color: inherit;
+  text-align: inherit;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.quote-discussion .discussion-quote { position: relative; padding-top: 2.65rem; }
+.quote-discussion .discussion-quote > .delete-menu { position: absolute; inset: .2rem .5rem auto auto; }
+.reader-app #main:is([data-screen="saved"],[data-screen="my-quotes"],[data-screen="my-comments"]) {
+  padding-bottom: var(--reader-safe-bottom);
+}
+
+#community-dialog.centered-account-dialog,#report-dialog.centered-account-dialog {
+  border-radius: 1rem;
+  box-shadow: 0 .7rem 2rem #0002;
+}
+.centered-account-dialog::backdrop { background: #10182055; backdrop-filter: none; }
+.centered-account-dialog :is(#dialog-content,.report-content) { padding: 1.25rem; }
+.centered-account-dialog :is(.dialog-title,#report-dialog-title) { font-size: 1.15rem; }
+.reader-app .centered-account-dialog .dialog-close { background: none; }
+.reader-app .centered-account-dialog .dialog-field input { background: transparent; border-color: var(--line); }
+.centered-account-dialog .dialog-actions { justify-content: flex-end; gap: .35rem; }
+.reader-app .centered-account-dialog :is(.dialog-primary,.dialog-secondary,.dialog-link) {
+  justify-self: end;
+  width: auto;
+  background: transparent;
+  border: 0;
+  color: var(--ink);
+  padding-inline: .55rem;
+}
+.reader-app .centered-account-dialog .dialog-primary { font-weight: 700; }

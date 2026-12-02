@@ -79,7 +79,22 @@ struct DailyWidgetView: View {
                 .minimumScaleFactor(0.8)
                 .frame(maxWidth: .infinity, alignment: .leading)
         default:
-            VStack(spacing: 2) {
+            ZStack(alignment: .top) {
+                VStack(spacing: 4) {
+                    Text(entry.primary.text)
+                        .font(.system(.headline, design: .serif))
+                        .lineLimit(family == .systemSmall ? 4 : 3)
+                        .minimumScaleFactor(0.8)
+                    if !entry.primary.author.isEmpty {
+                        Text(entry.primary.author)
+                            .font(.caption)
+                            .foregroundStyle(HaruDesign.muted)
+                            .lineLimit(1)
+                    }
+                }
+                .multilineTextAlignment(.center)
+                .padding(.vertical, 15)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
                 HStack {
                     Image("WidgetMark")
                         .resizable()
@@ -96,23 +111,8 @@ struct DailyWidgetView: View {
                         .accessibilityLabel(entry.scrapped ? "보관함에서 빼기" : "문장 스크랩")
                     }
                 }
-                VStack(spacing: 4) {
-                    Text(entry.primary.text)
-                        .font(.system(.headline, design: .serif))
-                        .lineLimit(family == .systemSmall ? 4 : 3)
-                        .minimumScaleFactor(0.8)
-                    if !entry.primary.author.isEmpty {
-                        Text(entry.primary.author)
-                            .font(.caption)
-                            .foregroundStyle(HaruDesign.muted)
-                            .lineLimit(1)
-                    }
-                }
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
             .foregroundStyle(HaruDesign.ink)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .accessibilityElement(children: .combine)
         }
     }
