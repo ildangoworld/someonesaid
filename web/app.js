@@ -1,6 +1,6 @@
 import { initCardTools } from './card-tools.js';
 import { icon } from './icons.js';
-import { initCommunity, quoteCardContent } from './community.js';
+import { initCommunity } from './community.js';
 
 const $ = (selector) => document.querySelector(selector);
 document.querySelectorAll('[data-icon]').forEach((node) => { node.innerHTML = icon(node.dataset.icon); });
@@ -135,12 +135,7 @@ async function paintSaved() {
     const id = ids[i];
     const holder = make('article','weekly-item');
     if (result.status === 'fulfilled') {
-      const open = make('button','saved-card-open');
-      open.type = 'button';
-      open.append(quoteCardContent(result.value));
-      open.onclick = () => community.openDetail(id);
-      holder.append(open,community.savedQuoteActions(result.value));
-      list.append(holder);
+      list.append(community.quoteCard(result.value,'saved-quote'));
       return;
     } else holder.append(make('p','detail-byline',result.reason.status === 404 ? '공개가 종료된 문장이에요.' : '연결 후 다시 열어 주세요.'));
     const actions = make('div','dialog-actions');
@@ -172,13 +167,11 @@ function saveIDs(ids, syncWidget = true) {
       for (const id of ids) if (!previous.includes(id)) notifyWidgetBookmark(id,true);
     }
     paintQuote();
-    if (page === 'saved') {
-      $('#page-title').textContent = `문장 보관함 (${saved.length.toLocaleString('ko-KR')})`;
-      for (const bookmark of $('#saved-list').querySelectorAll('[data-bookmark-id]')) {
-        const selected = saved.includes(bookmark.dataset.bookmarkId);
-        bookmark.setAttribute('aria-pressed',String(selected));
-        bookmark.setAttribute('aria-label',selected ? '보관함에서 빼기' : '문장 스크랩');
-      }
+    if (page === 'saved') $('#page-title').textContent = `문장 보관함 (${saved.length.toLocaleString('ko-KR')})`;
+    for (const bookmark of document.querySelectorAll('[data-bookmark-id]')) {
+      const selected = saved.includes(bookmark.dataset.bookmarkId);
+      bookmark.setAttribute('aria-pressed',String(selected));
+      bookmark.setAttribute('aria-label',selected ? '보관함에서 빼기' : '문장 스크랩');
     }
     return true;
   }

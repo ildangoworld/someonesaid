@@ -73,19 +73,13 @@ struct DailyWidgetView: View {
         case .accessoryInline:
             Text(entry.primary.text)
         case .accessoryRectangular:
-            VStack(alignment: .leading, spacing: 3) {
-                Text(entry.primary.text)
-                    .font(.headline)
-                    .lineLimit(2)
-                if !entry.primary.author.isEmpty {
-                    Text(entry.primary.author)
-                        .font(.caption2)
-                        .lineLimit(1)
-                }
-            }
-            .accessibilityElement(children: .combine)
+            Text(entry.primary.text)
+                .font(.system(size: 14, weight: .semibold))
+                .lineLimit(3)
+                .minimumScaleFactor(0.8)
+                .frame(maxWidth: .infinity, alignment: .leading)
         default:
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(spacing: 2) {
                 HStack {
                     Image("WidgetMark")
                         .resizable()
@@ -102,18 +96,23 @@ struct DailyWidgetView: View {
                         .accessibilityLabel(entry.scrapped ? "보관함에서 빼기" : "문장 스크랩")
                     }
                 }
-                Text(entry.primary.text)
-                    .font(.system(.headline, design: .serif))
-                    .lineLimit(family == .systemSmall ? 4 : 3)
-                if !entry.primary.author.isEmpty {
-                    Text(entry.primary.author)
-                        .font(.caption)
-                        .foregroundStyle(HaruDesign.muted)
-                        .lineLimit(1)
+                VStack(spacing: 4) {
+                    Text(entry.primary.text)
+                        .font(.system(.headline, design: .serif))
+                        .lineLimit(family == .systemSmall ? 4 : 3)
+                        .minimumScaleFactor(0.8)
+                    if !entry.primary.author.isEmpty {
+                        Text(entry.primary.author)
+                            .font(.caption)
+                            .foregroundStyle(HaruDesign.muted)
+                            .lineLimit(1)
+                    }
                 }
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
             .foregroundStyle(HaruDesign.ink)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .accessibilityElement(children: .combine)
         }
     }
