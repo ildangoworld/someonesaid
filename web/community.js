@@ -29,7 +29,7 @@ function button(label, className, action, iconName) {
   return node;
 }
 
-export function quoteCardContent(quote) {
+function quoteCardContent(quote) {
   const content = document.createDocumentFragment();
   const metadata = element('p','detail-byline',[quote.author,quote.category].filter(Boolean).join(' · '));
   if (quote.day) {
@@ -121,7 +121,8 @@ export function initCommunity({ navigate, shareQuote, isSaved, toggleSaved, toas
   }
 
   const reportDialog = document.querySelector('#report-dialog');
-  function view(eyebrow, title, description, fullScreen = false, host = dialog) {
+  function view(eyebrow, title, description, fullScreen = false, host = dialog, centered = false) {
+    host.classList.toggle('centered-account-dialog', centered);
     const overlay = host === reportDialog;
     const container = overlay ? host.querySelector('.report-content') : content;
     if (!overlay) {
@@ -185,7 +186,7 @@ export function initCommunity({ navigate, shareQuote, isSaved, toggleSaved, toas
   }
 
   function openAuth({ after, back, signup = false, name, host = dialog } = {}) {
-    const screen = view('누군가의 한 문장', signup ? '회원가입' : '로그인', null, false, host);
+    const screen = view('누군가의 한 문장', signup ? '회원가입' : '로그인', null, false, host, true);
     const username = control('input', 'community-name', { type: 'text', autocomplete: 'username', autocapitalize: 'none', spellcheck: false, value: name ?? (signup ? '' : rememberedName()) });
     const password = control('input', 'community-password', { type: 'password', autocomplete: signup ? 'new-password' : 'current-password' });
     limitText(username, 24, '아이디를 24자 이내로 입력해 주세요.');
@@ -288,10 +289,17 @@ export function initCommunity({ navigate, shareQuote, isSaved, toggleSaved, toas
       trigger.id = 'community-category';
       trigger.setAttribute('aria-haspopup','dialog');
       trigger.setAttribute('aria-expanded','false');
-      // Keep the empty composer expanded until the button's click opens the picker.
-      trigger.addEventListener('pointerdown', (event) => {
-        if (event.isPrimary && event.button === 0 && document.activeElement === quote) event.preventDefault();
-      });
+      function preserveInputOnTouch(control, activate) {
+        control.addEventListener('pointerdown', event => {
+          if (event.isPrimary && document.activeElement === quote) event.preventDefault();
+        });
+        control.addEventListener('touchend', event => {
+          if (event.changedTouches.length !== 1 || document.activeElement !== quote) return;
+          event.preventDefault();
+          activate();
+        }, {passive:false});
+      }
+      preserveInputOnTouch(trigger, openCategories);
       function applyCategory(value) {
         category = value;
         form.dataset.categoryValue = value;
@@ -300,39 +308,49 @@ export function initCommunity({ navigate, shareQuote, isSaved, toggleSaved, toas
         trigger.setAttribute('aria-label', '카테고리 · ' + value);
       }
       function openCategories() {
+        if (composer.querySelector('.category-picker')) return;
         trigger.setAttribute('aria-expanded','true');
         const picker = element('div','category-picker');
-        picker.setAttribute('popover','auto');
         picker.setAttribute('role','dialog');
         picker.setAttribute('aria-label','카테고리');
-        picker.addEventListener('pointerdown',event => {
-          if (event.isPrimary && document.activeElement === quote) event.preventDefault();
-        });
         const panel = element('div','category-picker-panel');
-        const close = button('','round',() => picker.hidePopover(),'x');
+        function dismiss() {
+          quote.removeEventListener('keydown', escape);
+          trigger.setAttribute('aria-expanded','false');
+          picker.remove();
+        }
+        const close = button('','round',dismiss,'x');
         close.setAttribute('aria-label','카테고리 닫기');
+        preserveInputOnTouch(close,dismiss);
         panel.append(element('h2','','카테고리'),close);
         picker.append(panel);
-        picker.addEventListener('click',event => { if (event.target === picker) picker.hidePopover(); });
-        picker.addEventListener('toggle',event => {
-          if (event.newState === 'closed') {
-            trigger.setAttribute('aria-expanded','false');
-            picker.remove();
-          }
+        picker.addEventListener('click',event => { if (event.target === picker) dismiss(); });
+        picker.addEventListener('pointerdown',event => {
+          if (event.target === picker && document.activeElement === quote) event.preventDefault();
         });
+        function escape(event) {
+          if (event.key !== 'Escape') return;
+          event.preventDefault();
+          dismiss();
+          quote.focus({preventScroll:true});
+        }
+        picker.addEventListener('keydown', escape);
+        quote.addEventListener('keydown', escape);
         const options = element('div','category-dialog-grid');
         for (const value of choices) {
-          const option = button(value,'category-option',() => {
+          const select = () => {
             applyCategory(value);
-            picker.hidePopover();
+            dismiss();
             quote.focus({preventScroll:true});
-          });
+          };
+          const option = button(value,'category-option',select);
+          preserveInputOnTouch(option,select);
           option.setAttribute('aria-pressed',String(value===category));
           options.append(option);
         }
         panel.append(options);
-        form.append(picker);
-        picker.showPopover();
+        composer.append(picker);
+        if (document.activeElement !== quote) close.focus({preventScroll:true});
       }
       categoryField.append(trigger);
       applyCategory(category);
@@ -356,21 +374,7 @@ export function initCommunity({ navigate, shareQuote, isSaved, toggleSaved, toas
       list.replaceChildren();
       if (!data.quotes.length) list.append(element('p','dialog-hint','표시할 문장이 없어요.'));
       for (const quote of data.quotes) {
-        const item = element('article','weekly-item');
-        const actions = element('div','dialog-actions');
-        const comments = button(String(quote.comments),'vote-button',() => openDetail(quote.id),'message');
-        comments.setAttribute('aria-label',`댓글 ${quote.comments}개`);
-        const vote = async (value) => {
-          if (!user) return openAuth({after: () => { dialog.close(); openBoard(); }});
-          await busy({node:item,error,active},async () => {
-            const result = await request(`/quotes/${encodeURIComponent(quote.id)}/vote`,'POST',
-              {value:quote.vote === value ? 0 : value});
-            Object.assign(quote,result);
-            if (active()) await openBoard({preserveDraft:true});
-          });
-        };
-        actions.append(voteButtons(quote,'quote',vote),comments);
-        item.append(quoteCardContent(quote),actions);
+        const item = quoteCard(quote,'weekly');
         list.append(item);
       }
     } catch (reason) {
@@ -397,16 +401,32 @@ export function initCommunity({ navigate, shareQuote, isSaved, toggleSaved, toas
   }
 
   function keepComposerExpanded(editor, form) {
-    editor.addEventListener('focus', () => form.classList.add('composer-editing'));
+    const root = document.documentElement;
+    let observer;
+    function availableHeight() {
+      const native = parseFloat(root.style.getPropertyValue('--native-composer-height'));
+      const visual = window.visualViewport?.height ?? window.innerHeight;
+      return Math.min(visual, native || Infinity);
+    }
+    editor.addEventListener('focus', () => {
+      observer?.disconnect();
+      form.classList.add('composer-editing');
+    });
     editor.addEventListener('blur', () => {
+      const initialHeight = availableHeight();
       function settle() {
-        if (document.activeElement === editor || !document.documentElement.matches('[data-keyboard-open],[data-native-keyboard-open]')) {
+        if (!form.isConnected || document.activeElement === editor) {
           observer.disconnect();
-          if (document.activeElement !== editor) form.classList.remove('composer-editing');
+          return;
+        }
+        const keyboardOpen = root.matches('[data-keyboard-open],[data-native-keyboard-open]');
+        if (!keyboardOpen || availableHeight() > initialHeight + 12) {
+          observer.disconnect();
+          form.classList.remove('composer-editing');
         }
       }
-      const observer = new MutationObserver(settle);
-      observer.observe(document.documentElement,{attributeFilter:['data-keyboard-open','data-native-keyboard-open']});
+      observer = new MutationObserver(settle);
+      observer.observe(root,{attributeFilter:['style','data-keyboard-open','data-native-keyboard-open']});
       settle();
     });
   }
@@ -429,17 +449,15 @@ export function initCommunity({ navigate, shareQuote, isSaved, toggleSaved, toas
     bookmark.dataset.bookmarkId = quote.id;
     const share = button('', 'round discussion-action', () => shareQuote(quote), 'share');
     share.setAttribute('aria-label','문장 공유');
-    const report = button('', 'round discussion-action', () => openReport(quote, discussion), 'flag');
-    report.setAttribute('aria-label','신고');
-    return [bookmark,share,report];
+    return {bookmark,share};
   }
 
-  function savedQuoteActions(quote) {
+  function quoteCard(quote, prefix, detail = () => openDetail(quote.id)) {
     const actions = element('div','dialog-actions quote-reactions');
     const submitVote = async value => {
       const tally = await request('/quotes/'+encodeURIComponent(quote.id)+'/vote','POST',{value:quote.vote === value ? 0 : value});
       Object.assign(quote,tally);
-      actions.firstElementChild.replaceWith(voteButtons(quote,'quote',activate,'saved-quote'));
+      actions.firstElementChild.replaceWith(voteButtons(quote,'quote',activate,prefix));
     };
     const activate = async value => {
       if (!user) return openAuth({after:async () => {
@@ -451,8 +469,15 @@ export function initCommunity({ navigate, shareQuote, isSaved, toggleSaved, toas
       try { await submitVote(value); } catch (error) { toast(error.message); }
       finally { actions.removeAttribute('aria-busy'); }
     };
-    actions.append(voteButtons(quote,'quote',activate,'saved-quote'),...quoteUtilities(quote));
-    return actions;
+    const count = Array.isArray(quote.comments) ? quote.comments.length : quote.comments ?? 0;
+    const comments = button(String(count),'vote-button',detail,'message');
+    comments.setAttribute('aria-label',`댓글 ${count}개`);
+    actions.append(voteButtons(quote,'quote',activate,prefix),quoteUtilities(quote).bookmark,comments);
+    const card = element('article','weekly-item');
+    const open = button('','saved-card-open',detail);
+    open.replaceChildren(quoteCardContent(quote));
+    card.append(open,actions);
+    return card;
   }
 
   function showDiscussionToast(node, message) {
@@ -552,15 +577,16 @@ export function initCommunity({ navigate, shareQuote, isSaved, toggleSaved, toas
     if (failure) screen.error.textContent = failure;
     if (notice) showDiscussionToast(screen.node, notice);
     const quoteActions = element('div', 'dialog-actions quote-reactions');
+    const utilities = quoteUtilities(quote,screen);
     quoteActions.append(
       voteButtons(quote, 'quote', (...args) => vote(quote, 'quote', ...args)),
-      ...quoteUtilities(quote, screen),
+      utilities.bookmark,utilities.share,
     );
-    if (quote.owned) quoteActions.append(deletionMenu('quotes',quote.id,() => {
+    quoteActions.append(deletionMenu('quotes',quote.id,quote.owned ? () => {
       dialog.close();
       refreshActivityIfOpen();
       toast('문장을 삭제했어요.');
-    }));
+    } : null,() => openReport(quote,screen)));
     if (fromAdmin) quoteActions.append(button('신고 관리로 돌아가기', 'dialog-link', openAdmin, 'arrow-left'));
     const card = element('div', 'discussion-quote');
     card.append(element('blockquote', 'detail-quote', quote.text));
@@ -616,10 +642,8 @@ export function initCommunity({ navigate, shareQuote, isSaved, toggleSaved, toas
           byline.append(time);
         }
         const actions = element('div', 'comment-actions');
-        const reportComment = button('', 'round discussion-action', () => openReport(comment, screen, 'comments'), 'flag');
-        reportComment.setAttribute('aria-label', '댓글 신고');
-        actions.append(voteButtons(comment, 'comment', (...args) => vote(comment, 'comment', ...args)), reportComment);
-        if (comment.owned) actions.append(deletionMenu('comments',comment.id,() => {
+        actions.append(voteButtons(comment, 'comment', (...args) => vote(comment, 'comment', ...args)));
+        actions.append(deletionMenu('comments',comment.id,comment.owned ? () => {
           comments.splice(comments.indexOf(comment),1);
           if (activity?.commentId === comment.id) {
             dialog.close();
@@ -631,7 +655,7 @@ export function initCommunity({ navigate, shareQuote, isSaved, toggleSaved, toas
           renderComments();
           showDiscussionToast(screen.node,'댓글을 삭제했어요.');
           refreshActivityIfOpen();
-        }));
+        } : null,() => openReport(comment,screen,'comments')));
         card.append(byline, element('p', 'comment-text', comment.text), actions);
         list.append(card);
       }
@@ -679,12 +703,12 @@ export function initCommunity({ navigate, shareQuote, isSaved, toggleSaved, toas
     else if (activity?.commentId) document.getElementById('comment-' + activity.commentId)?.scrollIntoView({block:'nearest'});
   }
 
-  function deletionMenu(kind, id, after) {
+  function deletionMenu(kind, id, after, report) {
     const menu = element('details','delete-menu');
     const trigger = element('summary');
     trigger.setAttribute('aria-label','글 관리');
     trigger.innerHTML = icon('more',20);
-    const remove = button('삭제','delete-option',() => {
+    const remove = button('삭제하기','delete-option',() => {
       menu.open = false;
       const noun = kind === 'quotes' ? '문장' : '댓글';
       const screen = view('',noun+'을 삭제할까요?',null,false,reportDialog);
@@ -701,7 +725,13 @@ export function initCommunity({ navigate, shareQuote, isSaved, toggleSaved, toas
       form.append(actions);
       screen.node.append(form);
     });
-    menu.append(trigger,remove);
+    const options = element('div','post-menu-options');
+    if (report) options.append(button('신고하기','post-report-option',() => {
+      menu.open = false;
+      report();
+    }));
+    if (after) options.append(remove);
+    menu.append(trigger,options);
     return menu;
   }
 
@@ -736,7 +766,7 @@ export function initCommunity({ navigate, shareQuote, isSaved, toggleSaved, toas
       const list = element('div','activity-list');
       tabs.setAttribute('role','group');
       tabs.setAttribute('aria-label','활동 정렬');
-      for (const [key,label] of [['latest','최신순'],['popular','인기순']]) {
+      for (const [key,label] of [['latest','최신순'],['popular','공감순']]) {
         const option = button(label,'',() => { activityOrder[screen] = key; draw(); });
         option.dataset.order = key;
         tabs.append(option);
@@ -751,7 +781,14 @@ export function initCommunity({ navigate, shareQuote, isSaved, toggleSaved, toas
         list.replaceChildren();
         if (!entries.length) list.append(element('p','dialog-hint',submissions ? '아직 올린 문장이 없어요.' : '아직 쓴 댓글이 없어요.'));
         for (const entry of ordered) {
-          const card = element('article','activity-row');
+          const detail = () => openDetail(submissions ? entry.id : entry.quoteId,{
+            activity:{title,commentId:submissions ? null : entry.id},
+          });
+          if (submissions && !entry.hidden) {
+            list.append(quoteCard(entry,'activity',detail));
+            continue;
+          }
+          const card = element('article','activity-row weekly-item');
           const body = element('div','activity-body');
           const metadata = entry.day || entry.createdAt?.slice(0,10);
           if (metadata) {
@@ -781,7 +818,7 @@ export function initCommunity({ navigate, shareQuote, isSaved, toggleSaved, toas
             detail.replaceChildren(body);
             card.append(detail);
           }
-          card.append(deletionMenu(submissions ? 'quotes' : 'comments',entry.id,() => {
+          if (entry.hidden) card.append(deletionMenu(submissions ? 'quotes' : 'comments',entry.id,() => {
             loadActivity(screen);
             toast(submissions ? '문장을 삭제했어요.' : '댓글을 삭제했어요.');
           }));
@@ -798,7 +835,7 @@ export function initCommunity({ navigate, shareQuote, isSaved, toggleSaved, toas
   function renderAccount() {
     const menu = document.querySelector('#account-menu');
     const footer = document.querySelector('#account-footer');
-    document.querySelector('#profile-name').textContent = user?.name || '';
+    document.querySelector('#profile-name').textContent = user ? `${user.name} (${user.loginId ?? user.name})` : '';
     const row = (label, handler) => {
       const item = button(label,'profile-row',handler);
       const arrow = element('i');
@@ -833,7 +870,7 @@ export function initCommunity({ navigate, shareQuote, isSaved, toggleSaved, toas
   }
 
   function editAccount(passwordChange) {
-    const screen = view('',passwordChange ? '비밀번호 변경' : '닉네임 변경');
+    const screen = view('',passwordChange ? '비밀번호 변경' : '닉네임 변경', null, false, dialog, true);
     screen.node.dataset.dismissOnBackdrop = '';
     const nickname = control('input','edit-nickname',{value:user.name, autocomplete:'nickname'});
     const current = control('input','current-password',{type:'password',autocomplete:'current-password'});
@@ -932,5 +969,5 @@ export function initCommunity({ navigate, shareQuote, isSaved, toggleSaved, toas
     if (userVersion === 1) setUser(null);
   });
 
-  return { openDetail, savedQuoteActions, openAuth, openBoard, openAccount, openAdmin, refreshUser, renderAccount, loadActivity };
+  return { openDetail, quoteCard, openAuth, openBoard, openAccount, openAdmin, refreshUser, renderAccount, loadActivity };
 }
