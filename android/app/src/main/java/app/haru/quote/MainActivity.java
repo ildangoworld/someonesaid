@@ -104,8 +104,10 @@ public final class MainActivity extends ComponentActivity {
         if (address == null || !sameOrigin(store.server(),Uri.parse(address))) return;
         for (String id : DailyWidget.pendingScraps(this)) {
             if (!Quotes.validId(id)) continue;
-            browser.evaluateJavascript("window.haruSaveFromWidget?.('" + id + "')", result -> {
-                if ("true".equals(result)) DailyWidget.consumeScrap(this,id);
+            boolean bookmarked = DailyWidget.isBookmarked(this,id);
+            String fallback = bookmarked ? "window.haruSaveFromWidget?.('" + id + "')" : "false";
+            browser.evaluateJavascript("window.haruSetWidgetBookmark?.('" + id + "'," + bookmarked + ") ?? " + fallback, result -> {
+                if ("true".equals(result)) DailyWidget.consumeScrap(this,id,bookmarked);
             });
         }
     }

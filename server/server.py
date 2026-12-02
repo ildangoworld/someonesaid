@@ -528,7 +528,9 @@ class Handler(BaseHTTPRequestHandler):
 
     @staticmethod
     def submit_quote(db, user, body):
-        text = normalized(body.get('text'), 48, '문장을 한 줄로 1~48자 입력해 주세요.', single_line=True)
+        text = normalized(body.get('text'), 48, '문장을 1~48자로 입력해 주세요.')
+        if text.count('\n') > 2:
+            raise APIError(400, '문장은 세 줄까지 입력할 수 있어요.')
         validate_quote_text(text)
         category = body.get('category', '명언')
         if not isinstance(category, str) or category not in CATEGORIES:

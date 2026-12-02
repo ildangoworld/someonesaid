@@ -124,8 +124,8 @@ class CommunityTest(unittest.TestCase):
         cookie = self.signup('독자')
         initial = self.request('GET', '/api/daily')[1]
         self.assertEqual(self.request('POST', '/api/quotes', {'text': 'a' * 49, 'category': '용기'}, cookie)[0], 400)
-        self.assertEqual(self.request('POST', '/api/quotes', {'text': 'a\n', 'category': '용기'}, cookie)[0], 400)
-        payload = {'text': 'e\u0301' * 48, 'category': '용기'}
+        self.assertEqual(self.request('POST', '/api/quotes', {'text': '\n', 'category': '용기'}, cookie)[0], 400)
+        payload = {'text': 'e\u0301' * 23 + '\n' + 'e\u0301' * 24, 'category': '용기'}
         with ThreadPoolExecutor(2) as pool:
             responses = list(pool.map(lambda _: self.request('POST', '/api/quotes', payload, cookie), range(2)))
         self.assertEqual(sorted(response[0] for response in responses), [200, 409])
@@ -136,7 +136,7 @@ class CommunityTest(unittest.TestCase):
         daily = self.request('GET', '/api/daily')[1]['quotes']
         self.assertEqual(len(daily), 3)
         self.assertEqual(daily[0]['id'], quote_id)
-        self.assertEqual(daily[0]['text'], 'é' * 48)
+        self.assertEqual(daily[0]['text'], 'é' * 23 + '\n' + 'é' * 24)
 
     def test_weekly_feature_appears_once_in_following_week(self):
         cookie = self.signup('작성자')

@@ -29,7 +29,7 @@ public final class DailyWidget extends AppWidgetProvider {
         if (SCRAP.equals(action) && intent.getData() != null) {
             String id = intent.getData().getLastPathSegment();
             if (Quotes.validId(id)) {
-                saveScrap(context,id);
+                toggleScrap(context,id);
                 update(context);
             }
             return;
@@ -92,18 +92,24 @@ public final class DailyWidget extends AppWidgetProvider {
                 .getStringSet("pending",java.util.Collections.emptySet()));
     }
 
-    static synchronized void consumeScrap(Context context,String id) {
+    static synchronized boolean isBookmarked(Context context, String id) {
+        return context.getSharedPreferences("widget_scraps",Context.MODE_PRIVATE)
+                .getStringSet("history",java.util.Collections.emptySet()).contains(id);
+    }
+
+    static synchronized void consumeScrap(Context context,String id,boolean bookmarked) {
+        if (isBookmarked(context,id) != bookmarked) return;
         Set<String> pending = pendingScraps(context);
         pending.remove(id);
         context.getSharedPreferences("widget_scraps",Context.MODE_PRIVATE).edit().putStringSet("pending",pending).apply();
     }
 
-    private static synchronized void saveScrap(Context context,String id) {
+    private static synchronized void toggleScrap(Context context,String id) {
         Set<String> pending = pendingScraps(context);
         pending.add(id);
         Set<String> history = new HashSet<>(context.getSharedPreferences("widget_scraps",Context.MODE_PRIVATE)
                 .getStringSet("history",java.util.Collections.emptySet()));
-        history.add(id);
+        if (!history.remove(id)) history.add(id);
         context.getSharedPreferences("widget_scraps",Context.MODE_PRIVATE).edit()
                 .putStringSet("pending",pending).putStringSet("history",history).apply();
     }

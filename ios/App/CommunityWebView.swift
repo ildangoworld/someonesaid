@@ -212,9 +212,13 @@ struct CommunityWebView: UIViewRepresentable {
             guard let documentURL = browser.url, ServerAddress.contains(documentURL, origin: origin) else { return }
             let scraps = DailyQuotes.defaults.stringArray(forKey: HaruWidgetIdentity.pendingScraps) ?? []
             for id in scraps where id.range(of: "^[A-Za-z0-9_-]{1,100}$", options: .regularExpression) != nil {
-                browser.evaluateJavaScript("window.haruSaveFromWidget?.('\(id)')") { result, _ in
+                let bookmarked = (DailyQuotes.defaults.stringArray(forKey: HaruWidgetIdentity.scrapHistory) ?? []).contains(id)
+                let fallback = bookmarked ? "window.haruSaveFromWidget?.('\(id)')" : "false"
+                browser.evaluateJavaScript("window.haruSetWidgetBookmark?.('\(id)', \(bookmarked)) ?? \(fallback)") { result, _ in
                     guard result as? Bool == true else { return }
                     let defaults = DailyQuotes.defaults
+                    let history = defaults.stringArray(forKey: HaruWidgetIdentity.scrapHistory) ?? []
+                    guard history.contains(id) == bookmarked else { return }
                     let current = defaults.stringArray(forKey: HaruWidgetIdentity.pendingScraps) ?? []
                     defaults.set(current.filter { $0 != id }, forKey: HaruWidgetIdentity.pendingScraps)
                 }
