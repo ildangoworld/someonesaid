@@ -139,14 +139,17 @@ async function paintSaved() {
       open.type = 'button';
       open.append(quoteCardContent(result.value));
       open.onclick = () => community.openDetail(id);
-      holder.append(open);
+      holder.append(open,community.savedQuoteActions(result.value));
+      list.append(holder);
+      return;
     } else holder.append(make('p','detail-byline',result.reason.status === 404 ? '공개가 종료된 문장이에요.' : '연결 후 다시 열어 주세요.'));
     const actions = make('div','dialog-actions');
     const remove = make('button','vote-button saved-card-remove');
     remove.type = 'button';
     remove.setAttribute('aria-label','보관함에서 빼기');
     remove.append(glyph('bookmark',16));
-    remove.onclick = () => saveIDs(saved.filter((value) => value !== id));
+    remove.dataset.bookmarkId = id;
+    remove.onclick = () => toggleSaved(id);
     actions.append(remove);
     holder.append(actions);
     list.append(holder);
@@ -169,7 +172,14 @@ function saveIDs(ids, syncWidget = true) {
       for (const id of ids) if (!previous.includes(id)) notifyWidgetBookmark(id,true);
     }
     paintQuote();
-    if (page === 'saved') paintSaved();
+    if (page === 'saved') {
+      $('#page-title').textContent = `문장 보관함 (${saved.length.toLocaleString('ko-KR')})`;
+      for (const bookmark of $('#saved-list').querySelectorAll('[data-bookmark-id]')) {
+        const selected = saved.includes(bookmark.dataset.bookmarkId);
+        bookmark.setAttribute('aria-pressed',String(selected));
+        bookmark.setAttribute('aria-label',selected ? '보관함에서 빼기' : '문장 스크랩');
+      }
+    }
     return true;
   }
   catch { $('#page-status').textContent = '이 기기에 저장할 수 없어요. 브라우저 저장 공간을 확인해 주세요.'; return false; }
@@ -308,14 +318,15 @@ document.addEventListener('touchcancel', () => { touchStart = null; });
 function toggleSaved(id, notify = true) {
   const included = saved.includes(id);
   if (!saveIDs(included ? saved.filter(item => item !== id) : [id,...saved])) return null;
-  if (notify) showToast(included ? '보관함에서 뺐어요.' : '보관함에 담았어요.');
+  if (notify) showToast(included ? page === 'saved' ? '보관함에서 뺐어요. 다시 열면 목록에서 사라져요.' : '보관함에서 뺐어요.' : '보관함에 담았어요.');
   return !included;
 }
-window.haruSaveFromWidget = id => {
-  if (!/^[\w-]{1,100}$/.test(id)) return false;
-  if (!saved.includes(id)) return saveIDs([id,...saved],false);
+window.haruSetWidgetBookmark = (id, bookmarked) => {
+  if (!/^[\w-]{1,100}$/.test(id) || typeof bookmarked !== 'boolean') return false;
+  if (saved.includes(id) !== bookmarked) return saveIDs(bookmarked ? [id,...saved] : saved.filter(item => item !== id),false);
   return true;
 };
+window.haruSaveFromWidget = id => window.haruSetWidgetBookmark(id,true);
 $('#save').onclick = () => { if (quotes[index]) toggleSaved(quotes[index].id); };
 for (const dialog of [$('#reader-options'),$('#report-dialog'),$('#community-dialog')]) {
   dialog.addEventListener('click', (event) => {
@@ -329,7 +340,6 @@ for (const dialog of [$('#reader-options'),$('#report-dialog'),$('#community-dia
 $('#community-dialog').addEventListener('close', () => {
   if (/^\/q\//.test(location.pathname)) history.replaceState(history.state,'','/' + location.hash);
   loadDaily();
-  if (page === 'saved') paintSaved();
   if (page === 'write') community.openBoard();
 });
 document.addEventListener('visibilitychange', () => {

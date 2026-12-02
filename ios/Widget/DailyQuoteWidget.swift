@@ -99,7 +99,7 @@ struct DailyWidgetView: View {
                                 .frame(minWidth: 32, minHeight: 30)
                         }
                         .buttonStyle(.plain)
-                        .accessibilityLabel(entry.scrapped ? "보관한 문장" : "문장 스크랩")
+                        .accessibilityLabel(entry.scrapped ? "보관함에서 빼기" : "문장 스크랩")
                     }
                 }
                 Text(entry.primary.text)
@@ -130,10 +130,11 @@ struct ScrapQuoteIntent: AppIntent {
     func perform() async throws -> some IntentResult {
         guard id.range(of: "^[A-Za-z0-9_-]{1,100}$", options: .regularExpression) != nil else { return .result() }
         let defaults = DailyQuotes.defaults
-        for key in [HaruWidgetIdentity.pendingScraps, HaruWidgetIdentity.scrapHistory] {
-            let existing = defaults.stringArray(forKey: key) ?? []
-            if !existing.contains(id) { defaults.set([id] + existing, forKey: key) }
-        }
+        let history = defaults.stringArray(forKey: HaruWidgetIdentity.scrapHistory) ?? []
+        let updated = history.contains(id) ? history.filter { $0 != id } : [id] + history
+        defaults.set(updated, forKey: HaruWidgetIdentity.scrapHistory)
+        let pending = defaults.stringArray(forKey: HaruWidgetIdentity.pendingScraps) ?? []
+        if !pending.contains(id) { defaults.set([id] + pending, forKey: HaruWidgetIdentity.pendingScraps) }
         WidgetCenter.shared.reloadTimelines(ofKind: HaruWidgetIdentity.kind)
         return .result()
     }

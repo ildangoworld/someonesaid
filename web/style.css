@@ -590,9 +590,9 @@ html:has(.reader-app), .reader-app {
   grid-column: 1 / -1;
 }
 .compact-composer .composer-meta { color: var(--muted); font-size: .875rem; }
-.compact-composer:not(:focus-within):not(:has(input:not(:placeholder-shown),textarea:not(:placeholder-shown))) .composer-meta,
-.compact-composer:not(:focus-within):not(:has(input:not(:placeholder-shown),textarea:not(:placeholder-shown))) .composer-options,
-.compact-composer:not(:focus-within):not(:has(input:not(:placeholder-shown),textarea:not(:placeholder-shown))) .dialog-hint {
+.compact-composer:not(:focus-within,.composer-editing):not(:has(input:not(:placeholder-shown),textarea:not(:placeholder-shown))) .composer-meta,
+.compact-composer:not(:focus-within,.composer-editing):not(:has(input:not(:placeholder-shown),textarea:not(:placeholder-shown))) .composer-options,
+.compact-composer:not(:focus-within,.composer-editing):not(:has(input:not(:placeholder-shown),textarea:not(:placeholder-shown))) .dialog-hint {
   display: none;
 }
 .compact-composer label:not(.composer-options) > span:first-child {
@@ -602,7 +602,7 @@ html:has(.reader-app), .reader-app {
   overflow: hidden;
   clip-path: inset(50%);
 }
-.compact-composer:not(:focus-within) textarea:placeholder-shown { height: 44px; min-height: 44px; resize: none; }
+.compact-composer:not(:focus-within,.composer-editing) textarea:placeholder-shown { height: 44px; min-height: 44px; resize: none; }
 @media (prefers-color-scheme: dark) {
   .reader-app {
     color-scheme: dark;
@@ -791,14 +791,14 @@ html:has(.reader-app), .reader-app {
   align-items: center;
   margin-inline-end: auto;
 }
-.reader-app :is(.thread-composer,#weekly-composer .compact-composer):is(:focus-within,:has(input:not(:placeholder-shown),textarea:not(:placeholder-shown),.category-trigger[aria-expanded="true"])) {
+.reader-app :is(.thread-composer,#weekly-composer .compact-composer):is(:focus-within,.composer-editing,:has(input:not(:placeholder-shown),textarea:not(:placeholder-shown),.category-trigger[aria-expanded="true"])) {
   grid-template-columns: minmax(0,1fr);
   border: 1px solid var(--line);
   border-radius: 1.35rem;
   padding: .6rem .75rem;
   margin-block-end: .5rem;
 }
-.reader-app :is(.thread-composer,#weekly-composer .compact-composer):is(:focus-within,:has(input:not(:placeholder-shown),textarea:not(:placeholder-shown),.category-trigger[aria-expanded="true"])) :is(input,textarea) {
+.reader-app :is(.thread-composer,#weekly-composer .compact-composer):is(:focus-within,.composer-editing,:has(input:not(:placeholder-shown),textarea:not(:placeholder-shown),.category-trigger[aria-expanded="true"])) :is(input,textarea) {
   padding-inline: 0;
   background: transparent;
   border: 0;
@@ -869,7 +869,7 @@ html:has(.reader-app), .reader-app {
 .comment-actions { display: flex; justify-content: space-between; align-items: center; }
 .comment-actions .detail-votes { gap: .15rem; }
 .reader-app .quote-discussion :is(.thread-composer,.comment-login) { margin-inline: .75rem; }
-.reader-app :is(.thread-composer,#weekly-composer .compact-composer):is(:focus-within,:has(input:not(:placeholder-shown),textarea:not(:placeholder-shown),.category-trigger[aria-expanded="true"])) {
+.reader-app :is(.thread-composer,#weekly-composer .compact-composer):is(:focus-within,.composer-editing,:has(input:not(:placeholder-shown),textarea:not(:placeholder-shown),.category-trigger[aria-expanded="true"])) {
   background: var(--surface);
   padding: .35rem .65rem;
   gap: .1rem;
@@ -980,8 +980,8 @@ html:has(.reader-app), .reader-app {
 }
 
 .reader-app :is(.thread-composer,#weekly-composer .compact-composer) { gap: .1rem; }
-.reader-app :is(.thread-composer,#weekly-composer .compact-composer):not(:focus-within):not(:has(:is(input,textarea):not(:placeholder-shown),.category-trigger[aria-expanded="true"])) .composer-category { display: none; }
-.reader-app :is(.thread-composer,#weekly-composer .compact-composer):not(:focus-within):not(:has(:is(input,textarea):not(:placeholder-shown),.category-trigger[aria-expanded="true"])) :is(input,textarea) {
+.reader-app :is(.thread-composer,#weekly-composer .compact-composer):not(:focus-within,.composer-editing):not(:has(:is(input,textarea):not(:placeholder-shown),.category-trigger[aria-expanded="true"])) .composer-category { display: none; }
+.reader-app :is(.thread-composer,#weekly-composer .compact-composer):not(:focus-within,.composer-editing):not(:has(:is(input,textarea):not(:placeholder-shown),.category-trigger[aria-expanded="true"])) :is(input,textarea) {
   box-sizing: border-box;
   height: 40px;
   min-height: 40px;
@@ -1218,3 +1218,45 @@ html:is([data-keyboard-open],[data-native-keyboard-open]) .reader-app .thread-co
 .reader-app #saved-list { display: grid; max-inline-size: 52rem; margin-inline: auto; align-content: start; gap: .75rem; }
 .saved-card-open { width: 100%; display: grid; gap: inherit; padding: 0; }
 .saved-card-remove svg { fill: currentColor; }
+
+.reader-app #write { grid-template-rows: auto minmax(0,1fr) auto auto; }
+.weekly-post-limit { padding: .25rem 1rem; font-size: .75rem; color: var(--muted); text-align: center; }
+.reader-app :is(#quote,.detail-quote,.activity-text) { white-space: pre-line; }
+#community-quote { resize: none; field-sizing: content; max-height: calc(3lh + 1rem); }
+html:is([data-keyboard-open],[data-native-keyboard-open]) #community-dialog.quote-discussion::backdrop {
+  background: var(--surface);
+  backdrop-filter: none;
+}
+html:is([data-keyboard-open],[data-native-keyboard-open]) .reader-app :is(#weekly-composer,.thread-composer) {
+  background: transparent;
+}
+html:is([data-keyboard-open],[data-native-keyboard-open]) .reader-app :is(.thread-composer,#weekly-composer .compact-composer).composer-editing {
+  background: color-mix(in srgb,var(--surface) 90%,transparent);
+  backdrop-filter: blur(8px);
+  padding-bottom: .15rem;
+}
+.reader-app :is(.thread-composer,#weekly-composer .compact-composer).composer-editing .composer-toolbar { margin-top: .5rem; }
+.category-picker:popover-open {
+  position: fixed;
+  inset: var(--discussion-viewport-top,0px) 0 auto;
+  width: 100%;
+  height: min(var(--visual-composer-height,100dvh),calc(var(--native-composer-height,100dvh) - var(--discussion-viewport-top,0px)));
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: .75rem;
+  border: 0;
+  background: #10182055;
+  color: var(--ink);
+  display: grid;
+  place-items: center;
+}
+.category-picker-panel {
+  position: relative;
+  width: min(100%,28rem);
+  padding: 1rem;
+  border-radius: 1rem;
+  background: var(--surface);
+}
+.category-picker-panel h2 { margin-bottom: .6rem; }
+.category-picker-panel .round { position: absolute; inset: .25rem .4rem auto auto; }

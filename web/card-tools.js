@@ -66,7 +66,7 @@ async function renderCard(quote,theme) {
   context.textBaseline = 'middle';
   const family = getComputedStyle(document.documentElement).getPropertyValue('--reading-font');
   context.font = '500 68px '+family;
-  const lines = linesFor(context,quote.text,840);
+  const lines = quote.text.split(/\r?\n/).flatMap(line => line.trim() ? linesFor(context,line,840) : ['']);
   const start = 640-(lines.length-1)*51;
   lines.forEach((line,i) => context.fillText(line,540,start+i*102));
   context.font = '500 51px '+family;

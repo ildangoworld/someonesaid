@@ -383,7 +383,8 @@ async function handle(request, env, url) {
     }
     if (path === '/api/admin/manage') { requireAdmin(); return json(await db.manage(body)); }
     if (path === '/api/quotes') {
-      const text = clean(body.text,48,'문장을 한 줄로 1~48자 입력해 주세요.',true);
+      const text = clean(body.text,48,'문장을 1~48자로 입력해 주세요.');
+      if (text.split('\n').length > 3) fail(400,'문장은 세 줄까지 입력할 수 있어요.');
       validateQuoteText(text);
       const id = random();
       const result = await db.run('INSERT OR IGNORE INTO quotes(id,text,author,category,user_id,day) VALUES(?,?,?,?,?,?)',id,text,user.name,db.category(body.category ?? '명언'),user.id,kst());
