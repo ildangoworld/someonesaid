@@ -10,7 +10,7 @@ struct QuoteEntry: TimelineEntry {
     init(date: Date, primary: Quote) {
         self.date = date
         self.primary = primary
-        scrapped = (DailyQuotes.defaults.stringArray(forKey: ScrapQuoteIntent.historyKey) ?? []).contains(primary.id)
+        scrapped = (DailyQuotes.defaults.stringArray(forKey: HaruWidgetIdentity.scrapHistory) ?? []).contains(primary.id)
     }
 
     init(date: Date, server: URL?) {
@@ -121,7 +121,6 @@ struct DailyWidgetView: View {
 
 struct ScrapQuoteIntent: AppIntent {
     static let title: LocalizedStringResource = "문장 스크랩"
-    static let historyKey = "haru.widget.scrap-history"
 
     @Parameter(title: "문장") var id: String
 
@@ -131,7 +130,7 @@ struct ScrapQuoteIntent: AppIntent {
     func perform() async throws -> some IntentResult {
         guard id.range(of: "^[A-Za-z0-9_-]{1,100}$", options: .regularExpression) != nil else { return .result() }
         let defaults = DailyQuotes.defaults
-        for key in [HaruWidgetIdentity.pendingScraps, Self.historyKey] {
+        for key in [HaruWidgetIdentity.pendingScraps, HaruWidgetIdentity.scrapHistory] {
             let existing = defaults.stringArray(forKey: key) ?? []
             if !existing.contains(id) { defaults.set([id] + existing, forKey: key) }
         }

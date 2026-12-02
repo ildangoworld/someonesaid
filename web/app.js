@@ -152,10 +152,22 @@ async function paintSaved() {
     list.append(holder);
   });
 }
-function saveIDs(ids) {
+function notifyWidgetBookmark(id, bookmarked) {
+  if (window.webkit?.messageHandlers?.haruBookmark) {
+    window.webkit.messageHandlers.haruBookmark.postMessage({id, bookmarked});
+  } else if (/HaruAndroid\b/.test(navigator.userAgent)) {
+    location.href = 'haru-bookmark://' + (bookmarked ? 'save' : 'remove') + '/' + encodeURIComponent(id);
+  }
+}
+function saveIDs(ids, syncWidget = true) {
   try {
     localStorage.setItem(storageKey, JSON.stringify(ids));
+    const previous = saved;
     saved = ids;
+    if (syncWidget) {
+      for (const id of previous) if (!ids.includes(id)) notifyWidgetBookmark(id,false);
+      for (const id of ids) if (!previous.includes(id)) notifyWidgetBookmark(id,true);
+    }
     paintQuote();
     if (page === 'saved') paintSaved();
     return true;
@@ -301,7 +313,7 @@ function toggleSaved(id, notify = true) {
 }
 window.haruSaveFromWidget = id => {
   if (!/^[\w-]{1,100}$/.test(id)) return false;
-  if (!saved.includes(id)) return saveIDs([id,...saved]);
+  if (!saved.includes(id)) return saveIDs([id,...saved],false);
   return true;
 };
 $('#save').onclick = () => { if (quotes[index]) toggleSaved(quotes[index].id); };
