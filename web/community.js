@@ -416,28 +416,24 @@ export function initCommunity({ navigate, shareQuote, isSaved, toggleSaved, toas
 
   function keepComposerExpanded(editor, form) {
     const root = document.documentElement;
+    const keyboard = '[data-keyboard-open],[data-native-keyboard-open]';
     let observer;
-    function availableHeight() {
-      const native = parseFloat(root.style.getPropertyValue('--native-composer-height'));
-      const visual = window.visualViewport?.height ?? window.innerHeight;
-      return Math.min(visual, native || Infinity);
-    }
     editor.addEventListener('focus', () => {
       observer?.disconnect();
+      form.classList.remove('composer-dismissing');
       form.classList.add('composer-editing');
     });
-    editor.addEventListener('blur', () => {
-      const initialHeight = availableHeight();
+    editor.addEventListener('blur', (event) => {
+      form.classList.remove('composer-editing');
+      if (!root.matches(keyboard) || form.contains(event.relatedTarget) ||
+          event.relatedTarget?.matches('input,textarea,[contenteditable]')) return;
+      form.classList.add('composer-dismissing');
       function settle() {
-        if (!form.isConnected || document.activeElement === editor) {
-          observer.disconnect();
-          return;
-        }
-        const keyboardOpen = root.matches('[data-keyboard-open],[data-native-keyboard-open]');
-        if (!keyboardOpen || availableHeight() > initialHeight + 12) {
-          observer.disconnect();
-          form.classList.remove('composer-editing');
-        }
+        const visibleHeight = window.visualViewport?.height ?? root.clientHeight;
+        const viewportStillReduced = root.clientHeight - visibleHeight > 12;
+        if (form.isConnected && (root.matches(keyboard) || viewportStillReduced)) return;
+        observer.disconnect();
+        form.classList.remove('composer-dismissing');
       }
       observer = new MutationObserver(settle);
       observer.observe(root,{attributeFilter:['style','data-keyboard-open','data-native-keyboard-open']});
