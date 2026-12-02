@@ -182,6 +182,15 @@ public final class MainActivity extends ComponentActivity {
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 if (!request.isForMainFrame()) return false;
                 Uri url = request.getUrl();
+                if ("haru-bookmark".equals(url.getScheme())) {
+                    String change = url.getHost();
+                    String id = url.getLastPathSegment();
+                    if (view.getUrl() != null && sameOrigin(origin, Uri.parse(view.getUrl())) &&
+                            Quotes.validId(id) && ("save".equals(change) || "remove".equals(change))) {
+                        DailyWidget.setAppBookmark(MainActivity.this, id, "save".equals(change));
+                    }
+                    return true;
+                }
                 if ("haru-image".equals(url.getScheme())) {
                     boolean save = "save".equals(url.getHost());
                     if ((save || "share".equals(url.getHost())) && view.getUrl() != null

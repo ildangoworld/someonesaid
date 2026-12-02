@@ -108,6 +108,16 @@ public final class DailyWidget extends AppWidgetProvider {
                 .putStringSet("pending",pending).putStringSet("history",history).apply();
     }
 
+    static synchronized void setAppBookmark(Context context, String id, boolean bookmarked) {
+        var preferences = context.getSharedPreferences("widget_scraps", Context.MODE_PRIVATE);
+        Set<String> history = new HashSet<>(preferences.getStringSet("history",java.util.Collections.emptySet()));
+        Set<String> pending = pendingScraps(context);
+        boolean changed = bookmarked ? history.add(id) : history.remove(id);
+        if (!bookmarked) pending.remove(id);
+        preferences.edit().putStringSet("history",history).putStringSet("pending",pending).apply();
+        if (changed) requestUpdate(context);
+    }
+
     private static PendingIntent alarm(Context context) {
         Intent refresh = new Intent(context, DailyWidget.class).setAction(REFRESH);
         return PendingIntent.getBroadcast(context, 0, refresh, PendingIntent.FLAG_IMMUTABLE);

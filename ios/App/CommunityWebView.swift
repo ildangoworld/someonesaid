@@ -2,6 +2,7 @@ import Photos
 import SwiftUI
 import UIKit
 import WebKit
+import WidgetKit
 
 struct CommunityWebView: UIViewRepresentable {
     let origin: URL
@@ -17,6 +18,7 @@ struct CommunityWebView: UIViewRepresentable {
         configuration.userContentController.add(context.coordinator, name: "haruShare")
         configuration.userContentController.add(context.coordinator, name: "haruShareCard")
         configuration.userContentController.add(context.coordinator, name: "haruSave")
+        configuration.userContentController.add(context.coordinator, name: "haruBookmark")
         configuration.ignoresViewportScaleLimits = false
         configuration.userContentController.addUserScript(WKUserScript(
             source: "window.haruLaunchStarted = \(Int(Date().timeIntervalSince1970 * 1000));",
@@ -57,6 +59,7 @@ struct CommunityWebView: UIViewRepresentable {
         browser.configuration.userContentController.removeScriptMessageHandler(forName: "haruShare")
         browser.configuration.userContentController.removeScriptMessageHandler(forName: "haruShareCard")
         browser.configuration.userContentController.removeScriptMessageHandler(forName: "haruSave")
+        browser.configuration.userContentController.removeScriptMessageHandler(forName: "haruBookmark")
     }
 
     @MainActor
@@ -138,11 +141,18 @@ struct CommunityWebView: UIViewRepresentable {
         }
 
         func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
-            let card = message.body as? [String: String]
             guard message.frameInfo.isMainFrame,
                   let sender = message.frameInfo.request.url,
-                  ServerAddress.contains(sender, origin: origin),
-                  let payload = (message.body as? String) ?? card?["payload"], payload.utf8.count <= 5_000_000,
+                  ServerAddress.contains(sender, origin: origin) else { return }
+            if message.name == "haruBookmark" {
+                guard let change = message.body as? [String: Any],
+                      let id = change["id"] as? String, Quote.isValidID(id),
+                      let bookmarked = change["bookmarked"] as? Bool else { return }
+                updateWidgetBookmark(id: id, bookmarked: bookmarked)
+                return
+            }
+            let card = message.body as? [String: String]
+            guard let payload = (message.body as? String) ?? card?["payload"], payload.utf8.count <= 5_000_000,
                   let data = Data(base64Encoded: payload), let image = UIImage(data: data),
                   let browser = message.webView,
                   let root = browser.window?.rootViewController else { return }
@@ -183,6 +193,19 @@ struct CommunityWebView: UIViewRepresentable {
                 x: browser.bounds.midX, y: browser.bounds.midY, width: 1, height: 1
             )
             presenter.present(sheet, animated: true)
+        }
+
+        private func updateWidgetBookmark(id: String, bookmarked: Bool) {
+            let defaults = DailyQuotes.defaults
+            let history = defaults.stringArray(forKey: HaruWidgetIdentity.scrapHistory) ?? []
+            if !bookmarked {
+                let pending = defaults.stringArray(forKey: HaruWidgetIdentity.pendingScraps) ?? []
+                defaults.set(pending.filter { $0 != id }, forKey: HaruWidgetIdentity.pendingScraps)
+            }
+            guard history.contains(id) != bookmarked else { return }
+            let updated = bookmarked ? [id] + history : history.filter { $0 != id }
+            defaults.set(updated, forKey: HaruWidgetIdentity.scrapHistory)
+            WidgetCenter.shared.reloadTimelines(ofKind: HaruWidgetIdentity.kind)
         }
 
         func syncWidgetScraps(_ browser: WKWebView) {

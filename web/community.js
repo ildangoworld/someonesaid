@@ -490,8 +490,8 @@ export function initCommunity({ navigate, shareQuote, isSaved, toggleSaved, toas
     report.setAttribute('aria-label','신고');
     quoteActions.append(
       voteButtons(quote, 'quote', (...args) => vote(quote, 'quote', ...args)),
-      share,
       bookmark,
+      share,
       report,
     );
     if (quote.owned) quoteActions.append(deletionMenu('quotes',quote.id,() => {
