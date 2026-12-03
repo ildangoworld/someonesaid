@@ -283,8 +283,20 @@ export function initCommunity({ navigate, shareQuote, isSaved, toggleSaved, toas
         const text = quote.value.normalize('NFC');
         if (!text.trim()) throw new Error('문장을 입력해 주세요.');
         if (text.trim().split('\n').length > 3) throw new Error('문장은 세 줄까지 입력할 수 있어요.');
-        await request('/quotes','POST',{text:text.trim(),category});
-        if (active()) await openBoard();
+        const confirmation = view('', '문장을 올릴까요?', null, false, reportDialog, true);
+        const {form: confirmForm, submit: confirmSubmit} = formFor(confirmation, '보내기', async () => {
+          if (!active()) return;
+          await request('/quotes','POST',{text:text.trim(),category});
+          if (confirmation.active()) reportDialog.close();
+          if (active()) {
+            await openBoard();
+            toast('문장을 올렸어요.');
+          }
+        });
+        const actions = element('div','dialog-actions');
+        actions.append(button('취소','dialog-link',() => reportDialog.close()),confirmSubmit);
+        confirmForm.append(actions);
+        confirmation.node.append(element('blockquote','report-excerpt',text.trim()),confirmForm);
       });
       form.classList.add('compact-composer');
       iconSubmit(submit,'한 줄 올리기');
@@ -304,6 +316,9 @@ export function initCommunity({ navigate, shareQuote, isSaved, toggleSaved, toas
         }, {passive:false});
       }
       preserveInputOnTouch(trigger, openCategories);
+      preserveInputOnTouch(submit, () => {
+        if (!submit.disabled) form.requestSubmit(submit);
+      });
       function applyCategory(value) {
         category = value;
         form.dataset.categoryValue = value;
