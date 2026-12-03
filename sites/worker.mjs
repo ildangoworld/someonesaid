@@ -252,6 +252,13 @@ async function handle(request, env, url) {
   }
   await ensureInitialSchema(env.DB);
   const db = new Community(env.DB);
+  // Migrate the original administrator's legacy login on the production site only.
+  if (url.hostname === 'someonesaid.ildango.chatgpt.site') {
+    const legacy = await db.first('SELECT id FROM users WHERE id=1 AND name=? AND admin=1 AND login_id IS NULL','일단고');
+    if (legacy) await db.run(`UPDATE users SET login_id=? WHERE id=? AND name=? AND admin=1 AND login_id IS NULL
+      AND NOT EXISTS (SELECT 1 FROM users WHERE login_id=? OR (id<>1 AND login_id IS NULL AND name=? COLLATE NOCASE))`,
+      'ildango',legacy.id,'일단고','ildango','ildango');
+  }
   if (method === 'GET' && (path === '/api/daily' || path === '/seeds.json')) {
     await db.seed();
     if (path === '/api/daily') return json(await db.daily(url.searchParams.get('date') ?? kst()));
