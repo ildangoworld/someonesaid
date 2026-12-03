@@ -93,7 +93,8 @@ struct DailyWidgetView: View {
                     }
                 }
                 .multilineTextAlignment(.center)
-                .padding(.vertical, 15)
+                .padding(.top, family == .systemSmall ? 36 : 15)
+                .padding(.bottom, family == .systemSmall ? 10 : 15)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 HStack {
                     Image("WidgetMark")
