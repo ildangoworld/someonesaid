@@ -1305,7 +1305,13 @@ html:is([data-keyboard-open],[data-native-keyboard-open]) .weekly-post-limit { d
 .quote-discussion .discussion-quote { position: relative; padding-top: 2.65rem; }
 .quote-discussion .discussion-quote > .delete-menu { position: absolute; inset: .2rem .5rem auto auto; }
 .reader-app #main:is([data-screen="saved"],[data-screen="my-quotes"],[data-screen="my-comments"]) {
-  padding-bottom: var(--reader-safe-bottom);
+  padding-bottom: 0;
+}
+.reader-app #saved-list {
+  padding-block-end: var(--reader-safe-bottom);
+}
+.reader-app .activity-list {
+  padding-block-end: max(.75rem,var(--reader-safe-bottom));
 }
 
 #community-dialog.centered-account-dialog,#report-dialog.centered-account-dialog {
