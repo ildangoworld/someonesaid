@@ -1227,9 +1227,8 @@ html:is([data-keyboard-open],[data-native-keyboard-open]) .reader-app :is(#weekl
 html:is([data-keyboard-open],[data-native-keyboard-open]) .reader-app :is(.thread-composer,#weekly-composer .compact-composer).composer-editing {
   background: color-mix(in srgb,var(--surface) 90%,transparent);
   backdrop-filter: blur(8px);
-  padding-bottom: .15rem;
+  padding: .55rem .9rem .3rem;
 }
-.reader-app :is(.thread-composer,#weekly-composer .compact-composer).composer-editing .composer-toolbar { margin-top: .5rem; }
 .category-picker {
   position: fixed;
   inset: var(--discussion-viewport-top,0px) 0 auto;
@@ -1344,3 +1343,5 @@ html:is([data-keyboard-open],[data-native-keyboard-open]) .weekly-post-limit { d
   inset-block-start: 0;
   block-size: 100dvh;
 }
+
+html:is([data-keyboard-open],[data-native-keyboard-open]) .reader-app .compact-composer.composer-editing .composer-toolbar { margin-top: .45rem; }
