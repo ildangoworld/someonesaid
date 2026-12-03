@@ -1337,3 +1337,10 @@ html:is([data-keyboard-open],[data-native-keyboard-open]) .weekly-post-limit { d
 @media (prefers-reduced-motion: no-preference) {
   .compact-composer.composer-dismissing { transition: opacity 80ms ease-out; }
 }
+
+/* Unclip the list as soon as dismissal starts, even if the OS viewport still reports the keyboard. */
+.reader-app #main[data-screen="write"]:has(.composer-dismissing),
+#community-dialog.quote-discussion:has(.composer-dismissing) {
+  inset-block-start: 0;
+  block-size: 100dvh;
+}
