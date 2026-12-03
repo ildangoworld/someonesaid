@@ -1334,20 +1334,15 @@ html:is([data-keyboard-open],[data-native-keyboard-open]) .weekly-post-limit { d
 }
 .reader-app .centered-account-dialog .dialog-primary { font-weight: 700; }
 
-/* During keyboard dismissal the viewport can stay small until the final resize. */
-.compact-composer.composer-dismissing {
-  opacity: 0;
-  pointer-events: none;
-}
-@media (prefers-reduced-motion: no-preference) {
-  .compact-composer.composer-dismissing { transition: opacity 80ms ease-out; }
-}
-
-/* Unclip the list as soon as dismissal starts, even if the OS viewport still reports the keyboard. */
+/* Dock the same editor at the bottom while the keyboard is still animating out. */
 .reader-app #main[data-screen="write"]:has(.composer-dismissing),
 #community-dialog.quote-discussion:has(.composer-dismissing) {
   inset-block-start: 0;
   block-size: 100dvh;
+}
+html:is([data-keyboard-open],[data-native-keyboard-open]) .reader-app #weekly-composer:has(.composer-dismissing),
+html:is([data-keyboard-open],[data-native-keyboard-open]) .reader-app .quote-discussion #dialog-content > .dialog-view:has(.composer-dismissing) {
+  padding-bottom: max(.85rem,var(--reader-safe-bottom));
 }
 
 html:is([data-keyboard-open],[data-native-keyboard-open]) .reader-app .compact-composer.composer-editing .composer-toolbar { margin-top: .45rem; }
