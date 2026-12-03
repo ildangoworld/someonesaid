@@ -113,6 +113,7 @@ struct DailyWidgetView: View {
                     }
                 }
             }
+            .offset(y: family == .systemSmall ? -5 : 0)
             .foregroundStyle(HaruDesign.ink)
             .accessibilityElement(children: .combine)
         }
