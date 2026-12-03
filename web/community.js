@@ -279,24 +279,72 @@ export function initCommunity({ navigate, shareQuote, isSaved, toggleSaved, toas
       let category = choices.includes(draftCategory) ? draftCategory : choices[0];
       const counter = element('span', 'dialog-hint', '0 / 48자');
       limitText(quote,48,'문장을 48자 이내로 적어 주세요.',counter);
-      const {form,submit} = formFor({node:composer,error,active},'한 줄 올리기',async () => {
-        const text = quote.value.normalize('NFC');
-        if (!text.trim()) throw new Error('문장을 입력해 주세요.');
-        if (text.trim().split('\n').length > 3) throw new Error('문장은 세 줄까지 입력할 수 있어요.');
-        const confirmation = view('', '문장을 올릴까요?', null, false, reportDialog, true);
-        const {form: confirmForm, submit: confirmSubmit} = formFor(confirmation, '보내기', async () => {
-          if (!active()) return;
-          await request('/quotes','POST',{text:text.trim(),category});
-          if (confirmation.active()) reportDialog.close();
+      const form = element('form');
+      const submit = button('한 줄 올리기');
+      submit.type = 'submit';
+      form.addEventListener('submit', event => {
+        event.preventDefault();
+        if (document.querySelector('.quote-confirmation')) return;
+        error.textContent = '';
+        const text = quote.value.normalize('NFC').trim();
+        if (!text || text.split('\n').length > 3) {
+          error.textContent = text ? '문장은 세 줄까지 입력할 수 있어요.' : '문장을 입력해 주세요.';
+          return;
+        }
+
+        const overlay = element('div','quote-confirmation');
+        overlay.setAttribute('popover','manual');
+        const viewport = window.visualViewport;
+        const top = viewport?.offsetTop ?? 0;
+        const bottom = Math.min(top + (viewport?.height ?? window.innerHeight),
+          document.querySelector('#main').getBoundingClientRect().bottom);
+        overlay.style.setProperty('--confirmation-center', `${(top + bottom) / 2}px`);
+        const panel = element('section','quote-confirmation-panel centered-account-dialog dialog-view');
+        panel.setAttribute('role','dialog');
+        panel.setAttribute('aria-labelledby','quote-confirmation-title');
+        const title = element('h2','dialog-title','문장을 올릴까요?');
+        title.id = 'quote-confirmation-title';
+        const failure = element('p','dialog-error');
+        failure.setAttribute('role','alert');
+        function close() {
+          const restoreFocus = overlay.contains(document.activeElement);
+          document.removeEventListener('keydown', escape);
+          overlay.remove();
+          if (restoreFocus) submit.focus({preventScroll:true});
+        }
+        function escape(event) {
+          if (event.key !== 'Escape') return;
+          event.preventDefault();
+          if (panel.getAttribute('aria-busy') !== 'true') close();
+        }
+        const {form: confirmForm,submit: confirmSubmit} = formFor({
+          node:panel,error:failure,active:() => overlay.isConnected && active(),
+        },'보내기',async () => {
+          if (!active()) return close();
+          await request('/quotes','POST',{text,category});
+          close();
           if (active()) {
             await openBoard();
             toast('문장을 올렸어요.');
           }
         });
+        const cancel = button('취소','dialog-link',close);
+        preserveInputOnTouch(cancel,close);
+        preserveInputOnTouch(confirmSubmit,() => {
+          if (!confirmSubmit.disabled) confirmForm.requestSubmit(confirmSubmit);
+        });
         const actions = element('div','dialog-actions');
-        actions.append(button('취소','dialog-link',() => reportDialog.close()),confirmSubmit);
+        actions.append(cancel,confirmSubmit);
         confirmForm.append(actions);
-        confirmation.node.append(element('blockquote','report-excerpt',text.trim()),confirmForm);
+        panel.append(title,element('blockquote','report-excerpt',text),failure,confirmForm);
+        overlay.append(panel);
+        overlay.addEventListener('pointerdown', event => {
+          if (document.activeElement === quote) event.preventDefault();
+        });
+        document.addEventListener('keydown',escape);
+        document.body.append(overlay);
+        overlay.showPopover?.();
+        if (document.activeElement !== quote) cancel.focus({preventScroll:true});
       });
       form.classList.add('compact-composer');
       iconSubmit(submit,'한 줄 올리기');
