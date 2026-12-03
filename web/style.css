@@ -953,7 +953,7 @@ html:has(.reader-app), .reader-app {
 #report-dialog::backdrop { backdrop-filter: none; background: #10182070; }
 #report-dialog .report-content { padding: 1.15rem; }
 #report-dialog .dialog-title { font-size: 1.125rem; }
-#report-dialog .report-excerpt {
+:is(#report-dialog,.quote-confirmation) .report-excerpt {
   padding: .75rem .85rem;
   border-radius: .75rem;
   background: var(--paper);
@@ -964,6 +964,32 @@ html:has(.reader-app), .reader-app {
 }
 #report-dialog .dialog-actions { justify-content: flex-end; }
 #report-dialog .composer-send { color: var(--green); background: none; border: 0; }
+
+/* Keep the confirmation at its opening position while the keyboard viewport changes. */
+.quote-confirmation {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  width: auto;
+  height: auto;
+  background: #10182055;
+  color: var(--ink);
+}
+.quote-confirmation-panel {
+  position: absolute;
+  inset: var(--confirmation-center) 0 auto;
+  translate: 0 -50%;
+  width: min(100% - 1.5rem,28rem);
+  margin-inline: auto;
+  padding: 1.25rem;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background: var(--surface);
+  box-shadow: 0 22px 90px #10182033;
+}
 
 .quote-discussion { --discussion-line: color-mix(in srgb,var(--line) 65%,var(--surface)); }
 .quote-discussion :is(.discussion-header,.comment-header,.comment-card) { border-color: var(--discussion-line); }
