@@ -64,7 +64,7 @@ struct HomeView: View {
                                                 .resizable()
                                                 .frame(width: 76, height: 76)
                                                 .clipShape(RoundedRectangle(cornerRadius: 18))
-                                            Text("누군가의 한 문장, 나를 위한 확언 위젯")
+                                            Text("누군가의 문장, 나를 위한 확언 위젯")
                                                 .font(.subheadline.weight(.semibold))
                                                 .multilineTextAlignment(.center)
                                                 .foregroundStyle(.white)
@@ -74,7 +74,7 @@ struct HomeView: View {
                                     }
                             }
                             .ignoresSafeArea()
-                            .accessibilityLabel("누군가의 한 문장 시작 중")
+                            .accessibilityLabel("누군가의 문장 시작 중")
                             .transition(.opacity)
                         }
                     }

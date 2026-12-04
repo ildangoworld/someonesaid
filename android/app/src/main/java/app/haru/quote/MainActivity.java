@@ -495,7 +495,7 @@ public final class MainActivity extends ComponentActivity {
             photoResult = null;
         }
         if (requestCode == SAVE_QUOTE_IMAGE && resultCode == RESULT_OK && data != null && data.getData() != null) {
-            File image = new File(getCacheDir(), "shared-quotes/누군가의 한 문장.jpg");
+            File image = new File(getCacheDir(), "shared-quotes/누군가의 문장.jpg");
             try (var output = getContentResolver().openOutputStream(data.getData(), "w")) {
                 if (output == null) throw new IOException("Missing destination");
                 java.nio.file.Files.copy(image.toPath(), output);
@@ -514,7 +514,7 @@ public final class MainActivity extends ComponentActivity {
                     || content[2] != (byte) 0xff) return;
             File directory = new File(getCacheDir(), "shared-quotes");
             if (!directory.isDirectory() && !directory.mkdirs()) return;
-            File image = new File(directory, "누군가의 한 문장.jpg");
+            File image = new File(directory, "누군가의 문장.jpg");
             try (FileOutputStream stream = new FileOutputStream(image)) {
                 stream.write(content);
             }
@@ -529,7 +529,7 @@ public final class MainActivity extends ComponentActivity {
                     .putExtra(Intent.EXTRA_STREAM, uri)
                     .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
             if (text != null && text.length() <= 1024) send.putExtra(Intent.EXTRA_TEXT, text);
-            send.setClipData(ClipData.newUri(getContentResolver(), "누군가의 한 문장", uri));
+            send.setClipData(ClipData.newUri(getContentResolver(), "누군가의 문장", uri));
             startActivity(Intent.createChooser(send, "문장 이미지 공유"));
         } catch (IOException | IllegalArgumentException | android.content.ActivityNotFoundException error) {
             android.widget.Toast.makeText(this, "이미지를 공유하지 못했어요.", android.widget.Toast.LENGTH_SHORT).show();

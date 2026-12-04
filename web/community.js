@@ -275,7 +275,7 @@ export function initCommunity({ navigate, shareQuote, isSaved, toggleSaved, toas
     } else {
       const choices = await categories;
       if (!active()) return;
-      const quote = control('textarea', 'community-quote', { rows:1, autocomplete:'off', placeholder:'나의 한 문장', value:draftText || '' });
+      const quote = control('textarea', 'community-quote', { rows:1, autocomplete:'off', placeholder:'나의 문장', value:draftText || '' });
       let category = choices.includes(draftCategory) ? draftCategory : choices[0];
       const counter = element('span', 'dialog-hint', '0 / 48자');
       limitText(quote,48,'문장을 48자 이내로 적어 주세요.',counter);

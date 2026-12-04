@@ -62,7 +62,7 @@ function seedForm(q = {}) {
     input.name = key;
     input.required = true;
     if (key === 'category') for (const name of categories) input.append(el('option',name));
-    input.value = q[key] || (key === 'category' ? '명언' : key === 'author' ? '누군가의 한 문장 편집부' : '');
+    input.value = q[key] || (key === 'category' ? '명언' : key === 'author' ? '누군가의 문장 편집부' : '');
     field.append(input);
     form.append(field);
   }

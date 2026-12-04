@@ -59,10 +59,10 @@ class Community {
   async seed() {
     const { seeded, legacy } = await this.first(`SELECT
       EXISTS(SELECT 1 FROM quotes WHERE id=?) AS seeded,
-      EXISTS(SELECT 1 FROM quotes WHERE user_id IS NULL AND author=?) AS legacy`,seeds[0].id,'하루한문장 편집부');
+      EXISTS(SELECT 1 FROM quotes WHERE user_id IS NULL AND author IN (?,?)) AS legacy`,seeds[0].id,'하루한문장 편집부','누군가의 한 문장 편집부');
     if (legacy) {
-      await this.run('UPDATE quotes SET author=? WHERE user_id IS NULL AND author=?',
-        '누군가의 한 문장 편집부','하루한문장 편집부');
+      await this.run('UPDATE quotes SET author=? WHERE user_id IS NULL AND author IN (?,?)',
+        '누군가의 문장 편집부','하루한문장 편집부','누군가의 한 문장 편집부');
     }
     if (seeded) return;
     await this.db.batch(seeds.map(q => this.statement('INSERT OR IGNORE INTO quotes(id,text,author,category) VALUES(?,?,?,?)',q.id,q.text,q.author,q.category)));
