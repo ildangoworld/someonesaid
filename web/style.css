@@ -627,9 +627,9 @@ html:has(.reader-app), .reader-app {
 #reader-options:not(.image-sharing) {
   max-height: min(75dvh, calc(100dvh - var(--reader-safe-top) - 1.25rem));
 }
-#reader-options .theme-choice { background-color: var(--swatch); }
-#reader-options .theme-choice.personal-photo {
-  background-size: contain;
+#reader-options .theme-choice {
+  background-color: var(--swatch);
+  background-size: 100% 100%, contain;
   background-repeat: no-repeat;
   background-position: center;
 }
@@ -1205,7 +1205,13 @@ html:is([data-keyboard-open],[data-native-keyboard-open]) .reader-app .thread-co
 .activity-list { overflow-y: auto; overscroll-behavior: contain; }
 .activity-order { flex: none; }
 .activity-row { display: flex; align-items: center; padding-inline-end: 0; }
-.activity-open { display: flex; align-items: center; justify-content: space-between; gap: .5rem; flex: 1; text-align: start; min-width: 0; }
+.activity-open {
+  display: flex;
+  justify-content: center;
+  inline-size: 100%;
+  min-inline-size: 0;
+  text-align: center;
+}
 .activity-open p { white-space: normal; }
 .activity-body { flex: 1; min-width: 0; }
 .activity-order button { display: inline-grid; place-items: center; }
@@ -1296,7 +1302,6 @@ html:is([data-keyboard-open],[data-native-keyboard-open]) .weekly-post-limit { d
 .activity-order button { flex: 1; }
 .activity-list { display: grid; align-content: start; gap: .75rem; padding: .75rem 1rem; }
 .activity-list .activity-row { display: grid; text-align: center; }
-.activity-list .activity-open { display: grid; text-align: center; }
 .activity-list .activity-stats { justify-content: center; }
 .reader-app #main:is([data-screen="my-quotes"],[data-screen="my-comments"]) { padding-inline: 0; }
 .reader-app #main:is([data-screen="my-quotes"],[data-screen="my-comments"]) #screen-heading { padding-inline: 1rem; }
