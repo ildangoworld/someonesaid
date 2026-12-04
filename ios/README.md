@@ -1,4 +1,4 @@
-# 누군가의 한 문장 for iOS
+# 누군가의 문장 for iOS
 
 The standalone SwiftUI app and WidgetKit extension run on iOS 17 and later. They use the same Korean daily quote schedule as the web app. Offline reading starts immediately with the shared seed quotes. To join the community, tap the gear and save the HTTPS address of your Haru server. The community opens inside the app using WebKit’s persistent website data store, which keeps sign-in state across launches.
 
@@ -36,7 +36,7 @@ xcodebuild -project Haru.xcodeproj -scheme Haru -configuration Release \
 
 1. Build and launch without a default or saved address. Confirm the primary quote and two extra quotes display. Change the device time zone and check that daily selection still uses the date in Asia/Seoul.
 2. Start the [Haru server](../server/README.md) on the Mac. In the simulator, set the server address to `http://localhost:8000`. A physical iPhone needs a reachable HTTPS server with a trusted certificate. Open the community, sign in, interact with a quote, and relaunch to confirm the session persists.
-3. Add the **누군가의 한 문장** widget to the Home Screen in small and medium sizes. Add the inline and rectangular versions to the Lock Screen. Confirm the primary quote matches the online daily list and tapping a widget opens that quote.
+3. Add the **누군가의 문장** widget to the Home Screen in small and medium sizes. Add the inline and rectangular versions to the Lock Screen. Confirm the primary quote matches the online daily list and tapping a widget opens that quote.
 4. Stop the server and retry the community screen. Confirm the app shows locally available quotes. Tap the widget with the server stopped and confirm the selected quote opens from the local cache when available. Clear the server address and confirm both surfaces return to the seed schedule. For a build with a default server, restore it in Settings and confirm the community reconnects.
 5. Leave the app open or background it across Korean midnight. Confirm the refreshed reading and widget entries belong to the new Korean date. Offline mode queues the next bundled quote at midnight. Connected widgets request a refresh by midnight, hourly for moderation changes, and after 15 minutes on connection failure. WidgetKit controls the actual refresh time. Until refresh, tapping the widget opens its displayed quote.
 6. With a test server, hide all public quotes. Confirm the native daily reading and widget show the empty state after refreshing. Tapping the empty widget should open the app without choosing a quote.

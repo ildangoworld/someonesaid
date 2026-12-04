@@ -34,7 +34,7 @@ const signup = (nickname,password) => submit('/api/signup',{
 assert.equal((await worker.fetch(new Request(root+'/admin'),env)).status,200);
 assert.equal((await call('/api/daily')).data.quotes.length,3);
 sqlite.prepare('UPDATE quotes SET author=? WHERE user_id IS NULL').run('하루한문장 편집부');
-assert.ok((await call('/api/daily')).data.quotes.every(quote => quote.author === '누군가의 한 문장 편집부'));
+assert.ok((await call('/api/daily')).data.quotes.every(quote => quote.author === '누군가의 문장 편집부'));
 const reader = await signup('독자','testpassword');
 const operator = await signup('운영자','testpassword');
 assert.equal(reader.status,200);

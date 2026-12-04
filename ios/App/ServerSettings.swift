@@ -37,7 +37,7 @@ struct ServerSettings: View {
                 } header: {
                     Text("커뮤니티")
                 } footer: {
-                    Text("신뢰하는 누군가의 한 문장 서버의 기본 주소를 입력해 주세요. 주소를 비우면 기기에 담긴 문장을 읽을 수 있어요.")
+                    Text("신뢰하는 누군가의 문장 서버의 기본 주소를 입력해 주세요. 주소를 비우면 기기에 담긴 문장을 읽을 수 있어요.")
                 }
             }
             .navigationTitle("서버 설정")

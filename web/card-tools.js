@@ -76,7 +76,7 @@ async function renderCard(quote,theme) {
   const mark = await loadImage('/assets/mark.svg');
   context.drawImage(mark,512,1204,56,56);
   context.font = '600 30px '+family;
-  context.fillText('누군가의 한 문장',540,1285);
+  context.fillText('누군가의 문장',540,1285);
   return new Promise((resolve,reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('Image export failed')),'image/jpeg',.9));
 }
 function action(label,handler) {
@@ -202,9 +202,9 @@ export function initCardTools(currentQuote) {
     try {
       const [blob, shareInfo] = await Promise.all([renderCard(quote,theme),
         fetch('/api/share-info').then(response => response.json()).catch(() => ({}))]);
-      const shareText = '누군가의 한 문장\n' + (shareInfo.download || 'https://someonesaid.ildango.chatgpt.site');
+      const shareText = '누군가의 문장\n' + (shareInfo.download || 'https://someonesaid.ildango.chatgpt.site');
       if (!dialog.open || request !== presentation) return;
-      const file = new File([blob],'누군가의 한 문장.jpg',{type:'image/jpeg'});
+      const file = new File([blob],'누군가의 문장.jpg',{type:'image/jpeg'});
       const url = URL.createObjectURL(blob);
       dialog.addEventListener('close',() => URL.revokeObjectURL(url),{once:true});
       const preview = new Image();

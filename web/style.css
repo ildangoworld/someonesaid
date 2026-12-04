@@ -1377,3 +1377,15 @@ html:is([data-keyboard-open],[data-native-keyboard-open]) .reader-app .quote-dis
 }
 
 html:is([data-keyboard-open],[data-native-keyboard-open]) .reader-app .compact-composer.composer-editing .composer-toolbar { margin-top: .45rem; }
+
+
+/* Give a docked draft the same breathing room as the empty composer. */
+html:not([data-keyboard-open],[data-native-keyboard-open]) .reader-app #weekly-composer:has(textarea:not(:placeholder-shown)) {
+  padding-top: .45rem;
+}
+html:not([data-keyboard-open],[data-native-keyboard-open]) .reader-app .quote-discussion .thread-composer:has(textarea:not(:placeholder-shown))::before {
+  inset-block-start: -.45rem;
+}
+.reader-app :is(.thread-composer,#weekly-composer .compact-composer):has(textarea:not(:placeholder-shown)) .composer-toolbar {
+  padding-top: .25rem;
+}
