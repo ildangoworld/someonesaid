@@ -172,7 +172,6 @@ export function initCardTools(currentQuote) {
         else { apply(option); dialog.close(); }
       });
       button.classList.add('theme-choice');
-      if (option.image && slots.includes(option)) button.classList.add('personal-photo');
       button.style.setProperty('--swatch',empty ? '#edf0ea' : option.color);
       button.style.color = empty ? '#26362b' : option.ink;
       if (option.image) button.style.backgroundImage = 'linear-gradient(#0009,#0009),url("'+option.image+'")';
