@@ -1,7 +1,7 @@
-import { initCardTools } from './card-tools.js';
-import { icon } from './icons.js?v=morning-2';
-import { initCommunity } from './community.js?v=morning-2';
-import { initMorning } from './morning.js?v=morning-2';
+import { initCardTools } from './card-tools.js?v=good-morning-1';
+import { icon } from './icons.js?v=good-morning-1';
+import { initCommunity } from './community.js?v=good-morning-1';
+import { initMorning } from './morning.js?v=good-morning-1';
 
 const $ = (selector) => document.querySelector(selector);
 document.querySelectorAll('[data-icon]').forEach((node) => { node.innerHTML = icon(node.dataset.icon); });
@@ -190,7 +190,7 @@ function go(next) {
 }
 function navigate(next, focus = true) {
   page = next;
-  const titles = {today:'오늘의 문장', morning:'나의 아침', saved:'문장 보관함', widget:'위젯 추가 방법', profile:'내 정보', write:'나의 문장 공유하기', 'my-quotes':'내가 올린 문장', 'my-comments':'내가 쓴 댓글'};
+  const titles = {today:'오늘의 문장', morning:'좋은 아침', saved:'문장 보관함', widget:'위젯 추가 방법', profile:'내 정보', write:'나의 문장 공유하기', 'my-quotes':'내가 올린 문장', 'my-comments':'내가 쓴 댓글'};
   for (const id of Object.keys(titles)) $('#' + id).hidden = id !== next;
   for (const btn of document.querySelectorAll('[data-page]')) {
     if (btn.closest('nav') && (btn.dataset.page === next || (next === 'widget' && btn.dataset.page === 'profile'))) btn.setAttribute('aria-current','page'); else btn.removeAttribute('aria-current');

@@ -1,40 +1,77 @@
-.morning-shell {
-  --morning-border:#dce4d8;
-  --morning-soft:#edf2e8;
-  display:grid;
-  gap:18px;
+#main[data-screen="morning"] {
+  --morning-header-height: 56px;
+  isolation: isolate;
+  scroll-padding-block-start: var(--morning-header-height);
+  background: var(--card-color,var(--paper));
 }
+#main[data-screen="morning"]::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: var(--card-photo,none) center / cover;
+}
+#main[data-screen="morning"] #screen-heading {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 2;
+  min-height: var(--morning-header-height);
+  margin-block-end: .9rem;
+  padding-inline: .45rem .75rem;
+  border-radius: .85rem;
+  background: var(--surface);
+}
+.morning-shell,#morning-profile-settings, .morning-weather-dialog {
+  --morning-border:var(--line);
+  --morning-soft:var(--pale);
+}
+.morning-shell {display:grid;gap:1rem;max-inline-size:42rem;margin-inline:auto}
 .morning-welcome {
-  display:flex;
-  align-items:center;
-  justify-content:space-between;
-  position:relative;
-  isolation:isolate;
-  overflow:hidden;
-  min-height:150px;
-  padding:clamp(20px,4vw,38px);
-  border:1px solid #e0e5d4;
-  border-radius:var(--radius);
-  background:linear-gradient(105deg,#f4f2df 0%,#eef2e6 76%);
-  color:var(--ink);
+  padding: 1rem;
+  border: 1px solid color-mix(in srgb,var(--card-ink,var(--ink)) 23%,transparent);
+  border-radius: var(--radius);
+  background: color-mix(in srgb,var(--card-color,var(--surface)) 90%,transparent);
+  color: var(--card-ink,var(--ink));
 }
-.morning-welcome h2 {margin-block:3px 8px;font-size:clamp(1.5rem,3vw,2.15rem)}
-.morning-date,.morning-attendance {color:#465e4b}
-.morning-attendance strong {color:var(--green);font-variant-numeric:tabular-nums;letter-spacing:0}
-.morning-welcome-art {
-  color:#647a58;
-  display:grid;
-  place-items:center;
-  margin-inline:18px;
-  flex-shrink:0;
-  width:92px;
-  height:92px;
-  border-radius:50%;
-  background:#ffffff65;
+.morning-brief-heading {display:flex;justify-content:space-between;gap:.5rem;align-items:start}
+.morning-date {font-size:1.05rem;font-weight:700}
+[data-morning-consecutive] {font-size:.8rem;opacity:.85}
+.morning-welcome :is(.morning-week,.morning-plot-axis) {color:inherit}
+.morning-welcome .morning-week-today {background:color-mix(in srgb,currentColor 12%,transparent);color:inherit}
+.morning-welcome .morning-plot-grid {
+  --chart-line:color-mix(in srgb,currentColor 20%,transparent);
+  border-color:var(--chart-line);
+  background-image:linear-gradient(to right,var(--chart-line) 1px,transparent 1px);
 }
-.morning-welcome-art svg {height:54px;width:54px;stroke-width:1.15}
-.morning-columns {display:grid;align-items:start;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px}
-.morning-stack {display:grid;min-width:0;gap:18px}
+.morning-welcome .morning-plot-goal {border-color:color-mix(in srgb,currentColor 60%,transparent)}
+.morning-welcome .morning-plot-dot {background:currentColor;border-color:var(--card-color)}
+.morning-weather-button {display:grid;justify-items:end;align-content:center;text-align:end;font-size:.8rem;line-height:1.3;padding-inline:.25rem}
+.morning-weather-button strong {font-variant-numeric:tabular-nums;font-size:1.05rem}
+.reader-app .morning-weather-dialog,.reader-app .morning-goal-dialog {
+  position:fixed;inset:0;margin:auto;color:var(--ink);background:var(--surface);
+}
+.morning-weather-dialog .morning-card,.morning-goal-dialog .morning-card {display:grid;gap:.7rem;border:0}
+.morning-weather-dialog [data-results] {display:grid;gap:.25rem}
+.morning-weather-dialog .dialog-actions {justify-content:space-between}
+.morning-weather-dialog .dialog-actions a {font-size:.75rem}
+.morning-goal {
+  display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:.75rem;
+  width:100%;padding:.6rem 1rem;text-align:start;overflow-wrap:anywhere;
+  color:var(--ink);background:var(--surface);border-radius:.85rem;
+}
+.morning-goal > :first-child {color:var(--green)}
+.morning-goal > :last-child {color:var(--muted)}
+.morning-goal-dialog textarea {
+  width:100%;padding:.6rem;border:1px solid var(--line);border-radius:.5rem;
+  color:var(--ink);background:var(--paper);resize:vertical;
+}
+.morning-goal-dialog .dialog-actions {justify-content:flex-end}
+.morning-workspace {min-width:0}
+.morning-workspace .raised-tabs {border-radius:var(--radius) var(--radius) 0 0}
+.morning-workspace .morning-pane {border:0;border-radius:0 0 var(--radius) var(--radius);min-height:12rem}
+#morning-profile-settings {display:grid;gap:.6rem;margin-block-start:.75rem}
+#morning-profile-settings [role="status"]:empty {display:none}
 .morning-card {
   min-width:0;
   padding:clamp(16px,3vw,25px);
@@ -83,30 +120,18 @@
   padding:7px 11px;
   border:1px solid #bacbbb;
   border-radius:9px;
-  background:white;
+  background:var(--paper);
   color:var(--ink);
 }
-.morning-card input:disabled {background:#f6f7f3;color:var(--muted)}
+.morning-card input:disabled {background:var(--paper);color:var(--muted)}
 .morning-task-form,.morning-settings-form {display:grid;gap:10px;justify-items:start}
 .morning-task-form input[name="intention"] {width:100%}
-.morning-reminder-row {display:flex;align-items:center;gap:14px;flex-wrap:wrap}
 .morning-check {display:inline-flex;align-items:center;gap:8px;min-height:44px;color:var(--ink)}
 .morning-check input {width:20px;height:20px;accent-color:var(--green);margin:0}
 .morning-primary,.morning-secondary {border-radius:9px;padding-inline:13px;font-weight:650}
 .morning-primary {background:var(--green);color:white}
 .morning-secondary {background:var(--morning-soft);color:var(--green)}
-.morning-section-heading,.morning-chart-caption {
-  display:flex;
-  align-items:baseline;
-  justify-content:space-between;
-  flex-wrap:wrap;
-  gap:8px;
-}
-.morning-section-heading p {color:var(--green);font-size:.875rem}
 .morning-chart {margin:13px 0 0}
-.morning-chart-caption {font-size:.875rem;color:var(--ink)}
-.morning-chart-key {display:flex;align-items:center;gap:5px;color:#4e6550}
-.morning-chart-key::before {content:"";width:17px;border-top:2px dashed #829779}
 .morning-plot {display:grid;grid-template-columns:max-content minmax(0,1fr);gap:8px;margin-block:14px 7px}
 .morning-plot-axis {display:grid;align-content:space-between;min-height:82px;color:var(--muted);font-size:.6875rem;font-variant-numeric:tabular-nums}
 .morning-plot-grid {
@@ -170,13 +195,8 @@
   white-space:nowrap;
 }
 
-@media (max-width:760px) {
-  .morning-columns {grid-template-columns:minmax(0,1fr)}
-}
 @media (max-width:420px) {
-  .morning-shell,.morning-columns,.morning-stack {gap:12px}
-  .morning-welcome-art {width:58px;height:58px;margin-inline:8px 0}
-  .morning-welcome-art svg {width:36px;height:36px}
+  .morning-shell {gap:.75rem}
   .morning-week {font-size:.6875rem}
 }
 

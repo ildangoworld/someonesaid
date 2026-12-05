@@ -113,6 +113,10 @@ export function initCardTools(currentQuote) {
     card.style.setProperty('--card-ink',theme.ink);
     card.style.setProperty('--card-photo',theme.image ? 'linear-gradient(#0009,#0009), url("'+theme.image+'")' : 'none');
     card.classList.toggle('has-photo',!!theme.image);
+    const main = document.querySelector('#main');
+    for (const key of ['--card-color','--card-ink','--card-photo']) {
+      main.style.setProperty(key, card.style.getPropertyValue(key));
+    }
     try { localStorage.setItem(preferenceKey,theme.id); } catch {}
   }
   function show(label) {
