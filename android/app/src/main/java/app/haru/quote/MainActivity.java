@@ -1,6 +1,8 @@
 package app.haru.quote;
 
+import android.Manifest;
 import android.app.AlertDialog;
+import android.content.pm.PackageManager;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Intent;
@@ -9,6 +11,7 @@ import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.text.InputType;
 import android.view.Gravity;
@@ -36,10 +39,13 @@ import android.widget.TextView;
 
 import androidx.activity.ComponentActivity;
 import androidx.activity.OnBackPressedCallback;
+import androidx.activity.result.contract.ActivityResultContracts;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
 import java.time.format.DateTimeFormatter;
 import java.time.format.FormatStyle;
 import java.util.List;
@@ -62,6 +68,25 @@ public final class MainActivity extends ComponentActivity {
     private String requestedOrigin;
     private LocalDate readerDate;
     private boolean extrasVisible;
+    private boolean requestedMorning;
+    private boolean pageLoaded;
+    private long foregroundAt;
+    private long deliveredForeground;
+    private Long pendingReminderAt;
+    private WebView pendingReminderBrowser;
+    private boolean askingNotificationPermission;
+    private final androidx.activity.result.ActivityResultLauncher<String> notificationPermission =
+            registerForActivityResult(new ActivityResultContracts.RequestPermission(), granted -> {
+                askingNotificationPermission = false;
+                if (pendingReminderAt == null) return;
+                long at = pendingReminderAt;
+                WebView browser = pendingReminderBrowser;
+                pendingReminderAt = null;
+                pendingReminderBrowser = null;
+                if (hasTrustedPage(browser)) {
+                    reportReminder(browser, granted ? MorningReminder.schedule(this, at) : "denied");
+                }
+            });
     private final OnBackPressedCallback readerBack = new OnBackPressedCallback(false) {
         @Override
         public void handleOnBackPressed() {
@@ -80,7 +105,7 @@ public final class MainActivity extends ComponentActivity {
         super.onCreate(state);
         store = new Quotes(this);
         readIntent(getIntent());
-        if (state != null) {
+        if (state != null && !requestedMorning) {
             requestedId = state.getString("id");
             requestedOrigin = state.getString("origin");
             extrasVisible = state.getBoolean("extrasVisible");
@@ -91,12 +116,70 @@ public final class MainActivity extends ComponentActivity {
     }
 
     @Override
+    protected void onStart() {
+        super.onStart();
+        foregroundAt = System.currentTimeMillis();
+        syncForeground(web);
+    }
+
+    @Override
     protected void onResume() {
         super.onResume();
         if (web != null) syncWidgetScraps(web);
         if (web == null && requestedId == null && readerDate != null && !readerDate.equals(Quotes.today())) {
             open();
         }
+    }
+
+    private boolean hasTrustedPage(WebView browser) {
+        return browser != null && browser == web && browser.getUrl() != null
+                && sameOrigin(store.server(), Uri.parse(browser.getUrl()));
+    }
+
+    private void syncForeground(WebView browser) {
+        if (!pageLoaded || foregroundAt == 0 || foregroundAt == deliveredForeground || !hasTrustedPage(browser)) return;
+        deliveredForeground = foregroundAt;
+        browser.evaluateJavascript("window.dispatchEvent(new CustomEvent('haru:foreground',{detail:{at:"
+                + foregroundAt + "}}))", null);
+    }
+
+    private void reportReminder(WebView browser, String status) {
+        if (!hasTrustedPage(browser)) return;
+        browser.evaluateJavascript("window.dispatchEvent(new CustomEvent('haru:morning-reminder',{detail:{id:'"
+                + MorningReminder.ID + "',status:'" + status + "'}}))", null);
+    }
+
+    private void updateReminder(WebView browser, String value) {
+        if (value == null || value.length() > 40) return;
+        if (value.isEmpty()) {
+            pendingReminderAt = null;
+            pendingReminderBrowser = null;
+            MorningReminder.cancel(this);
+            reportReminder(browser, "cancelled");
+            return;
+        }
+        long at;
+        try {
+            at = Instant.parse(value).toEpochMilli();
+        } catch (DateTimeParseException | ArithmeticException error) {
+            reportReminder(browser, "error");
+            return;
+        }
+        if (at <= System.currentTimeMillis()) {
+            reportReminder(browser, "error");
+            return;
+        }
+        if (Build.VERSION.SDK_INT >= 33
+                && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            pendingReminderAt = at;
+            pendingReminderBrowser = browser;
+            if (!askingNotificationPermission) {
+                askingNotificationPermission = true;
+                notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS);
+            }
+            return;
+        }
+        reportReminder(browser, MorningReminder.schedule(this, at));
     }
 
     private void syncWidgetScraps(WebView browser) {
@@ -125,12 +208,19 @@ public final class MainActivity extends ComponentActivity {
         super.onNewIntent(intent);
         setIntent(intent);
         readIntent(intent);
-        open();
+        if (requestedMorning && pageLoaded && hasTrustedPage(web)) {
+            requestedMorning = false;
+            web.evaluateJavascript("window.dispatchEvent(new Event('haru:open-morning'))", null);
+        } else {
+            open();
+        }
     }
 
     private void readIntent(Intent intent) {
         requestedId = null;
         requestedOrigin = null;
+        requestedMorning = MorningReminder.OPEN.equals(intent.getAction());
+        if (requestedMorning) intent.setAction(null);
         Uri uri = intent.getData();
         if (!Quotes.OPEN_QUOTE.equals(intent.getAction()) || uri == null || !uri.isHierarchical()
                 || !"haru".equals(uri.getScheme()) || !"quote".equals(uri.getAuthority())
@@ -158,7 +248,7 @@ public final class MainActivity extends ComponentActivity {
         browser.setOverScrollMode(View.OVER_SCROLL_NEVER);
         browser.getSettings().setJavaScriptEnabled(true);
         browser.getSettings().setSupportZoom(false);
-        browser.getSettings().setUserAgentString(browser.getSettings().getUserAgentString() + " HaruAndroid");
+        browser.getSettings().setUserAgentString(browser.getSettings().getUserAgentString() + " HaruAndroid HaruMorning");
         browser.setWebChromeClient(new WebChromeClient() {
             @Override
             public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
@@ -193,6 +283,14 @@ public final class MainActivity extends ComponentActivity {
                     }
                     return true;
                 }
+                if ("haru-morning".equals(url.getScheme())) {
+                    if (hasTrustedPage(view) && "reminder".equals(url.getHost())
+                            && url.getPathSegments().size() == 1
+                            && MorningReminder.ID.equals(url.getLastPathSegment())) {
+                        updateReminder(view, url.getQueryParameter("date"));
+                    }
+                    return true;
+                }
                 if ("haru-image".equals(url.getScheme())) {
                     boolean save = "save".equals(url.getHost());
                     if ((save || "share".equals(url.getHost())) && view.getUrl() != null
@@ -212,7 +310,16 @@ public final class MainActivity extends ComponentActivity {
             }
 
             @Override
+            public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
+                if (view == web) pageLoaded = false;
+            }
+
+            @Override
             public void onPageFinished(WebView view, String url) {
+                if (view != web) return;
+                pageLoaded = true;
+                deliveredForeground = 0;
+                syncForeground(view);
                 CookieManager.getInstance().flush();
                 syncWidgetScraps(view);
                 updateBackHandling();
@@ -239,6 +346,10 @@ public final class MainActivity extends ComponentActivity {
         Uri.Builder destination = Uri.parse(origin).buildUpon();
         if (requestedId != null) destination.appendPath("q").appendPath(requestedId);
         else destination.appendPath("");
+        if (requestedMorning) {
+            destination.fragment("morning");
+            requestedMorning = false;
+        }
         browser.loadUrl(destination.build().toString());
     }
 
@@ -545,5 +656,6 @@ public final class MainActivity extends ComponentActivity {
         if (web.getParent() instanceof ViewGroup parent) parent.removeView(web);
         web.destroy();
         web = null;
+        pageLoaded = false;
     }
 }

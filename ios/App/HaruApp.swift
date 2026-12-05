@@ -1,15 +1,53 @@
 import SwiftUI
 import UIKit
+import UserNotifications
 import WidgetKit
 
 @main
 struct HaruApp: App {
+    @UIApplicationDelegateAdaptor(HaruAppDelegate.self) private var appDelegate
+
     var body: some Scene {
-        WindowGroup { HomeView() }
+        WindowGroup { HomeView(appDelegate: appDelegate) }
+    }
+}
+
+@MainActor
+final class HaruAppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
+    nonisolated static let morningReminderID = "haru.morning.task"
+    nonisolated static let openMorning = Notification.Name("HaruOpenMorning")
+    var hasMorningRoute = false
+
+    func application(
+        _ application: UIApplication,
+        didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
+    ) -> Bool {
+        UNUserNotificationCenter.current().delegate = self
+        return true
+    }
+
+    nonisolated func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        willPresent notification: UNNotification
+    ) async -> UNNotificationPresentationOptions {
+        [.banner, .list, .sound]
+    }
+
+    nonisolated func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        didReceive response: UNNotificationResponse
+    ) async {
+        guard response.notification.request.identifier == Self.morningReminderID,
+              response.actionIdentifier == UNNotificationDefaultActionIdentifier else { return }
+        await MainActor.run {
+            hasMorningRoute = true
+            NotificationCenter.default.post(name: Self.openMorning, object: nil)
+        }
     }
 }
 
 struct HomeView: View {
+    let appDelegate: HaruAppDelegate
     @AppStorage(DailyQuotes.serverKey, store: DailyQuotes.defaults) private var addressOverride: String?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
@@ -21,6 +59,10 @@ struct HomeView: View {
     @State private var widgetQuote: Quote?
     @State private var reload = UUID()
     @State private var selectedID: String?
+    @State private var openMorning = false
+    @State private var morningRoute: UUID?
+    @State private var enteringForeground = true
+    @State private var foregroundAt = Date()
     @State private var showSettings = false
     @State private var webFailed = false
     @State private var webLoaded = false
@@ -31,6 +73,11 @@ struct HomeView: View {
 
     private var page: URL? {
         guard let server else { return nil }
+        if openMorning {
+            var components = URLComponents(url: server, resolvingAgainstBaseURL: false)
+            components?.fragment = "morning"
+            return components?.url
+        }
         guard let selectedID else { return server }
         return server.appending(path: "q").appending(path: selectedID)
     }
@@ -39,7 +86,10 @@ struct HomeView: View {
         NavigationStack {
             Group {
                 if let server, let page {
-                    CommunityWebView(origin: server, page: page, reload: reload) { failed in
+                    CommunityWebView(
+                        origin: server, page: page, reload: reload,
+                        foregroundAt: foregroundAt, morningRoute: morningRoute
+                    ) { failed in
                         webFailed = failed
                         withAnimation(reduceMotion ? nil : .easeOut(duration: 0.3)) { webLoaded = !failed }
                     }
@@ -88,6 +138,7 @@ struct HomeView: View {
                 ServerSettings(currentAddress: address) { newAddress in
                     addressOverride = newAddress
                     selectedID = nil
+                    openMorning = false
                     webFailed = false
                     reload = UUID()
                 }
@@ -106,17 +157,43 @@ struct HomeView: View {
             guard let id = Quote.id(from: url) else { return }
             showSettings = false
             selectedID = id
+            openMorning = false
             webFailed = false
             reload = UUID()
         }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active { clockRevision += 1 }
+            if phase == .background { enteringForeground = true }
+            if phase == .active {
+                if enteringForeground {
+                    foregroundAt = Date()
+                    enteringForeground = false
+                }
+                clockRevision += 1
+            }
+        }
+        .onAppear(perform: consumeMorningRoute)
+        .onReceive(NotificationCenter.default.publisher(for: HaruAppDelegate.openMorning)) { _ in
+            consumeMorningRoute()
         }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in
             clockRevision += 1
         }
         .task(id: RefreshKey(address: address, clockRevision: clockRevision)) {
             await followKoreanDay()
+        }
+    }
+
+    private func consumeMorningRoute() {
+        guard appDelegate.hasMorningRoute else { return }
+        appDelegate.hasMorningRoute = false
+        showSettings = false
+        if webLoaded && !webFailed {
+            morningRoute = UUID()
+        } else {
+            selectedID = nil
+            openMorning = true
+            webFailed = false
+            reload = UUID()
         }
     }
 

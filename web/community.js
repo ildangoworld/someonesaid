@@ -922,7 +922,7 @@ export function initCommunity({ navigate, shareQuote, isSaved, toggleSaved, toas
       item.append(arrow);
       return item;
     };
-    menu.replaceChildren();
+    menu.replaceChildren(row('문장 보관함',() => navigate('saved')));
     footer.replaceChildren();
     if (!user) {
       menu.append(row('로그인',() => openAuth()));

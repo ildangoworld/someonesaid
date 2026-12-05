@@ -1,6 +1,7 @@
 import { initCardTools } from './card-tools.js';
-import { icon } from './icons.js';
-import { initCommunity } from './community.js?v=composer-idle-style';
+import { icon } from './icons.js?v=morning-1';
+import { initCommunity } from './community.js?v=morning-1';
+import { initMorning } from './morning.js?v=morning-1';
 
 const $ = (selector) => document.querySelector(selector);
 document.querySelectorAll('[data-icon]').forEach((node) => { node.innerHTML = icon(node.dataset.icon); });
@@ -177,7 +178,7 @@ function saveIDs(ids, syncWidget = true) {
   }
   catch { $('#page-status').textContent = '이 기기에 저장할 수 없어요. 브라우저 저장 공간을 확인해 주세요.'; return false; }
 }
-const screens = ['today','saved','widget','profile','write','my-quotes','my-comments'];
+const screens = ['today','morning','saved','widget','profile','write','my-quotes','my-comments'];
 function currentScreen() {
   const key = location.hash.slice(1);
   return screens.includes(key) ? key : 'today';
@@ -189,7 +190,7 @@ function go(next) {
 }
 function navigate(next, focus = true) {
   page = next;
-  const titles = {today:'오늘의 문장', saved:'문장 보관함', widget:'위젯 추가 방법', profile:'내 정보', write:'나의 문장 공유하기', 'my-quotes':'내가 올린 문장', 'my-comments':'내가 쓴 댓글'};
+  const titles = {today:'오늘의 문장', morning:'나의 아침', saved:'문장 보관함', widget:'위젯 추가 방법', profile:'내 정보', write:'나의 문장 공유하기', 'my-quotes':'내가 올린 문장', 'my-comments':'내가 쓴 댓글'};
   for (const id of Object.keys(titles)) $('#' + id).hidden = id !== next;
   for (const btn of document.querySelectorAll('[data-page]')) {
     if (btn.closest('nav') && (btn.dataset.page === next || (next === 'widget' && btn.dataset.page === 'profile'))) btn.setAttribute('aria-current','page'); else btn.removeAttribute('aria-current');
@@ -197,12 +198,13 @@ function navigate(next, focus = true) {
   $('#main').dataset.screen = next;
   $('#screen-heading').hidden = next === 'today';
   const back = $('#screen-heading button');
-  const fromAccount = next === 'my-quotes' || next === 'my-comments' || next === 'widget';
+  const fromAccount = ['saved','my-quotes','my-comments','widget'].includes(next);
   back.dataset.page = fromAccount ? 'profile' : 'today';
   back.setAttribute('aria-label',fromAccount ? '내 정보로 돌아가기' : '홈으로');
   $('#page-title').textContent = titles[next];
   document.title = titles[next] + ' · 누군가의 문장';
   if (focus) { $('#main').focus({preventScroll:true}); $('#main').scrollTop = 0; if (next === 'saved') $('#saved').scrollTop = 0; }
+  if (page === 'morning') morning.open();
   if (page === 'saved') paintSaved();
   if (page === 'write') community.openBoard();
   if (page === 'my-quotes' || page === 'my-comments') community.loadActivity(page);
@@ -343,7 +345,20 @@ setInterval(clockTick, 15000);
 platform(/Android/.test(navigator.userAgent) ? 'android' : 'ios');
 const shareCard = initCardTools(() => quotes[index]);
 community.renderAccount();
+const morning = initMorning();
+const initialURL = new URL(location.href);
+if (initialURL.searchParams.get('page') === 'morning') {
+  initialURL.searchParams.delete('page');
+  initialURL.hash = 'morning';
+  history.replaceState(history.state, '', initialURL);
+}
 navigate(currentScreen(), false);
+window.addEventListener('haru:open-morning', () => {
+  for (const dialog of [$('#reader-options'),$('#report-dialog'),$('#community-dialog')]) {
+    if (dialog.open) dialog.close();
+  }
+  go('morning');
+});
 window.addEventListener('popstate', () => navigate(currentScreen()));
 loadDaily();
 const match = location.pathname.match(/^\/q\/([\w-]+)\/?$/);
