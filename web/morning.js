@@ -1,4 +1,5 @@
 import { icon } from './icons.js?v=morning-1';
+import { initMorningBackup } from './morning-backup.js';
 
 const storageKey = 'haru.morning.v1';
 const reminderId = 'haru.morning.task';
@@ -193,6 +194,23 @@ export function initMorning(container = document.querySelector('#morning')) {
             <button class="morning-primary" type="submit">기준 저장</button>
           </div>
         </form>
+      </details>
+      <details class="morning-card morning-settings" data-morning-backup>
+        <summary>아침 기록 백업</summary>
+        <p class="morning-note">출석, 루틴, 할 일과 설정을 백업 파일로 저장해요. 파일 앱에서 iCloud Drive나 Google Drive를 선택할 수 있어요.</p>
+        <div class="morning-backup-actions">
+          <button type="button" class="morning-secondary" data-backup-export>백업 저장</button>
+          <button type="button" class="morning-secondary" data-backup-import>백업 파일 열기</button>
+          <input type="file" accept=".json,application/json" hidden>
+        </div>
+        <div data-backup-confirmation hidden>
+          <p class="morning-note">복원하면 이 기기의 아침 기록과 설정이 백업 파일의 내용으로 바뀌어요.</p>
+          <div class="morning-backup-actions">
+            <button type="button" class="morning-secondary" data-backup-cancel>취소</button>
+            <button type="button" class="morning-primary" data-backup-restore>복원하기</button>
+          </div>
+        </div>
+        <p class="morning-note" role="status"></p>
       </details>
       <p class="morning-status" role="status" data-morning-status></p>
     </div>`;
@@ -547,6 +565,18 @@ export function initMorning(container = document.querySelector('#morning')) {
       if (nativeReminders) queueDayRefresh();
       else recordVisit();
     } else clearTimeout(rolloverTimer);
+  });
+  initMorningBackup(find('backup'), () => state, (data) => {
+    const restored = { ...data, pendingReminder: state.pendingReminder, deniedReminder: null };
+    localStorage.setItem(storageKey, JSON.stringify(restored));
+    state = restored;
+    editing = false;
+    statusText = '';
+    settingsForm.elements.wake.value = state.wake;
+    renderRoutines();
+    renderTask({ reset: true });
+    renderHistory();
+    reconcileReminder();
   });
   find('attendance').setAttribute('aria-live', 'polite');
   container.querySelector('.morning-welcome-art').append(glyph('sun', 64));

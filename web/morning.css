@@ -179,3 +179,10 @@
   .morning-welcome-art svg {width:36px;height:36px}
   .morning-week {font-size:.6875rem}
 }
+
+.morning-backup-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .4rem;
+  margin-block: .5rem;
+}
