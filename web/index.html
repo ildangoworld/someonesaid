@@ -5,9 +5,9 @@
   <meta name="theme-color" content="#f8f8f3">
   <title>오늘의 문장 · 누군가의 문장</title>
   <link rel="icon" href="/assets/mark.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/style.css?v=composer-idle-style">
-  <link rel="stylesheet" href="/morning.css?v=morning-2">
-  <script type="module" src="/app.js?v=morning-2"></script>
+  <link rel="stylesheet" href="/style.css?v=good-morning-1">
+  <link rel="stylesheet" href="/morning.css?v=good-morning-1">
+  <script type="module" src="/app.js?v=good-morning-1"></script>
 </head>
 <body class="reader-app">
   <a class="skip" href="#main">본문으로 이동</a>
@@ -29,7 +29,7 @@
           </div>
           <div class="pager"><button id="prev" aria-label="이전 문장"><i data-icon="chevron-left"></i></button><span id="position" aria-live="polite"></span><button id="next" aria-label="다음 문장"><i data-icon="chevron-right"></i></button></div>
           <nav class="reader-links" aria-label="다른 기능">
-            <button class="round" data-page="morning" aria-label="나의 아침"><i data-icon="sunrise"></i></button>
+            <button class="round" data-page="morning" aria-label="좋은 아침"><i data-icon="sunrise"></i></button>
             <button class="round" data-page="write" aria-label="문장 쓰기"><i data-icon="feather"></i></button>
             <button class="round" data-page="profile" aria-label="내 정보"><i data-icon="user"></i></button>
           </nav>
@@ -39,7 +39,7 @@
     <section id="write" hidden aria-label="나의 문장 공유하기">
       <div class="weekly-board-header">
         <h2 id="weekly-heading" class="visually-hidden">문장 게시판</h2>
-        <div id="board-period" class="board-tabs" role="group" aria-label="기간">
+        <div id="board-period" class="board-tabs raised-tabs" role="group" aria-label="기간">
           <button data-period="week" aria-pressed="true"><span>주간</span></button><button data-period="month" aria-pressed="false"><span>월간</span></button><button data-period="all" aria-pressed="false"><span>전체</span></button>
         </div>
         <div id="board-order" class="board-order" role="group" aria-label="정렬">
@@ -51,7 +51,7 @@
       </section>
       <div id="weekly-composer"></div>
     </section>
-    <section id="morning" hidden aria-label="나의 아침"></section>
+    <section id="morning" hidden aria-label="좋은 아침"></section>
     <section id="saved" hidden aria-label="보관한 문장"><div id="saved-list"></div></section>
     <section id="profile" hidden aria-label="내 정보">
       <p id="profile-name" class="profile-name"></p>
@@ -60,6 +60,7 @@
         <button id="widget-guide" class="profile-row"><span>위젯 설정</span><i data-icon="chevron-right"></i></button>
       </div>
       <div id="account-footer" class="account-footer"></div>
+      <div id="morning-profile-settings"></div>
     </section>
     <section id="my-quotes" class="activity-screen" hidden aria-label="내가 올린 문장"></section>
     <section id="my-comments" class="activity-screen" hidden aria-label="내가 쓴 댓글"></section>
@@ -73,7 +74,7 @@
           </section>
 
       <div class="guide-panel"><span class="icon-tile"><i data-icon="phone"></i></span><h2 id="widget-guide-title">iPhone 잠금 화면에 추가</h2><p>누군가의 문장 앱을 설치하고 위젯을 추가하세요. 문장을 누르면 작성자와 댓글을 볼 수 있어요.</p>
-        <div class="platform-switch" aria-label="사용하는 기기"><button data-platform="ios" aria-pressed="true">iPhone</button><button data-platform="android" aria-pressed="false">Android</button></div>
+        <div class="platform-switch raised-tabs" aria-label="사용하는 기기"><button data-platform="ios" aria-pressed="true">iPhone</button><button data-platform="android" aria-pressed="false">Android</button></div>
         <div id="platform-steps"></div>
       </div>
       </div>

@@ -44,7 +44,7 @@ export function parseMorningBackup(source) {
     }
     return [key, record];
   }));
-  return { wake: data.wake, reminderTime: data.reminderTime, routines, days };
+  return { wake: data.wake, reminderTime: data.reminderTime, routines, days, goal: text(data.goal, 120) ? data.goal : '', reminderEnabled: typeof data.reminderEnabled === 'boolean' ? data.reminderEnabled : undefined };
 }
 
 export function initMorningBackup(panel, getState, restore) {
@@ -66,14 +66,14 @@ export function initMorningBackup(panel, getState, restore) {
       confirmation.hidden = false;
       confirmation.querySelector('button').focus();
     } catch {
-      status.textContent = '백업을 읽을 수 없어요. 나의 아침에서 만든 백업 파일을 선택해 주세요.';
+      status.textContent = '백업을 읽을 수 없어요. 좋은 아침에서 만든 백업 파일을 선택해 주세요.';
     }
   }
   panel.querySelector('[data-backup-export]').onclick = () => {
     reset();
     status.textContent = '';
-    const { wake, reminderTime, routines, days } = getState();
-    const source = JSON.stringify({ format, version: 1, data: { wake, reminderTime, routines, days } });
+    const { wake, reminderTime, routines, days, goal, reminderEnabled } = getState();
+    const source = JSON.stringify({ format, version: 1, data: { wake, reminderTime, routines, days, goal, reminderEnabled } });
     const blob = new Blob([source], { type: 'application/json' });
     if (blob.size > maxBytes) {
       status.textContent = '백업 파일이 너무 커서 저장할 수 없어요.';
