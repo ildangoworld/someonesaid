@@ -275,7 +275,7 @@ export function initCommunity({ navigate, shareQuote, isSaved, toggleSaved, toas
     } else {
       const choices = await categories;
       if (!active()) return;
-      const quote = control('textarea', 'community-quote', { rows:1, autocomplete:'off', placeholder:'문장은 하루에 한 번 올릴 수 있어요.', value:draftText || '' });
+      const quote = control('textarea', 'community-quote', { rows:1, autocomplete:'off', placeholder:'나의 문장을 공유해 주세요.', value:draftText || '' });
       let category = choices.includes(draftCategory) ? draftCategory : choices[0];
       const counter = element('span', 'dialog-hint', '0 / 48자');
       limitText(quote,48,'문장을 48자 이내로 적어 주세요.',counter);
@@ -299,6 +299,7 @@ export function initCommunity({ navigate, shareQuote, isSaved, toggleSaved, toas
         const bottom = Math.min(top + (viewport?.height ?? window.innerHeight),
           document.querySelector('#main').getBoundingClientRect().bottom);
         overlay.style.setProperty('--confirmation-center', `${(top + bottom) / 2}px`);
+        overlay.style.setProperty('--confirmation-available-height', `${bottom - top}px`);
         const panel = element('section','quote-confirmation-panel centered-account-dialog dialog-view');
         panel.setAttribute('role','dialog');
         panel.setAttribute('aria-labelledby','quote-confirmation-title');
@@ -336,7 +337,11 @@ export function initCommunity({ navigate, shareQuote, isSaved, toggleSaved, toas
         const actions = element('div','dialog-actions');
         actions.append(cancel,confirmSubmit);
         confirmForm.append(actions);
-        panel.append(title,element('blockquote','report-excerpt',text),failure,confirmForm);
+        const guidance = element('p','dialog-copy',
+          '문장은 하루에 한 번 올릴 수 있어요. 많은 공감을 받은 문장 중 일부는 다음 주 ‘오늘의 문장’으로 소개돼요.');
+        guidance.id = 'quote-confirmation-guidance';
+        panel.setAttribute('aria-describedby', guidance.id);
+        panel.append(title,element('blockquote','report-excerpt',text),guidance,failure,confirmForm);
         overlay.append(panel);
         overlay.addEventListener('pointerdown', event => {
           if (document.activeElement === quote) event.preventDefault();

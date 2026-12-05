@@ -983,6 +983,8 @@ html:has(.reader-app), .reader-app {
   inset: var(--confirmation-center) 0 auto;
   translate: 0 -50%;
   width: min(100% - 1.5rem,28rem);
+  max-height: calc(var(--confirmation-available-height,100dvh) - 1rem);
+  overflow-y: auto;
   margin-inline: auto;
   padding: 1.25rem;
   border: 1px solid var(--line);
