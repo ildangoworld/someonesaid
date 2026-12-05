@@ -1,6 +1,6 @@
 import { initCardTools } from './card-tools.js';
 import { icon } from './icons.js';
-import { initCommunity } from './community.js?v=composer-submission-guidance';
+import { initCommunity } from './community.js?v=composer-idle-style';
 
 const $ = (selector) => document.querySelector(selector);
 document.querySelectorAll('[data-icon]').forEach((node) => { node.innerHTML = icon(node.dataset.icon); });
