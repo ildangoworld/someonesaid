@@ -1389,3 +1389,7 @@ html:not([data-keyboard-open],[data-native-keyboard-open]) .reader-app .quote-di
 .reader-app :is(.thread-composer,#weekly-composer .compact-composer):has(textarea:not(:placeholder-shown)) .composer-toolbar {
   padding-top: .25rem;
 }
+.reader-app #weekly-composer .compact-composer:is(:focus-within,.composer-editing,:has(textarea:not(:placeholder-shown),.category-trigger[aria-expanded="true"])) .composer-toolbar {
+  position: relative;
+  inset-block-start: .25rem;
+}
