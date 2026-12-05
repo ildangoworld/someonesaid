@@ -1392,12 +1392,8 @@ html:not([data-keyboard-open],[data-native-keyboard-open]) .reader-app .quote-di
 /* Balance the visible controls against the border while keeping the send hit area. */
 .reader-app :is(#weekly-composer .compact-composer,.quote-discussion .thread-composer):is(:focus-within,.composer-editing,:has(textarea:not(:placeholder-shown),.category-trigger[aria-expanded="true"])) {
   padding-inline: .75rem;
-  padding-block-end: .125rem;
+  padding-block-end: .0625rem;
 }
 .reader-app :is(#weekly-composer .compact-composer,.quote-discussion .thread-composer):is(:focus-within,.composer-editing,:has(textarea:not(:placeholder-shown),.category-trigger[aria-expanded="true"])) .composer-send {
   margin-inline-end: -.625rem;
-}
-.reader-app :is(#weekly-composer .compact-composer,.quote-discussion .thread-composer):is(:focus-within,.composer-editing,:has(textarea:not(:placeholder-shown),.category-trigger[aria-expanded="true"])) .composer-toolbar {
-  position: relative;
-  inset-block-start: 14px;
 }
