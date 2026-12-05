@@ -1,0 +1,181 @@
+.morning-shell {
+  --morning-border:#dce4d8;
+  --morning-soft:#edf2e8;
+  display:grid;
+  gap:18px;
+}
+.morning-welcome {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  position:relative;
+  isolation:isolate;
+  overflow:hidden;
+  min-height:150px;
+  padding:clamp(20px,4vw,38px);
+  border:1px solid #e0e5d4;
+  border-radius:var(--radius);
+  background:linear-gradient(105deg,#f4f2df 0%,#eef2e6 76%);
+  color:var(--ink);
+}
+.morning-welcome h2 {margin-block:3px 8px;font-size:clamp(1.5rem,3vw,2.15rem)}
+.morning-date,.morning-attendance {color:#465e4b}
+.morning-attendance strong {color:var(--green);font-variant-numeric:tabular-nums;letter-spacing:0}
+.morning-welcome-art {
+  color:#647a58;
+  display:grid;
+  place-items:center;
+  margin-inline:18px;
+  flex-shrink:0;
+  width:92px;
+  height:92px;
+  border-radius:50%;
+  background:#ffffff65;
+}
+.morning-welcome-art svg {height:54px;width:54px;stroke-width:1.15}
+.morning-columns {display:grid;align-items:start;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px}
+.morning-stack {display:grid;min-width:0;gap:18px}
+.morning-card {
+  min-width:0;
+  padding:clamp(16px,3vw,25px);
+  border:1px solid var(--morning-border);
+  border-radius:var(--radius);
+  background:var(--surface);
+}
+.morning-card h3 {font-size:1rem}
+.morning-task-section {display:grid;gap:10px;margin-top:16px}
+.morning-task-section + .morning-task-section {border-top:1px solid var(--morning-border);padding-top:19px;margin-top:19px}
+.morning-routines {list-style:none;margin:0;padding:0}
+.morning-note {color:var(--muted);font-size:.875rem}
+.morning-native-status:empty,.morning-note[data-morning-reminder-status]:empty,.morning-status:empty {display:none}
+.morning-routine,.morning-task {display:grid;align-items:start;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+.morning-routine + .morning-routine {border-top:1px solid var(--morning-border)}
+.morning-complete {
+  display:flex;
+  align-items:center;
+  text-align:start;
+  min-width:0;
+  padding:6px 5px;
+  gap:10px;
+  border-radius:8px;
+  overflow-wrap:anywhere;
+}
+.morning-complete[aria-pressed="true"] > span:last-child {text-decoration:line-through;color:var(--muted)}
+.morning-mark {
+  display:grid;
+  flex:none;
+  place-items:center;
+  width:22px;
+  height:22px;
+  border:1px solid #7f9881;
+  border-radius:6px;
+  color:white;
+  font-size:.875rem;
+}
+.morning-complete[aria-pressed="true"] .morning-mark {background:var(--green);border-color:var(--green)}
+.morning-icon-button {width:44px;border-radius:8px;color:var(--muted);font-size:1.25rem}
+.morning-add,.morning-settings-form > div {display:flex;align-items:start;gap:8px;flex-wrap:wrap}
+.morning-add input {flex:1 1 11rem}
+.morning-card input:not([type="checkbox"]) {
+  min-height:44px;
+  min-width:0;
+  max-width:100%;
+  padding:7px 11px;
+  border:1px solid #bacbbb;
+  border-radius:9px;
+  background:white;
+  color:var(--ink);
+}
+.morning-card input:disabled {background:#f6f7f3;color:var(--muted)}
+.morning-task-form,.morning-settings-form {display:grid;gap:10px;justify-items:start}
+.morning-task-form input[name="intention"] {width:100%}
+.morning-reminder-row {display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.morning-check {display:inline-flex;align-items:center;gap:8px;min-height:44px;color:var(--ink)}
+.morning-check input {width:20px;height:20px;accent-color:var(--green);margin:0}
+.morning-primary,.morning-secondary {border-radius:9px;padding-inline:13px;font-weight:650}
+.morning-primary {background:var(--green);color:white}
+.morning-secondary {background:var(--morning-soft);color:var(--green)}
+.morning-section-heading,.morning-chart-caption {
+  display:flex;
+  align-items:baseline;
+  justify-content:space-between;
+  flex-wrap:wrap;
+  gap:8px;
+}
+.morning-section-heading p {color:var(--green);font-size:.875rem}
+.morning-chart {margin:13px 0 0}
+.morning-chart-caption {font-size:.875rem;color:var(--ink)}
+.morning-chart-key {display:flex;align-items:center;gap:5px;color:#4e6550}
+.morning-chart-key::before {content:"";width:17px;border-top:2px dashed #829779}
+.morning-plot {display:grid;grid-template-columns:max-content minmax(0,1fr);gap:8px;margin-block:14px 7px}
+.morning-plot-axis {display:grid;align-content:space-between;min-height:82px;color:var(--muted);font-size:.6875rem;font-variant-numeric:tabular-nums}
+.morning-plot-grid {
+  position:relative;
+  margin-block:7px;
+  background:linear-gradient(to right,#e6ebe1 1px,transparent 1px) left / calc(100% / 7) 100%;
+  border:1px solid #e6ebe1;
+  border-inline-start:0;
+}
+.morning-plot-goal {position:absolute;inset-inline:0;border-block-start:2px dashed #829779}
+.morning-plot-dot {
+  position:absolute;
+  width:10px;
+  height:10px;
+  transform:translate(-50%,-50%);
+  background:var(--green);
+  border:1px solid white;
+  border-radius:50%;
+}
+.morning-week {
+  display:grid;
+  grid-template-columns:repeat(7,minmax(0,1fr));
+  list-style:none;
+  padding:0;
+  margin:0 0 0 2.5rem;
+  text-align:center;
+  color:var(--muted);
+  font-variant-numeric:tabular-nums;
+  font-size:.75rem;
+}
+.morning-week li {display:grid;min-width:0;padding-block:2px;overflow-wrap:anywhere}
+.morning-week-today {background:var(--morning-soft);border-radius:5px;color:var(--green);font-weight:650}
+.morning-timeline-date {margin-top:15px;color:var(--green)}
+.morning-timeline {margin:7px 0 0;padding:0;list-style:none}
+.morning-event {
+  display:grid;
+  grid-template-columns:4.7rem minmax(0,1fr);
+  gap:8px;
+  align-items:baseline;
+  position:relative;
+  padding:5px 0;
+}
+.morning-event > time {color:var(--muted);font-size:.8125rem;font-variant-numeric:tabular-nums}
+.morning-event-copy {display:flex;flex-wrap:wrap;align-items:baseline;gap:0 8px;overflow-wrap:anywhere;font-size:.875rem}
+.morning-event-copy strong {font-weight:650}
+.morning-event-copy span {min-width:0;color:var(--muted)}
+.morning-more,.morning-empty {margin-top:12px}
+.morning-settings {padding-block:4px}
+.morning-settings summary {display:list-item;align-content:center;min-height:44px;font-weight:700;cursor:pointer}
+.morning-settings summary:focus-visible {outline:3px solid #4e794c;outline-offset:3px}
+.morning-settings-form {padding-block:6px 16px}
+.morning-status {color:var(--green);font-size:.875rem}
+.morning-sr-only {
+  position:absolute;
+  width:1px;
+  height:1px;
+  padding:0;
+  margin:-1px;
+  overflow:hidden;
+  clip-path:inset(50%);
+  white-space:nowrap;
+}
+
+@media (max-width:760px) {
+  .morning-columns {grid-template-columns:minmax(0,1fr)}
+}
+@media (max-width:420px) {
+  .morning-shell,.morning-columns,.morning-stack {gap:12px}
+  .morning-welcome-art {width:58px;height:58px;margin-inline:8px 0}
+  .morning-welcome-art svg {width:36px;height:36px}
+  .morning-week {font-size:.6875rem}
+}

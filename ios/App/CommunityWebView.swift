@@ -1,6 +1,7 @@
 import Photos
 import SwiftUI
 import UIKit
+import UserNotifications
 import WebKit
 import WidgetKit
 
@@ -8,6 +9,8 @@ struct CommunityWebView: UIViewRepresentable {
     let origin: URL
     let page: URL
     let reload: UUID
+    let foregroundAt: Date
+    let morningRoute: UUID?
     let reportFailure: (Bool) -> Void
 
     func makeCoordinator() -> Coordinator { Coordinator(origin: origin) }
@@ -19,6 +22,7 @@ struct CommunityWebView: UIViewRepresentable {
         configuration.userContentController.add(context.coordinator, name: "haruShareCard")
         configuration.userContentController.add(context.coordinator, name: "haruSave")
         configuration.userContentController.add(context.coordinator, name: "haruBookmark")
+        configuration.userContentController.add(context.coordinator, name: "haruMorningReminder")
         configuration.ignoresViewportScaleLimits = false
         configuration.userContentController.addUserScript(WKUserScript(
             source: "window.haruLaunchStarted = \(Int(Date().timeIntervalSince1970 * 1000));",
@@ -49,7 +53,14 @@ struct CommunityWebView: UIViewRepresentable {
         coordinator.origin = origin
         coordinator.reportFailure = reportFailure
         coordinator.syncWidgetScraps(browser)
-        guard coordinator.requestedPage != page || coordinator.reload != reload else { return }
+        coordinator.foregroundAt = foregroundAt
+        coordinator.morningRoute = morningRoute
+        guard coordinator.requestedPage != page || coordinator.reload != reload else {
+            coordinator.syncForeground(browser)
+            coordinator.syncMorningRoute(browser)
+            return
+        }
+        coordinator.loaded = false
         coordinator.requestedPage = page
         coordinator.reload = reload
         browser.load(URLRequest(url: page, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 10))
@@ -60,6 +71,7 @@ struct CommunityWebView: UIViewRepresentable {
         browser.configuration.userContentController.removeScriptMessageHandler(forName: "haruShareCard")
         browser.configuration.userContentController.removeScriptMessageHandler(forName: "haruSave")
         browser.configuration.userContentController.removeScriptMessageHandler(forName: "haruBookmark")
+        browser.configuration.userContentController.removeScriptMessageHandler(forName: "haruMorningReminder")
     }
 
     @MainActor
@@ -68,6 +80,11 @@ struct CommunityWebView: UIViewRepresentable {
         var reportFailure: ((Bool) -> Void)?
         var requestedPage: URL?
         var reload: UUID?
+        var foregroundAt: Date?
+        var morningRoute: UUID?
+        private var deliveredMorningRoute: UUID?
+        var loaded = false
+        private var deliveredForeground: Date?
 
         init(origin: URL) { self.origin = origin }
 
@@ -119,7 +136,15 @@ struct CommunityWebView: UIViewRepresentable {
             decisionHandler(.allow)
         }
 
+        func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
+            loaded = false
+        }
+
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+            loaded = true
+            deliveredForeground = nil
+            syncForeground(webView)
+            syncMorningRoute(webView)
             if let reader = webView as? HaruSafeAreaWebView {
                 reader.syncSafeArea()
                 reader.syncKeyboardInset(force: true)
@@ -144,6 +169,20 @@ struct CommunityWebView: UIViewRepresentable {
             guard message.frameInfo.isMainFrame,
                   let sender = message.frameInfo.request.url,
                   ServerAddress.contains(sender, origin: origin) else { return }
+            if message.name == "haruMorningReminder" {
+                guard let change = message.body as? [String: Any],
+                      let id = change["id"] as? String, id == HaruAppDelegate.morningReminderID,
+                      let browser = message.webView else { return }
+                Self.morningReminder.update(change["date"]) { [weak self, weak browser] status in
+                    guard let self, let browser, let documentURL = browser.url,
+                          ServerAddress.contains(documentURL, origin: self.origin) else { return }
+                    browser.evaluateJavaScript(
+                        "window.dispatchEvent(new CustomEvent('haru:morning-reminder',{detail:{id:'\(id)',status:'\(status)'}}))",
+                        completionHandler: nil
+                    )
+                }
+                return
+            }
             if message.name == "haruBookmark" {
                 guard let change = message.body as? [String: Any],
                       let id = change["id"] as? String, Quote.isValidID(id),
@@ -195,6 +234,26 @@ struct CommunityWebView: UIViewRepresentable {
             presenter.present(sheet, animated: true)
         }
 
+        private static let morningReminder = MorningReminder()
+
+        func syncForeground(_ browser: WKWebView) {
+            guard loaded, let foregroundAt, foregroundAt != deliveredForeground,
+                  let documentURL = browser.url, ServerAddress.contains(documentURL, origin: origin) else { return }
+            deliveredForeground = foregroundAt
+            let time = Int(foregroundAt.timeIntervalSince1970 * 1000)
+            browser.evaluateJavaScript(
+                "window.dispatchEvent(new CustomEvent('haru:foreground',{detail:{at:\(time)}}))",
+                completionHandler: nil
+            )
+        }
+
+        func syncMorningRoute(_ browser: WKWebView) {
+            guard loaded, let morningRoute, morningRoute != deliveredMorningRoute,
+                  let documentURL = browser.url, ServerAddress.contains(documentURL, origin: origin) else { return }
+            deliveredMorningRoute = morningRoute
+            browser.evaluateJavaScript("window.dispatchEvent(new Event('haru:open-morning'))", completionHandler: nil)
+        }
+
         private func updateWidgetBookmark(id: String, bookmarked: Bool) {
             let defaults = DailyQuotes.defaults
             let history = defaults.stringArray(forKey: HaruWidgetIdentity.scrapHistory) ?? []
@@ -228,6 +287,66 @@ struct CommunityWebView: UIViewRepresentable {
         private func failure(_ error: Error) {
             guard (error as? URLError)?.code != .cancelled else { return }
             reportFailure?(true)
+        }
+    }
+}
+
+@MainActor
+private final class MorningReminder {
+    private var operation: Task<Void, Never>?
+
+    func update(_ rawDate: Any?, report: @escaping (String) -> Void) {
+        let date: Date?
+        if rawDate is NSNull {
+            date = nil
+        } else {
+            let formatter = ISO8601DateFormatter()
+            formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+            guard let value = rawDate as? String, value.utf8.count <= 40,
+                  let parsed = formatter.date(from: value) ?? ISO8601DateFormatter().date(from: value),
+                  parsed > Date() else {
+                report("error")
+                return
+            }
+            date = parsed
+        }
+
+        let previous = operation
+        previous?.cancel()
+        operation = Task {
+            await previous?.value
+            guard !Task.isCancelled else { return }
+            let center = UNUserNotificationCenter.current()
+            let id = HaruAppDelegate.morningReminderID
+            center.removePendingNotificationRequests(withIdentifiers: [id])
+            center.removeDeliveredNotifications(withIdentifiers: [id])
+            guard let date else {
+                report("cancelled")
+                return
+            }
+
+            do {
+                let allowed = try await center.requestAuthorization(options: [.alert, .sound])
+                guard !Task.isCancelled else { return }
+                guard allowed else {
+                    report("denied")
+                    return
+                }
+                let interval = date.timeIntervalSinceNow
+                guard interval > 0 else {
+                    report("error")
+                    return
+                }
+                let content = UNMutableNotificationContent()
+                content.title = "아침 루틴"
+                content.body = "오늘 정한 일을 확인할 시간이에요."
+                content.sound = .default
+                let trigger = UNTimeIntervalNotificationTrigger(timeInterval: max(1, interval), repeats: false)
+                try await center.add(UNNotificationRequest(identifier: id, content: content, trigger: trigger))
+                if !Task.isCancelled { report("scheduled") }
+            } catch {
+                if !Task.isCancelled { report("error") }
+            }
         }
     }
 }
