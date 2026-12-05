@@ -23,6 +23,7 @@ struct CommunityWebView: UIViewRepresentable {
         configuration.userContentController.add(context.coordinator, name: "haruSave")
         configuration.userContentController.add(context.coordinator, name: "haruBookmark")
         configuration.userContentController.add(context.coordinator, name: "haruMorningReminder")
+        configuration.userContentController.add(context.coordinator, name: "haruMorningBackup")
         configuration.ignoresViewportScaleLimits = false
         configuration.userContentController.addUserScript(WKUserScript(
             source: "window.haruLaunchStarted = \(Int(Date().timeIntervalSince1970 * 1000));",
@@ -72,10 +73,11 @@ struct CommunityWebView: UIViewRepresentable {
         browser.configuration.userContentController.removeScriptMessageHandler(forName: "haruSave")
         browser.configuration.userContentController.removeScriptMessageHandler(forName: "haruBookmark")
         browser.configuration.userContentController.removeScriptMessageHandler(forName: "haruMorningReminder")
+        browser.configuration.userContentController.removeScriptMessageHandler(forName: "haruMorningBackup")
     }
 
     @MainActor
-    final class Coordinator: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
+    final class Coordinator: NSObject, WKNavigationDelegate, WKScriptMessageHandler, UIDocumentPickerDelegate {
         var origin: URL
         var reportFailure: ((Bool) -> Void)?
         var requestedPage: URL?
@@ -169,6 +171,12 @@ struct CommunityWebView: UIViewRepresentable {
             guard message.frameInfo.isMainFrame,
                   let sender = message.frameInfo.request.url,
                   ServerAddress.contains(sender, origin: origin) else { return }
+            if message.name == "haruMorningBackup" {
+                if let source = message.body as? String, let browser = message.webView {
+                    exportMorningBackup(source, from: browser)
+                }
+                return
+            }
             if message.name == "haruMorningReminder" {
                 guard let change = message.body as? [String: Any],
                       let id = change["id"] as? String, id == HaruAppDelegate.morningReminderID,
@@ -232,6 +240,53 @@ struct CommunityWebView: UIViewRepresentable {
                 x: browser.bounds.midX, y: browser.bounds.midY, width: 1, height: 1
             )
             presenter.present(sheet, animated: true)
+        }
+
+        private weak var backupBrowser: WKWebView?
+        private var backupDirectory: URL?
+
+        private func exportMorningBackup(_ source: String, from browser: WKWebView) {
+            guard source.utf8.count <= 1_000_000, backupDirectory == nil,
+                  var presenter = browser.window?.rootViewController else { return }
+            while let presented = presenter.presentedViewController { presenter = presented }
+            guard !(presenter is UIDocumentPickerViewController) else { return }
+            let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            do {
+                try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+                let file = directory.appendingPathComponent("someonesaid-morning-\(Date().formatted(.iso8601.year().month().day())).json")
+                try Data(source.utf8).write(to: file, options: .atomic)
+                backupDirectory = directory
+                backupBrowser = browser
+                let picker = UIDocumentPickerViewController(forExporting: [file], asCopy: true)
+                picker.delegate = self
+                presenter.present(picker, animated: true)
+            } catch {
+                try? FileManager.default.removeItem(at: directory)
+                reportBackup("error", to: browser)
+            }
+        }
+
+        func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
+            if let browser = backupBrowser { reportBackup(urls.isEmpty ? "error" : "saved", to: browser) }
+            clearBackupExport()
+        }
+
+        func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
+            clearBackupExport()
+        }
+
+        private func clearBackupExport() {
+            if let directory = backupDirectory { try? FileManager.default.removeItem(at: directory) }
+            backupDirectory = nil
+            backupBrowser = nil
+        }
+
+        private func reportBackup(_ status: String, to browser: WKWebView) {
+            guard let url = browser.url, ServerAddress.contains(url, origin: origin) else { return }
+            browser.evaluateJavaScript(
+                "window.dispatchEvent(new CustomEvent('haru:morning-backup',{detail:{status:'\(status)'}}))",
+                completionHandler: nil
+            )
         }
 
         private static let morningReminder = MorningReminder()

@@ -64,6 +64,10 @@ public final class MainActivity extends ComponentActivity {
     private ValueCallback<Uri[]> photoResult;
     private static final int PICK_THEME_PHOTO = 34;
     private static final int SAVE_QUOTE_IMAGE = 35;
+    private static final int EXPORT_MORNING_BACKUP = 36;
+    private static final int IMPORT_MORNING_BACKUP = 37;
+    private static final int MAX_BACKUP_BYTES = 1_000_000;
+    private byte[] pendingMorningBackup;
     private String requestedId;
     private String requestedOrigin;
     private LocalDate readerDate;
@@ -248,7 +252,7 @@ public final class MainActivity extends ComponentActivity {
         browser.setOverScrollMode(View.OVER_SCROLL_NEVER);
         browser.getSettings().setJavaScriptEnabled(true);
         browser.getSettings().setSupportZoom(false);
-        browser.getSettings().setUserAgentString(browser.getSettings().getUserAgentString() + " HaruAndroid HaruMorning");
+        browser.getSettings().setUserAgentString(browser.getSettings().getUserAgentString() + " HaruAndroid HaruMorning HaruBackup");
         browser.setWebChromeClient(new WebChromeClient() {
             @Override
             public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
@@ -281,6 +285,10 @@ public final class MainActivity extends ComponentActivity {
                             Quotes.validId(id) && ("save".equals(change) || "remove".equals(change))) {
                         DailyWidget.setAppBookmark(MainActivity.this, id, "save".equals(change));
                     }
+                    return true;
+                }
+                if ("haru-backup".equals(url.getScheme())) {
+                    if (request.hasGesture() && hasTrustedPage(view)) pickMorningBackup(url);
                     return true;
                 }
                 if ("haru-morning".equals(url.getScheme())) {
@@ -601,6 +609,10 @@ public final class MainActivity extends ComponentActivity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == EXPORT_MORNING_BACKUP || requestCode == IMPORT_MORNING_BACKUP) {
+            finishMorningBackup(requestCode, resultCode, data);
+            return;
+        }
         if (requestCode == PICK_THEME_PHOTO && photoResult != null) {
             photoResult.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(resultCode, data));
             photoResult = null;
@@ -614,6 +626,66 @@ public final class MainActivity extends ComponentActivity {
             } catch (IOException | SecurityException error) {
                 android.widget.Toast.makeText(this, "이미지를 저장하지 못했어요.", android.widget.Toast.LENGTH_SHORT).show();
             }
+        }
+    }
+
+    private void pickMorningBackup(Uri url) {
+        try {
+            if ("export".equals(url.getHost())) {
+                String payload = url.getFragment();
+                if (payload == null || payload.length() > 1_333_336 || pendingMorningBackup != null) return;
+                byte[] bytes = Base64.decode(payload, Base64.DEFAULT);
+                if (bytes.length > MAX_BACKUP_BYTES) return;
+                pendingMorningBackup = bytes;
+                Intent picker = new Intent(Intent.ACTION_CREATE_DOCUMENT).setType("application/json")
+                        .addCategory(Intent.CATEGORY_OPENABLE)
+                        .putExtra(Intent.EXTRA_TITLE, "someonesaid-morning-" + java.time.LocalDate.now() + ".json");
+                startActivityForResult(picker, EXPORT_MORNING_BACKUP);
+            } else if ("import".equals(url.getHost())) {
+                Intent picker = new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*")
+                        .addCategory(Intent.CATEGORY_OPENABLE);
+                startActivityForResult(picker, IMPORT_MORNING_BACKUP);
+            }
+        } catch (IllegalArgumentException | android.content.ActivityNotFoundException error) {
+            pendingMorningBackup = null;
+            sendMorningBackup("{status:'error'}");
+        }
+    }
+
+    private void finishMorningBackup(int requestCode, int resultCode, Intent data) {
+        byte[] bytes = pendingMorningBackup;
+        if (requestCode == EXPORT_MORNING_BACKUP) pendingMorningBackup = null;
+        if (resultCode != RESULT_OK || data == null || data.getData() == null) return;
+        try {
+            if (requestCode == EXPORT_MORNING_BACKUP) {
+                if (bytes == null) throw new IOException("Missing backup");
+                try (var output = getContentResolver().openOutputStream(data.getData(), "w")) {
+                    if (output == null) throw new IOException("Missing destination");
+                    output.write(bytes);
+                }
+                sendMorningBackup("{status:'saved'}");
+            } else {
+                try (var input = getContentResolver().openInputStream(data.getData());
+                        var output = new java.io.ByteArrayOutputStream()) {
+                    if (input == null) throw new IOException("Missing source");
+                    byte[] buffer = new byte[8192];
+                    for (int count; (count = input.read(buffer)) != -1;) {
+                        if (output.size() + count > MAX_BACKUP_BYTES) throw new IOException("Backup too large");
+                        output.write(buffer, 0, count);
+                    }
+                    String source = new String(output.toByteArray(), java.nio.charset.StandardCharsets.UTF_8);
+                    sendMorningBackup("{source:" + org.json.JSONObject.quote(source) + "}");
+                }
+            }
+        } catch (IOException | SecurityException error) {
+            sendMorningBackup("{status:'error'}");
+        }
+    }
+
+    private void sendMorningBackup(String detail) {
+        if (hasTrustedPage(web)) {
+            web.evaluateJavascript("window.dispatchEvent(new CustomEvent('haru:morning-backup',{detail:"
+                    + detail + "}))", null);
         }
     }
 
