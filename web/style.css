@@ -1245,8 +1245,6 @@ html:is([data-keyboard-open],[data-native-keyboard-open]) .reader-app .thread-co
 .reader-app #saved-list { display: grid; max-inline-size: 52rem; margin-inline: auto; align-content: start; gap: .75rem; }
 .saved-card-remove svg { fill: currentColor; }
 
-.reader-app #write { grid-template-rows: auto minmax(0,1fr) auto auto; }
-.weekly-post-limit { padding: .25rem 1rem; font-size: .75rem; color: var(--muted); text-align: center; }
 .reader-app :is(#quote,.detail-quote,.activity-text) { white-space: pre-line; }
 #community-quote { resize: none; field-sizing: content; max-height: calc(3lh + 1rem); }
 html:is([data-keyboard-open],[data-native-keyboard-open]) #community-dialog.quote-discussion::backdrop {
@@ -1293,7 +1291,6 @@ html:is([data-keyboard-open],[data-native-keyboard-open]) .reader-app :is(.threa
 .reader-app :is(.thread-composer,#weekly-composer .compact-composer):focus-within .composer-toolbar {
   margin-top: .15rem;
 }
-html:is([data-keyboard-open],[data-native-keyboard-open]) .weekly-post-limit { display: none; }
 #weekly-composer:has(.category-picker) { z-index: 4; }
 .category-picker { z-index: 5; align-items: end; background: #10182035; }
 .category-picker-panel { max-height: 100%; overflow: auto; margin-bottom: .65rem; }
