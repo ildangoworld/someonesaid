@@ -756,7 +756,6 @@ export function initCommunity({ navigate, shareQuote, isSaved, toggleSaved, toas
       };
       comment.addEventListener('input', resize);
       comment.addEventListener('focus', resize);
-      comment.addEventListener('blur', resize);
       comment.placeholder = '댓글을 남겨 주세요';
       comment.addEventListener('focus', () => { comment.placeholder = '문장에 대한 생각을 남겨 주세요'; });
       comment.addEventListener('blur', () => { comment.placeholder = '댓글을 남겨 주세요'; });
@@ -766,6 +765,10 @@ export function initCommunity({ navigate, shareQuote, isSaved, toggleSaved, toas
       form.append(editor, toolbar);
       bindSendButton(comment, submit);
       keepComposerExpanded(comment, form);
+      comment.addEventListener('blur', () => {
+        if (comment.value) resize();
+        else comment.style.removeProperty('height');
+      });
       screen.node.append(form);
     } else {
       const returnToComment = () => back({ focus: 'community-comment' });
