@@ -3,10 +3,12 @@
 import argparse
 from contextlib import closing
 from datetime import date, datetime, timedelta, timezone
+from functools import lru_cache
 import hashlib
 from http.cookies import SimpleCookie, CookieError
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
+import math
 import mimetypes
 import os
 from pathlib import Path
@@ -15,10 +17,33 @@ import secrets
 import sqlite3
 import time
 import unicodedata
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, urlencode, urlsplit
+from urllib.request import urlopen
 
 ROOT = Path(__file__).resolve().parents[1]
 KST = timezone(timedelta(hours=9))
+WEATHER_CITIES = json.loads((ROOT / 'shared/korea-weather.json').read_text(encoding='utf-8'))
+
+
+@lru_cache(maxsize=64)
+def fetch_city_weather(city, cache_window):
+    latitude, longitude = WEATHER_CITIES[city]
+    query = urlencode({
+        'latitude': latitude, 'longitude': longitude, 'timezone': 'Asia/Seoul',
+        'forecast_days': 1, 'current': 'weather_code', 'daily': 'temperature_2m_min,temperature_2m_max',
+    })
+    with urlopen('https://api.open-meteo.com/v1/forecast?' + query, timeout=6) as response:
+        forecast = json.loads(response.read(65536))
+    result = {
+        'low': forecast['daily']['temperature_2m_min'][0],
+        'high': forecast['daily']['temperature_2m_max'][0],
+        'code': forecast['current']['weather_code'],
+    }
+    if not all(isinstance(value, (int, float)) and math.isfinite(value) for value in result.values()):
+        raise ValueError('Forecast data missing')
+    return result
+
+
 SUBMISSION_RULES = json.loads((ROOT / 'web/submission-rules.json').read_text(encoding='utf-8'))
 CATEGORIES = set(SUBMISSION_RULES['categories'])
 
@@ -173,6 +198,16 @@ class Handler(BaseHTTPRequestHandler):
                 if method != 'GET':
                     raise APIError(405, '지원하지 않는 요청이에요.')
                 self.static(request.path)
+                return
+            if method == 'GET' and request.path == '/api/weather':
+                city = parse_qs(request.query).get('city', [''])[0]
+                if city not in WEATHER_CITIES:
+                    raise APIError(400, '지원되는 지역을 선택해 주세요.')
+                try:
+                    forecast = fetch_city_weather(city, int(time.time()) // 600)
+                except (OSError, ValueError, KeyError, IndexError, TypeError):
+                    raise APIError(503, '날씨를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.') from None
+                self.json_response(200, forecast)
                 return
             if method != 'GET' and self.headers.get('Sec-Fetch-Site') in {'same-site', 'cross-site'}:
                 raise APIError(403, '이 사이트에서 다시 요청해 주세요.')
