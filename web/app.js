@@ -1,7 +1,7 @@
-import { initCardTools } from './card-tools.js?v=glass-composer-1';
-import { icon } from './icons.js?v=glass-composer-1';
-import { initCommunity } from './community.js?v=glass-composer-1';
-import { initMorning } from './morning.js?v=glass-composer-1';
+import { initCardTools } from './card-tools.js?v=glass-seam-2';
+import { icon } from './icons.js?v=glass-seam-2';
+import { initCommunity } from './community.js?v=glass-seam-2';
+import { initMorning } from './morning.js?v=glass-seam-2';
 
 const $ = (selector) => document.querySelector(selector);
 document.querySelectorAll('[data-icon]').forEach((node) => { node.innerHTML = icon(node.dataset.icon); });

@@ -358,7 +358,7 @@ html:is([data-keyboard-open],[data-native-keyboard-open]) #morning:focus-within 
   --pale: var(--glass-fill);
 }
 .reader-app #community-dialog.quote-discussion .discussion-header {
-  background: linear-gradient(var(--glass-shade),transparent);
+  background: transparent;
   border: 0;
 }
 .reader-app #community-dialog.quote-discussion .dialog-close { color: inherit; }
@@ -383,7 +383,8 @@ html:is([data-keyboard-open],[data-native-keyboard-open]) #morning:focus-within 
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
-.reader-app #main[data-screen="write"] .weekly-board-header {
+.reader-app #main[data-screen="write"]::after {
+  height: calc(var(--reader-safe-top) + 12rem);
   background: linear-gradient(var(--glass-shade),transparent);
 }
 .reader-app #write .board-order.sort-toggle { justify-content: flex-start; }
@@ -418,4 +419,37 @@ html:is([data-keyboard-open],[data-native-keyboard-open]) #morning:focus-within 
 }
 .reader-app :is(#write,#community-dialog.quote-discussion) .compact-composer .composer-toolbar .composer-send {
   color: var(--glass-ink);
+}
+
+.reader-app #community-dialog.quote-discussion::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: calc(var(--reader-safe-top) + var(--discussion-header-height) + 1.3rem);
+  background: linear-gradient(var(--glass-shade),transparent);
+  pointer-events: none;
+}
+.reader-app #community-dialog.quote-discussion .comment-header {
+  border: 0;
+  background: linear-gradient(var(--glass-shade),transparent);
+}
+html:is([data-keyboard-open],[data-native-keyboard-open]) #community-dialog.quote-discussion::backdrop {
+  background: var(--paper);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+html:is([data-keyboard-open],[data-native-keyboard-open]) .reader-app #community-dialog.quote-discussion #dialog-content > .dialog-view:has(.discussion-scroll) {
+  background: transparent;
+}
+.reader-app #write .weekly-board {
+  -webkit-mask-image: linear-gradient(#000 calc(100% - 24px),transparent);
+  mask-image: linear-gradient(#000 calc(100% - 24px),transparent);
+  padding-block-end: max(24px,.75rem);
+}
+#morning .morning-goal-dialog {
+  inset: var(--goal-top,5rem) 0 auto;
+  margin: 0 auto;
+  width: min(calc(100% - 1.5rem),28rem);
+  max-height: calc(min(var(--visual-composer-height,100dvh),var(--native-composer-height,100dvh)) - var(--goal-top,5rem) - .5rem);
+  border-radius: 1rem;
 }
