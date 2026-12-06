@@ -5,9 +5,9 @@
   <meta name="theme-color" content="#f8f8f3">
   <title>오늘의 문장 · 누군가의 문장</title>
   <link rel="icon" href="/assets/mark.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/style.css?v=glass-tabs-1">
-  <link rel="stylesheet" href="/morning.css?v=glass-tabs-1">
-  <script type="module" src="/app.js?v=glass-tabs-1"></script>
+  <link rel="stylesheet" href="/style.css?v=glass-composer-1">
+  <link rel="stylesheet" href="/morning.css?v=glass-composer-1">
+  <script type="module" src="/app.js?v=glass-composer-1"></script>
 </head>
 <body class="reader-app">
   <a class="skip" href="#main">본문으로 이동</a>
@@ -42,7 +42,7 @@
         <div id="board-period" class="board-tabs raised-tabs" role="group" aria-label="기간">
           <button data-period="week" aria-pressed="true"><span>주간</span></button><button data-period="month" aria-pressed="false"><span>월간</span></button><button data-period="all" aria-pressed="false"><span>전체</span></button>
         </div>
-        <div id="board-order" class="board-order raised-tabs" role="group" aria-label="정렬">
+        <div id="board-order" class="board-order sort-toggle" role="group" aria-label="정렬">
           <button data-order="latest" aria-pressed="true"><span>최신순</span></button><button data-order="popular" aria-pressed="false"><span>공감순</span></button>
         </div>
       </div>

@@ -664,7 +664,7 @@ export function initCommunity({ navigate, shareQuote, isSaved, toggleSaved, toas
       toast('문장을 삭제했어요.');
     } : null,() => openReport(quote,screen));
     if (fromAdmin) quoteActions.append(button('신고 관리로 돌아가기', 'dialog-link', openAdmin, 'arrow-left'));
-    const card = element('div', 'discussion-quote');
+    const card = element('div', 'discussion-quote weekly-item');
     card.append(menu,element('blockquote', 'detail-quote', quote.text));
     if (quote.author || quote.category) card.append(element('p', 'detail-byline', [quote.author, quote.category].filter(Boolean).join(' · ')));
     const scroll = element('div', 'discussion-scroll');
@@ -680,7 +680,7 @@ export function initCommunity({ navigate, shareQuote, isSaved, toggleSaved, toas
     }
     updateDiscussionTitle();
     const commentHeader = element('div', 'comment-header');
-    const sortButtons = element('div','comment-sort-tabs raised-tabs');
+    const sortButtons = element('div','comment-sort-tabs sort-toggle');
     sortButtons.setAttribute('role','group');
     sortButtons.setAttribute('aria-label','댓글 정렬');
     for (const [key, label] of [['best','공감순'],['latest','최신순']]) {
@@ -841,7 +841,7 @@ export function initCommunity({ navigate, shareQuote, isSaved, toggleSaved, toas
       const title = `${label} (${entries.length.toLocaleString('ko-KR')})`;
       document.querySelector('#page-title').textContent = title;
       target.replaceChildren();
-      const tabs = element('div','board-order activity-order raised-tabs');
+      const tabs = element('div','board-order activity-order sort-toggle');
       const list = element('div','activity-list');
       tabs.setAttribute('role','group');
       tabs.setAttribute('aria-label','활동 정렬');

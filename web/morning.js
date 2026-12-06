@@ -110,7 +110,7 @@ function chart(days, today, wake) {
   return figure;
 }
 
-export function initMorning(container = document.querySelector('#morning')) {
+export function initMorning(container = document.querySelector('#morning'), toast = () => {}) {
   if (!container) return { open() {}, recordVisit() {} };
   let state = readState();
   let visibleDay = dayKey(new Date());
@@ -141,15 +141,6 @@ export function initMorning(container = document.querySelector('#morning')) {
       <div class="morning-workspace">
         <section class="morning-card morning-pane" id="morning-tasks" role="tabpanel" aria-labelledby="morning-tasks-tab">
           <div class="morning-task-section">
-            <h3>아침 루틴</h3>
-            <ul class="morning-routines" aria-label="아침 루틴" data-morning-routines></ul>
-            <form class="morning-add" data-morning-routine-form>
-              <label class="morning-sr-only" for="morning-routine">루틴 이름</label>
-              <input id="morning-routine" name="routine" placeholder="새 루틴 이름" maxlength="60" required>
-              <button class="morning-secondary" type="submit">추가</button>
-            </form>
-          </div>
-          <div class="morning-task-section">
             <h3>오늘 꼭 할 일</h3>
             <div data-morning-task></div>
             <form class="morning-task-form" data-morning-task-form>
@@ -159,13 +150,21 @@ export function initMorning(container = document.querySelector('#morning')) {
               <button class="morning-secondary" type="button" data-morning-cancel hidden>취소</button>
             </form>
           </div>
+          <div class="morning-task-section">
+            <h3>반복 할 일</h3>
+            <ul class="morning-routines" aria-label="반복 할 일" data-morning-routines></ul>
+            <form class="morning-add" data-morning-routine-form>
+              <label class="morning-sr-only" for="morning-routine">반복할 일</label>
+              <input id="morning-routine" name="routine" placeholder="반복할 일 추가" maxlength="60" required>
+              <button class="morning-secondary" type="submit">추가</button>
+            </form>
+          </div>
         </section>
         <section class="morning-card morning-pane" id="morning-timeline" role="tabpanel" aria-labelledby="morning-timeline-tab" hidden>
           <div data-morning-timeline></div>
           <button class="morning-secondary morning-more" type="button" data-morning-more hidden>기록 더 보기</button>
         </section>
       </div>
-      <p class="morning-status" role="status" data-morning-status></p>
       <dialog class="morning-goal-dialog" aria-labelledby="morning-goal-title">
         <form class="morning-card" data-morning-goal-form>
           <h2 id="morning-goal-title">나의 목표</h2>
@@ -189,18 +188,17 @@ export function initMorning(container = document.querySelector('#morning')) {
           </div>
         </form>
         <form class="morning-settings-form" data-morning-notifications>
-          <label class="morning-check"><input name="enabled" type="checkbox"> 할 일 완료 확인 알림</label>
+          <label class="morning-check"><input name="enabled" type="checkbox" role="switch"> 할 일 완료 확인 알림</label>
           <label for="morning-reminder-time">알림 시각</label>
           <div><input id="morning-reminder-time" name="time" type="time" required><button class="morning-primary">저장</button></div>
           <p class="morning-note" role="status" data-morning-reminder-status></p>
         </form>
-          <div data-morning-settings-status class="morning-note" role="status"></div>
         </div>
       </details>
       <details class="morning-settings" data-morning-backup>
         <summary class="profile-row"><span>아침 기록 백업</span><i aria-hidden="true">${icon('chevron-right',16)}</i></summary>
         <div class="morning-settings-content">
-        <p class="morning-note">출석, 루틴, 할 일과 설정을 백업 파일로 저장해요. 파일 앱에서 iCloud Drive나 Google Drive를 선택할 수 있어요.</p>
+        <p class="morning-note">출석, 반복 할 일, 오늘 할 일과 설정을 백업 파일로 저장해요. 파일 앱에서 iCloud Drive나 Google Drive를 선택할 수 있어요.</p>
         <div class="morning-backup-actions">
           <button type="button" class="morning-secondary" data-backup-export>백업 저장</button>
           <button type="button" class="morning-secondary" data-backup-import>백업 파일 열기</button>
@@ -218,6 +216,7 @@ export function initMorning(container = document.querySelector('#morning')) {
       </details>
       `;
   const find = (name) => container.querySelector('[data-morning-' + name + ']') ?? profile.querySelector('[data-morning-' + name + ']');
+  profile.insertBefore(document.getElementById('widget-guide'), find('backup'));
   const routineForm = find('routine-form');
   const taskForm = find('task-form');
   const settingsForm = find('settings');
@@ -239,7 +238,8 @@ export function initMorning(container = document.querySelector('#morning')) {
     } catch {
       storageError = true;
     }
-    find('status').textContent = storageError ? '이 기기에 기록을 저장할 수 없어요.' : message;
+    if (storageError) toast('이 기기에 기록을 저장할 수 없어요.');
+    else if (message) toast(message);
   }
 
   function log(kind, label, now = new Date()) {
@@ -269,7 +269,7 @@ export function initMorning(container = document.querySelector('#morning')) {
     const list = find('routines');
     list.replaceChildren();
     const routines = state.routines.filter((routine) => !routine.removed);
-    if (!routines.length) list.append(make('li', 'morning-note', '매일 하고 싶은 일을 루틴으로 더해 보세요.'));
+    if (!routines.length) list.append(make('li', 'morning-note', '매일 하고 싶은 일을 추가해 보세요.'));
     for (const routine of routines) {
       const item = make('li', 'morning-routine');
       const done = Boolean(state.days[visibleDay]?.routineChecks[routine.id]);
@@ -278,18 +278,18 @@ export function initMorning(container = document.querySelector('#morning')) {
         const checked = !todayData().routineChecks[routine.id];
         todayData().routineChecks[routine.id] = checked;
         log(checked ? 'complete' : 'undo', routine.label);
-        persist(checked ? '루틴을 완료했어요.' : '루틴 완료를 취소했어요.');
+        persist();
         event.currentTarget.setAttribute('aria-pressed', String(checked));
         event.currentTarget.firstElementChild.textContent = checked ? '✓' : '';
         renderTimeline();
       });
       const remove = button('morning-icon-button', '×', () => {
         routine.removed = true;
-        persist('루틴을 삭제했어요.');
+        persist('반복 할 일을 삭제했어요.');
         renderRoutines();
         routineForm.elements.routine.focus();
       });
-      remove.setAttribute('aria-label', routine.label + ' 루틴 삭제');
+      remove.setAttribute('aria-label', routine.label + ' 반복 할 일 삭제');
       item.append(check, remove);
       list.append(item);
     }
@@ -365,7 +365,7 @@ export function initMorning(container = document.querySelector('#morning')) {
   }
 
   function renderTimeline() {
-    const labels = { visit: '첫 접속', routine: '루틴 추가', task: '할 일 저장', complete: '완료', undo: '완료 취소' };
+    const labels = { visit: '첫 접속', routine: '반복 할 일 추가', task: '할 일 저장', complete: '완료', undo: '완료 취소' };
     const daysWithEvents = Object.keys(state.days).filter((key) => state.days[key].events?.length).sort().reverse();
     const area = find('timeline');
     area.replaceChildren();
@@ -474,7 +474,7 @@ export function initMorning(container = document.querySelector('#morning')) {
     state.routines.push({ id: globalThis.crypto?.randomUUID?.() || Date.now() + '-' + Math.random(), label });
     input.value = '';
     log('routine', label);
-    persist('루틴을 추가했어요.');
+    persist('반복 할 일을 추가했어요.');
     renderRoutines();
     renderTimeline();
   });
@@ -486,7 +486,7 @@ export function initMorning(container = document.querySelector('#morning')) {
     if (nativeReminders) state.reminderEnabled = reminderToggle.checked;
     statusText = '';
     persist();
-    find('settings-status').textContent = '알림 설정을 저장했어요.';
+    if (!storageError) toast('알림 설정을 저장했어요.');
     reconcileReminder({ force: true, report: true });
     renderTask();
   });
@@ -522,7 +522,7 @@ export function initMorning(container = document.querySelector('#morning')) {
     if (!timePattern.test(wake)) return;
     state.wake = wake;
     persist();
-    find('settings-status').textContent = '기상 기준을 저장했어요.';
+    if (!storageError) toast('기상 기준을 저장했어요.');
     renderHistory();
   });
   find('more').addEventListener('click', () => {
