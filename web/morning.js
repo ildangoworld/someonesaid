@@ -165,12 +165,11 @@ export function initMorning(container = document.querySelector('#morning'), toas
           <button class="morning-secondary morning-more" type="button" data-morning-more hidden>기록 더 보기</button>
         </section>
       </div>
-      <dialog class="morning-goal-dialog" aria-labelledby="morning-goal-title">
+      <dialog class="morning-goal-dialog centered-account-dialog" aria-labelledby="morning-goal-title">
         <form class="morning-card" data-morning-goal-form>
           <h2 id="morning-goal-title">나의 목표</h2>
-          <p class="morning-note" id="morning-goal-note">바꾸기 전까지 매일 좋은 아침에 보여요.</p>
-          <textarea name="goal" aria-label="나의 목표" aria-describedby="morning-goal-note" maxlength="120" rows="3"></textarea>
-          <div class="dialog-actions"><button type="button" class="dialog-link" data-morning-goal-cancel>취소</button><button class="morning-primary">저장</button></div>
+          <textarea name="goal" aria-label="나의 목표" maxlength="120" rows="3"></textarea>
+          <div class="dialog-actions"><button type="button" class="dialog-link" data-morning-goal-cancel>취소</button><button class="dialog-primary">저장</button></div>
         </form>
       </dialog>
     </div>`;
@@ -600,6 +599,9 @@ export function initMorning(container = document.querySelector('#morning'), toas
   }
   goal.onclick = () => {
     goalForm.elements.goal.value = state.goal || '';
+    const height = window.visualViewport?.height ?? window.innerHeight;
+    const safeTop = document.querySelector('#screen-heading').getBoundingClientRect().top;
+    goalDialog.style.setProperty('--goal-top', `${Math.max(safeTop + 8, Math.min(height * .15, 120))}px`);
     goalDialog.showModal();
   };
   find('goal-cancel').onclick = () => goalDialog.close();
