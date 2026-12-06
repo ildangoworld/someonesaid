@@ -1,0 +1,20 @@
+<resources>
+    <string name="morning_widget_name">좋은 아침</string>
+    <string name="morning_widget_description">목표, 오늘 할 일, 최근 기상 기록</string>
+    <string name="morning_widget_no_goal">목표를 적어 보세요</string>
+    <string name="morning_widget_tasks">오늘 할 일</string>
+    <string name="morning_widget_empty">할 일이 없어요</string>
+    <string name="morning_widget_more">할 일 더 보기</string>
+    <string name="morning_widget_completed">%1$s 완료</string>
+    <string name="morning_widget_pending">%1$s 미완료</string>
+    <string name="morning_widget_weather">%1$s · %2$s  %3$d° / %4$d°</string>
+    <string name="morning_widget_wake_chart">최근 7일 기상 기록</string>
+    <string name="morning_widget_no_record">기록 없음</string>
+    <color name="morning_widget_ink">#182C30</color>
+    <color name="morning_widget_muted">#53686A</color>
+    <color name="morning_widget_accent">#14695F</color>
+    <color name="morning_widget_start">#DCEFE8</color>
+    <color name="morning_widget_end">#F3F7F7</color>
+    <color name="morning_widget_edge">#D3E3E2</color>
+    <color name="morning_widget_panel">#AFFFFFFF</color>
+</resources>

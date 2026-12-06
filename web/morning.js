@@ -1,4 +1,4 @@
-import { initMorningWeather } from './morning-weather.js?v=inline-tools-1';
+import { initMorningWeather } from './morning-weather.js?v=morning-widget-1';
 import { icon } from './icons.js?v=good-morning-1';
 import { initMorningBackup } from './morning-backup.js?v=morning-edit-1';
 
@@ -239,10 +239,52 @@ export function initMorning(container = document.querySelector('#morning'), toas
     return state.days[visibleDay] ||= { routineChecks: {}, events: [] };
   }
 
+  const widgetBridge = window.webkit?.messageHandlers?.haruMorningWidget;
+  const androidWidget = /\bHaruMorningWidget\b/.test(navigator.userAgent);
+  const widgetWeatherKey = 'haru.morning.widget-weather';
+  let widgetWeather;
+  try { widgetWeather = JSON.parse(localStorage.getItem(widgetWeatherKey)); } catch {}
+  let lastWidgetSnapshot;
+  let widgetSyncTimer;
+
+  function widgetSnapshot() {
+    const today = dayKey(new Date());
+    const wakes = Array.from({length: 7}, (_, index) => shiftDay(today, index - 6))
+      .flatMap(day => {
+        const time = state.days[day]?.visit?.time;
+        return timePattern.test(time ?? '') ? [{day,time}] : [];
+      });
+    const visible = state.todos.filter(todo => !todo.doneOn || todo.doneOn === today);
+    const tasks = [...visible.filter(todo => !todo.doneOn), ...visible.filter(todo => todo.doneOn)]
+      .slice(0,6).map(({label,doneOn}) => ({label: label.slice(0,120),doneOn}));
+    return {
+      goal: (state.goal || '').slice(0,120),
+      tasks, wakes,
+      weather: widgetWeather?.day === today ? widgetWeather : null,
+    };
+  }
+
+  if (androidWidget) window.haruMorningWidgetSnapshot = () => JSON.stringify(widgetSnapshot());
+
+  function syncWidget() {
+    if (!widgetBridge && !androidWidget) return;
+    clearTimeout(widgetSyncTimer);
+    widgetSyncTimer = setTimeout(() => {
+      const snapshot = JSON.stringify(widgetSnapshot());
+      if (snapshot === lastWidgetSnapshot) return;
+      try {
+        if (widgetBridge) widgetBridge.postMessage(snapshot);
+        else fetch('/.well-known/haru-morning-widget-sync', {cache: 'no-store'}).catch(() => {});
+        lastWidgetSnapshot = snapshot;
+      } catch {}
+    }, 80);
+  }
+
   function persist(message = '') {
     try {
       localStorage.setItem(storageKey, JSON.stringify(state));
       storageError = false;
+      syncWidget();
     } catch {
       storageError = true;
     }
@@ -453,6 +495,8 @@ export function initMorning(container = document.querySelector('#morning'), toas
     historyLimit = 7;
     renderTask({ reset: true });
     renderHistory();
+    syncWidget();
+    if (widgetBridge || androidWidget) weather.refresh();
     return true;
   }
 
@@ -595,9 +639,12 @@ export function initMorning(container = document.querySelector('#morning'), toas
     renderGoal();
     renderTask();
     renderHistory();
+    syncWidget();
   });
   window.addEventListener('pageshow', () => {
+    if (widgetBridge || androidWidget) weather.refresh();
     if (!nativeReminders && document.visibilityState !== 'hidden') recordVisit();
+    syncWidget();
   });
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') {
@@ -616,8 +663,13 @@ export function initMorning(container = document.querySelector('#morning'), toas
     renderTask({ reset: true });
     renderHistory();
     reconcileReminder();
+    syncWidget();
   });
-  const weather = initMorningWeather(find('weather'));
+  const weather = initMorningWeather(find('weather'), forecast => {
+    widgetWeather = forecast ? { ...forecast, day: dayKey(new Date()) } : null;
+    try { localStorage.setItem(widgetWeatherKey, JSON.stringify(widgetWeather)); } catch {}
+    syncWidget();
+  });
   const goal = find('goal');
   const goalForm = find('goal-form');
   const goalInput = goalForm.elements.goal;
@@ -705,7 +757,9 @@ export function initMorning(container = document.querySelector('#morning'), toas
   renderGoal();
   renderTask({ reset: true });
   renderHistory();
+  if (widgetBridge || androidWidget) weather.refresh();
   if (!nativeReminders && document.visibilityState !== 'hidden') recordVisit();
+  syncWidget();
 
   return {
     open() {

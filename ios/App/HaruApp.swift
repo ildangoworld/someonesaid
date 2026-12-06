@@ -154,6 +154,11 @@ struct HomeView: View {
         }
         .tint(HaruDesign.accent)
         .onOpenURL { url in
+            if url == HaruWidgetIdentity.morningURL {
+                appDelegate.hasMorningRoute = true
+                consumeMorningRoute()
+                return
+            }
             guard let id = Quote.id(from: url) else { return }
             showSettings = false
             selectedID = id

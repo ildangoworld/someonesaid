@@ -1,0 +1,9 @@
+<resources>
+    <color name="morning_widget_ink">#F0F5F5</color>
+    <color name="morning_widget_muted">#B9CDCF</color>
+    <color name="morning_widget_accent">#94E2CD</color>
+    <color name="morning_widget_start">#244344</color>
+    <color name="morning_widget_end">#19262E</color>
+    <color name="morning_widget_edge">#486566</color>
+    <color name="morning_widget_panel">#75344950</color>
+</resources>
