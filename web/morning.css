@@ -1,10 +1,14 @@
-#main[data-screen="morning"] {
-  --morning-header-height: 56px;
+/* Shared translucent surfaces for the two photo-backed screens. */
+.reader-app #main:is([data-screen="morning"],[data-screen="write"]) {
+  --glass-ink: var(--card-ink,var(--ink));
+  --glass-fill: color-mix(in srgb,var(--glass-ink) 12%,transparent);
+  --glass-edge: color-mix(in srgb,var(--glass-ink) 28%,transparent);
+  --glass-shade: color-mix(in srgb,var(--card-color,var(--paper)) 65%,transparent);
   isolation: isolate;
-  scroll-padding-block-start: var(--morning-header-height);
   background: var(--card-color,var(--paper));
+  color: var(--glass-ink);
 }
-#main[data-screen="morning"]::before {
+.reader-app #main:is([data-screen="morning"],[data-screen="write"])::before {
   content: "";
   position: fixed;
   inset: 0;
@@ -12,15 +16,105 @@
   pointer-events: none;
   background: var(--card-photo,none) center / cover;
 }
-#main[data-screen="morning"] #screen-heading {
-  position: sticky;
-  inset-block-start: 0;
-  z-index: 2;
-  min-height: var(--morning-header-height);
-  margin-block-end: .9rem;
-  padding-inline: .45rem .75rem;
-  border-radius: .85rem;
-  background: var(--surface);
+.reader-app #main:is([data-screen="morning"],[data-screen="write"])::after {
+  content: "";
+  position: fixed;
+  inset: 0 0 auto;
+  height: calc(var(--reader-safe-top) + 5.5rem);
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(var(--glass-shade),transparent);
+}
+.reader-app #main:is([data-screen="morning"],[data-screen="write"]) #screen-heading .round {
+  color: inherit;
+}
+.reader-app #main[data-screen="morning"] {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding-inline: 0;
+  padding-block-end: 0;
+  height: min(100dvh,var(--native-composer-height,var(--visual-composer-height,100dvh)));
+}
+.reader-app #main[data-screen="morning"] #screen-heading {
+  flex: none;
+  padding-inline: 1rem;
+}
+#morning,.morning-shell {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+}
+#morning .morning-shell {max-inline-size:none;gap:0}
+.morning-welcome,.morning-goal {
+  flex: none;
+  width: min(calc(100% - 2rem),42rem);
+  margin: 0 auto .65rem;
+  -webkit-backdrop-filter: blur(12px) saturate(130%);
+  backdrop-filter: blur(12px) saturate(130%);
+}
+#morning .morning-welcome,#morning .morning-goal {
+  background: var(--glass-fill);
+  border: 1px solid var(--glass-edge);
+  color: var(--glass-ink);
+}
+#morning .morning-goal > :is(:first-child,:last-child) {color:inherit;opacity:.85}
+#morning .morning-workspace {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  padding-block-end: var(--reader-safe-bottom);
+}
+#morning .morning-pane {
+  width: min(100%,42rem);
+  margin-inline: auto;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+}
+#morning .morning-tabs {flex:none;width:100%}
+#morning :is(.morning-workspace,.morning-status),.reader-app #write {
+  --ink: var(--glass-ink);
+  --muted: color-mix(in srgb,var(--glass-ink) 87%,transparent);
+  --green: var(--glass-ink);
+  --surface: var(--glass-fill);
+  --paper: var(--glass-fill);
+  --line: var(--glass-edge);
+  --pale: var(--glass-fill);
+}
+#morning .morning-workspace .morning-primary,
+.reader-app #write .dialog-secondary {
+  background: var(--glass-fill);
+  color: var(--glass-ink);
+  border: 1px solid var(--glass-edge);
+}
+#morning .morning-workspace .morning-secondary {color:var(--glass-ink);background:var(--glass-fill)}
+#morning .morning-workspace .morning-task-section {border-color:var(--glass-edge)}
+#morning .morning-workspace .morning-mark {border-color:var(--glass-edge)}
+#morning .morning-workspace .morning-mark {color:var(--card-color,var(--paper))}
+#morning .morning-status {flex:none;margin-inline:1rem}
+.reader-app #write :is(.weekly-board-header,.board-order) {background:transparent}
+.reader-app #write :is(.weekly-item,#weekly-composer .compact-composer.composer-editing) {
+  background: var(--glass-fill);
+  border: 1px solid var(--glass-edge);
+  -webkit-backdrop-filter: blur(12px) saturate(130%);
+  backdrop-filter: blur(12px) saturate(130%);
+}
+.reader-app #write #weekly-composer {
+  background: var(--glass-shade);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}
+.reader-app #write #weekly-composer::before {pointer-events:none}
+html:is([data-keyboard-open],[data-native-keyboard-open]) #morning:focus-within :is(.morning-welcome,.morning-goal) {display:none}
+@media (max-height: 560px) {
+  #morning .morning-welcome {padding-block:.55rem}
+  #morning .morning-plot {margin-block:.3rem}
+  #morning .morning-plot-axis {min-height:56px}
 }
 .morning-shell,#morning-profile-settings, .morning-weather-dialog {
   --morning-border:var(--line);
@@ -68,9 +162,15 @@
 }
 .morning-goal-dialog .dialog-actions {justify-content:flex-end}
 .morning-workspace {min-width:0}
-.morning-workspace .raised-tabs {border-radius:var(--radius) var(--radius) 0 0}
-.morning-workspace .morning-pane {border:0;border-radius:0 0 var(--radius) var(--radius);min-height:12rem}
-#morning-profile-settings {display:grid;gap:.6rem;margin-block-start:.75rem}
+#morning-profile-settings .morning-settings {padding:0;border-block-start:1px solid var(--line)}
+#morning-profile-settings summary.profile-row {display:flex;justify-content:space-between;font-weight:inherit}
+#morning-profile-settings summary::-webkit-details-marker {display:none}
+#morning-profile-settings details[open] summary i {rotate:90deg}
+.morning-settings-content {padding:.25rem 1rem .85rem}
+.morning-settings-content input:not([type="checkbox"]) {
+  min-height:44px;min-width:0;padding:.4rem .6rem;background:var(--paper);color:var(--ink);
+  border:1px solid var(--line);border-radius:.5rem;
+}
 #morning-profile-settings [role="status"]:empty {display:none}
 .morning-card {
   min-width:0;
@@ -206,3 +306,11 @@
   gap: .4rem;
   margin-block: .5rem;
 }
+
+#morning :is(.morning-goal-dialog,.morning-weather-dialog) {
+  background: color-mix(in srgb,var(--surface) 88%,transparent);
+  border-color: color-mix(in srgb,var(--line) 75%,transparent);
+  -webkit-backdrop-filter: blur(18px) saturate(135%);
+  backdrop-filter: blur(18px) saturate(135%);
+}
+#morning :is(.morning-goal-dialog,.morning-weather-dialog) .morning-card {background:transparent}

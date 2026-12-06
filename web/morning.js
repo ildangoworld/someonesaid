@@ -134,11 +134,11 @@ export function initMorning(container = document.querySelector('#morning')) {
         <div data-morning-chart></div>
       </section>
       <button class="morning-goal" type="button" data-morning-goal><span aria-hidden="true" data-goal-icon></span><span data-morning-goal-text></span><span aria-hidden="true" data-goal-edit></span></button>
-      <div class="morning-workspace">
-        <div class="raised-tabs morning-tabs" role="tablist" aria-label="좋은 아침">
+      <div class="raised-tabs morning-tabs" role="tablist" aria-label="좋은 아침">
           <button type="button" id="morning-tasks-tab" role="tab" aria-selected="true" aria-controls="morning-tasks">오늘 할 일</button>
           <button type="button" id="morning-timeline-tab" role="tab" aria-selected="false" aria-controls="morning-timeline" tabindex="-1">타임라인</button>
         </div>
+      <div class="morning-workspace">
         <section class="morning-card morning-pane" id="morning-tasks" role="tabpanel" aria-labelledby="morning-tasks-tab">
           <div class="morning-task-section">
             <h3>아침 루틴</h3>
@@ -177,8 +177,9 @@ export function initMorning(container = document.querySelector('#morning')) {
     </div>`;
   const profile = document.querySelector('#morning-profile-settings');
   profile.innerHTML = `
-      <details class="morning-card morning-settings">
-        <summary>기상 기준 시각</summary>
+      <details class="morning-settings">
+        <summary class="profile-row"><span>기상·알림 설정</span><i aria-hidden="true">${icon('chevron-right',16)}</i></summary>
+        <div class="morning-settings-content">
         <form class="morning-settings-form" data-morning-settings>
           <label for="morning-wake">기상 기준 시각</label>
           <p class="morning-note" id="morning-wake-note">매일 이 시각 이후 앱을 처음 열면 자동으로 기록해요.</p>
@@ -187,19 +188,18 @@ export function initMorning(container = document.querySelector('#morning')) {
             <button class="morning-primary" type="submit">기준 저장</button>
           </div>
         </form>
-      </details>
-      <details class="morning-card morning-settings">
-        <summary>알림</summary>
         <form class="morning-settings-form" data-morning-notifications>
           <label class="morning-check"><input name="enabled" type="checkbox"> 할 일 완료 확인 알림</label>
           <label for="morning-reminder-time">알림 시각</label>
           <div><input id="morning-reminder-time" name="time" type="time" required><button class="morning-primary">저장</button></div>
           <p class="morning-note" role="status" data-morning-reminder-status></p>
         </form>
+          <div data-morning-settings-status class="morning-note" role="status"></div>
+        </div>
       </details>
-      <div data-morning-settings-status class="morning-note" role="status"></div>
-      <details class="morning-card morning-settings" data-morning-backup>
-        <summary>아침 기록 백업</summary>
+      <details class="morning-settings" data-morning-backup>
+        <summary class="profile-row"><span>아침 기록 백업</span><i aria-hidden="true">${icon('chevron-right',16)}</i></summary>
+        <div class="morning-settings-content">
         <p class="morning-note">출석, 루틴, 할 일과 설정을 백업 파일로 저장해요. 파일 앱에서 iCloud Drive나 Google Drive를 선택할 수 있어요.</p>
         <div class="morning-backup-actions">
           <button type="button" class="morning-secondary" data-backup-export>백업 저장</button>
@@ -214,6 +214,7 @@ export function initMorning(container = document.querySelector('#morning')) {
           </div>
         </div>
         <p class="morning-note" role="status"></p>
+        </div>
       </details>
       `;
   const find = (name) => container.querySelector('[data-morning-' + name + ']') ?? profile.querySelector('[data-morning-' + name + ']');
@@ -611,14 +612,42 @@ export function initMorning(container = document.querySelector('#morning')) {
     goalDialog.close();
   };
   const tabs = [...container.querySelectorAll('[role="tab"]')];
+  const workspace = container.querySelector('.morning-workspace');
+  let currentTab = tabs[0];
+  let panelMotion;
   function selectTab(selected) {
+    if (selected === currentTab) return;
+    const direction = tabs.indexOf(selected) > tabs.indexOf(currentTab) ? 1 : -1;
+    currentTab = selected;
+    panelMotion?.cancel();
+    workspace.scrollTop = 0;
     for (const tab of tabs) {
       const active = selected === tab;
       tab.setAttribute('aria-selected', String(active));
       tab.tabIndex = active ? 0 : -1;
-      document.getElementById(tab.getAttribute('aria-controls')).hidden = !active;
+      const panel = document.getElementById(tab.getAttribute('aria-controls'));
+      panel.hidden = !active;
+      if (active && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        panelMotion = panel.animate([
+          { transform: `translateX(${direction * 32}px)`, opacity: .6 },
+          { transform: 'translateX(0)', opacity: 1 },
+        ], { duration: 200, easing: 'cubic-bezier(.2,.7,.3,1)' });
+      }
     }
   }
+  let touch;
+  workspace.addEventListener('touchstart', event => {
+    touch = event.touches.length === 1 && !event.target.closest('input,textarea,select')
+      ? event.touches[0] : null;
+  }, { passive: true });
+  workspace.addEventListener('touchend', event => {
+    if (!touch || event.touches.length || !event.changedTouches.length) return;
+    const dx = event.changedTouches[0].clientX - touch.clientX;
+    const dy = event.changedTouches[0].clientY - touch.clientY;
+    touch = null;
+    if (Math.abs(dx) > 55 && Math.abs(dx) > 1.5 * Math.abs(dy)) selectTab(tabs[dx < 0 ? 1 : 0]);
+  }, { passive: true });
+  workspace.addEventListener('touchcancel', () => { touch = null; }, { passive: true });
   for (const [index, tab] of tabs.entries()) {
     tab.onclick = () => selectTab(tab);
     tab.onkeydown = event => {
@@ -632,7 +661,7 @@ export function initMorning(container = document.querySelector('#morning')) {
   if ('IntersectionObserver' in window) {
     new IntersectionObserver(([entry]) => {
       if (entry.isIntersecting && !entry.target.hidden) entry.target.click();
-    }, { root: document.querySelector('#main'), rootMargin: '0px 0px 120px' }).observe(find('more'));
+    }, { root: workspace, rootMargin: '0px 0px 120px' }).observe(find('more'));
   }
   syncSettings();
   renderGoal();

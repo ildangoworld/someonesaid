@@ -1404,28 +1404,60 @@ html:not([data-keyboard-open],[data-native-keyboard-open]) .reader-app .quote-di
   inset-block-start: 8px;
 }
 
-/* Section tabs join the surface below. Ranking controls keep their underline. */
+/* One sliding selection treatment for screen and dialog tabs. */
 .reader-app .raised-tabs {
+  --tab-count: 2;
+  --tab-index: 0;
+  --tab-selected-surface: color-mix(in srgb,var(--ink) 10%,var(--surface));
   display: flex;
   gap: 0;
+  position: relative;
+  isolation: isolate;
   padding: 0;
-  background: var(--paper);
+  border-radius: 0;
+  border-block-end: 1px solid var(--line);
+  background: transparent;
+}
+.reader-app .raised-tabs:has(> button:nth-child(3)) {--tab-count:3}
+.reader-app .raised-tabs:has(> button:nth-child(2):is([aria-selected="true"],[aria-pressed="true"])) {--tab-index:1}
+.reader-app .raised-tabs:has(> button:nth-child(3):is([aria-selected="true"],[aria-pressed="true"])) {--tab-index:2}
+.reader-app .raised-tabs:has(> button:is([aria-selected="true"],[aria-pressed="true"]))::before {
+  content: "";
+  position: absolute;
+  inset-block: 4px 0;
+  inset-inline-start: calc(100% * var(--tab-index) / var(--tab-count));
+  width: calc(100% / var(--tab-count));
+  z-index: -1;
+  background: var(--tab-selected-surface);
+  border-radius: .95rem .95rem 0 0;
+  transition: inset-inline-start 200ms cubic-bezier(.2,.7,.3,1);
+  pointer-events: none;
 }
 .reader-app .raised-tabs > button {
   flex: 1 1 0;
   min-width: 0;
-  min-height: 48px;
-  border: 0;
-  border-radius: 1.2rem 1.2rem 0 0;
+  min-height: 46px;
   padding: .4rem .25rem;
+  border: 0;
   color: var(--muted);
 }
 .reader-app .raised-tabs > button:is([aria-selected="true"],[aria-pressed="true"]) {
-  background: var(--surface);
-  color: var(--green);
+  color: var(--ink);
   font-weight: 700;
 }
-.reader-app #widget .raised-tabs { display: flex; }
-.reader-app #widget .raised-tabs > button[aria-pressed="true"] { color: var(--green); }
-.reader-app .raised-tabs button span::after { content: none; }
-.reader-app #write .board-order { background: var(--surface); }
+.reader-app #widget .raised-tabs {display:flex;width:100%}
+.reader-app #widget .raised-tabs > button[aria-pressed="true"] {background:transparent}
+.reader-app .raised-tabs button span::after {content:none !important}
+.reader-app #main:is([data-screen="morning"],[data-screen="write"]) .raised-tabs {
+  --tab-selected-surface: var(--glass-fill);
+  color: var(--glass-ink);
+  border-color: var(--glass-edge);
+  background: var(--glass-shade);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+.reader-app #main:is([data-screen="morning"],[data-screen="write"]) .raised-tabs > button {color:inherit}
+.reader-app :is(dialog,[role="dialog"]) :is(input,textarea):focus-visible {outline:none}
+@media (prefers-reduced-motion: reduce) {
+  .reader-app .raised-tabs::before {transition:none}
+}
