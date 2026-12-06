@@ -314,3 +314,108 @@ html:is([data-keyboard-open],[data-native-keyboard-open]) #morning:focus-within 
   backdrop-filter: blur(18px) saturate(135%);
 }
 #morning :is(.morning-goal-dialog,.morning-weather-dialog) .morning-card {background:transparent}
+
+#morning .morning-goal { width: min(calc(100% - 2rem),42rem); }
+.morning-check input[role="switch"] {
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
+  flex: none;
+  inline-size: 44px;
+  block-size: 26px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--line);
+}
+.morning-check input[role="switch"]::before {
+  content: "";
+  position: absolute;
+  inset: 3px auto 3px 3px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: white;
+  box-shadow: 0 1px 3px #0003;
+}
+.morning-check input[role="switch"]:checked { background:var(--green);border-color:var(--green); }
+.morning-check input[role="switch"]:checked::before { inset-inline: auto 3px; }
+.morning-check input[role="switch"]:disabled { opacity: .55; }
+
+.reader-app #community-dialog.quote-discussion {
+  --glass-ink: var(--card-ink,var(--ink));
+  --glass-fill: color-mix(in srgb,var(--glass-ink) 12%,transparent);
+  --glass-edge: color-mix(in srgb,var(--glass-ink) 30%,transparent);
+  --glass-shade: color-mix(in srgb,var(--card-color,var(--paper)) 80%,transparent);
+  background: var(--card-photo,none) center top / cover, var(--card-color,var(--paper));
+  color: var(--glass-ink);
+}
+.reader-app #community-dialog.quote-discussion :is(.discussion-scroll,.discussion-header,.thread-composer) {
+  --ink: var(--glass-ink);
+  --muted: color-mix(in srgb,var(--glass-ink) 88%,transparent);
+  --green: var(--glass-ink);
+  --line: var(--glass-edge);
+  --surface: var(--glass-fill);
+  --paper: var(--glass-fill);
+  --pale: var(--glass-fill);
+}
+.reader-app #community-dialog.quote-discussion .discussion-header {
+  background: linear-gradient(var(--glass-shade),transparent);
+  border: 0;
+}
+.reader-app #community-dialog.quote-discussion .dialog-close { color: inherit; }
+.reader-app #community-dialog.quote-discussion .discussion-quote.weekly-item {
+  width: min(calc(100% - 2rem),42rem);
+  margin: .6rem auto;
+  padding: 2.1rem 1rem .45rem;
+  border: 1px solid var(--glass-edge);
+  border-radius: 1rem;
+  background: var(--glass-fill);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+.reader-app #community-dialog.quote-discussion .comment-card { border-color: var(--glass-edge); }
+.reader-app #write .weekly-item :is(.vote-button,.discussion-action) {
+  border: 0;
+  background: transparent;
+}
+.reader-app #main[data-screen="write"] :is(.weekly-board-header,.raised-tabs) {
+  background: transparent;
+  border-color: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.reader-app #main[data-screen="write"] .weekly-board-header {
+  background: linear-gradient(var(--glass-shade),transparent);
+}
+.reader-app #write .board-order.sort-toggle { justify-content: flex-start; }
+
+/* The composer is the only bounded element in its dock. */
+.reader-app #write #weekly-composer,
+.reader-app #community-dialog.quote-discussion #dialog-content > .dialog-view:has(.discussion-scroll) {
+  background: linear-gradient(to top,var(--glass-shade),transparent) bottom / 100% 7rem no-repeat;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.reader-app #write #weekly-composer::before,
+.reader-app #community-dialog.quote-discussion :is(.thread-composer,.comment-login)::before { display: none; }
+.reader-app #community-dialog.quote-discussion .thread-composer { margin-top: 0; }
+.reader-app :is(#write,#community-dialog.quote-discussion) .compact-composer {
+  border: 1px solid var(--glass-edge);
+  border-radius: 1.35rem;
+  background: var(--glass-fill);
+  -webkit-backdrop-filter: blur(16px) saturate(135%);
+  backdrop-filter: blur(16px) saturate(135%);
+}
+.reader-app :is(#write,#community-dialog.quote-discussion) .compact-composer:not(:focus-within,.composer-editing):not(:has(textarea:not(:placeholder-shown),.category-trigger[aria-expanded="true"])) {
+  padding: 0 .45rem 0 .75rem;
+}
+.reader-app :is(#write,#community-dialog.quote-discussion) .compact-composer:not(:focus-within,.composer-editing):not(:has(textarea:not(:placeholder-shown),.category-trigger[aria-expanded="true"])) textarea {
+  border: 0;
+  background: transparent;
+  padding-inline: 0;
+}
+.reader-app :is(#write,#community-dialog.quote-discussion) .compact-composer textarea::placeholder {
+  color: var(--muted);
+}
+.reader-app :is(#write,#community-dialog.quote-discussion) .compact-composer .composer-toolbar .composer-send {
+  color: var(--glass-ink);
+}

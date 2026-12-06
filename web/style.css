@@ -1461,3 +1461,56 @@ html:not([data-keyboard-open],[data-native-keyboard-open]) .reader-app .quote-di
 @media (prefers-reduced-motion: reduce) {
   .reader-app .raised-tabs::before {transition:none}
 }
+
+/* Compact sort controls share the same pressed-state behavior across lists. */
+.reader-app :is(.board-order,.comment-sort-tabs).sort-toggle {
+  display: flex;
+  justify-content: flex-start;
+  gap: .35rem;
+  padding: .25rem 1rem;
+  border: 0;
+}
+.reader-app .sort-toggle > button {
+  flex: 0 0 auto;
+  min-height: 44px;
+  padding-inline: .8rem;
+  border: 1px solid transparent;
+  border-radius: 999px;
+}
+.reader-app .sort-toggle > button[aria-pressed="true"] {
+  border-color: var(--line);
+  background: var(--surface);
+  color: var(--ink);
+}
+.reader-app .sort-toggle > button span::after { content: none; }
+.reader-app .quote-discussion .comment-header { padding-inline: 0; }
+
+/* Popups use a neutral translucent surface independent of the photo theme. */
+.reader-app dialog:not(.quote-discussion), .reader-app .quote-confirmation-panel {
+  background: color-mix(in srgb,var(--surface) 90%,transparent);
+  border-color: color-mix(in srgb,var(--line) 78%,transparent);
+  -webkit-backdrop-filter: blur(20px) saturate(140%);
+  backdrop-filter: blur(20px) saturate(140%);
+}
+.reader-app dialog:not(.quote-discussion)::backdrop {
+  background: #18232c47;
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
+}
+.reader-app dialog:not(.quote-discussion) :is(input,textarea) {
+  background: color-mix(in srgb,var(--paper) 85%,transparent);
+}
+.reader-app #main[data-screen="profile"] {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding-block-end: 0;
+}
+.reader-app #main[data-screen="profile"] > #screen-heading { flex: none; }
+.reader-app #profile {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-block-end: max(1rem,var(--reader-safe-bottom));
+}

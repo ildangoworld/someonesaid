@@ -115,7 +115,9 @@ export function initCardTools(currentQuote) {
     card.classList.toggle('has-photo',!!theme.image);
     const main = document.querySelector('#main');
     for (const key of ['--card-color','--card-ink','--card-photo']) {
-      main.style.setProperty(key, card.style.getPropertyValue(key));
+      const value = card.style.getPropertyValue(key);
+      main.style.setProperty(key, value);
+      document.querySelector('#community-dialog').style.setProperty(key, value);
     }
     try { localStorage.setItem(preferenceKey,theme.id); } catch {}
   }
