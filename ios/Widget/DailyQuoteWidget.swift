@@ -141,7 +141,6 @@ struct ScrapQuoteIntent: AppIntent {
     }
 }
 
-@main
 struct DailyQuoteWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: HaruWidgetIdentity.kind, provider: QuoteProvider()) { entry in

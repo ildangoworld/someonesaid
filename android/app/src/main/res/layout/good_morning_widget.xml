@@ -1,0 +1,59 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/morning_widget_card" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="@drawable/morning_widget_background" android:orientation="vertical" android:padding="12dp">
+    <TextView android:id="@+id/morning_widget_title" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:textColor="@color/morning_widget_accent"
+        android:textSize="14sp" android:maxLines="1"
+        android:ellipsize="end" android:text="@string/morning_widget_name"
+        android:textStyle="bold" />
+    <LinearLayout android:id="@+id/morning_widget_brief" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:layout_marginTop="6dp" android:orientation="vertical"
+        android:background="@drawable/morning_widget_panel" android:padding="7dp" android:visibility="gone">
+        <TextView android:id="@+id/morning_widget_date" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:textColor="@color/morning_widget_ink"
+            android:textSize="13sp" android:maxLines="1"
+            android:ellipsize="end" android:textStyle="bold" />
+        <TextView android:id="@+id/morning_widget_weather" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:textColor="@color/morning_widget_muted"
+            android:textSize="12sp" android:maxLines="1"
+            android:ellipsize="end" />
+        <ImageView android:id="@+id/morning_widget_chart" android:layout_width="match_parent"
+            android:layout_height="42dp" android:scaleType="fitXY"
+            android:contentDescription="@string/morning_widget_wake_chart" />
+    </LinearLayout>
+    <TextView android:id="@+id/morning_widget_goal" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:textColor="@color/morning_widget_ink"
+        android:textSize="14sp" android:maxLines="1"
+        android:ellipsize="end" android:text="@string/morning_widget_no_goal"
+        android:textStyle="bold" android:layout_marginTop="5dp" />
+    <TextView android:id="@+id/morning_widget_tasks" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:textColor="@color/morning_widget_muted"
+        android:textSize="11sp" android:maxLines="1"
+        android:ellipsize="end" android:text="@string/morning_widget_tasks"
+        android:layout_marginTop="5dp" />
+    <TextView android:id="@+id/morning_widget_empty" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:textColor="@color/morning_widget_muted"
+        android:textSize="12sp" android:maxLines="1"
+        android:ellipsize="end" android:text="@string/morning_widget_empty" />
+    <TextView android:id="@+id/morning_task_1" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:textColor="@color/morning_widget_ink"
+        android:textSize="12sp" android:maxLines="1"
+        android:ellipsize="end" android:visibility="gone" />
+    <TextView android:id="@+id/morning_task_2" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:textColor="@color/morning_widget_ink"
+        android:textSize="12sp" android:maxLines="1"
+        android:ellipsize="end" android:visibility="gone" />
+    <TextView android:id="@+id/morning_task_3" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:textColor="@color/morning_widget_ink"
+        android:textSize="12sp" android:maxLines="1"
+        android:ellipsize="end" android:visibility="gone" />
+    <TextView android:id="@+id/morning_task_4" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:textColor="@color/morning_widget_ink"
+        android:textSize="12sp" android:maxLines="1"
+        android:ellipsize="end" android:visibility="gone" />
+    <TextView android:id="@+id/morning_widget_more" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:textColor="@color/morning_widget_muted"
+        android:textSize="11sp" android:maxLines="1"
+        android:ellipsize="end" android:text="@string/morning_widget_more"
+        android:visibility="gone" />
+</LinearLayout>

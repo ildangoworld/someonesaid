@@ -6,6 +6,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		030000000000000000000015 /* GoodMorningWidget.swift */ = {isa = PBXBuildFile; fileRef = 010000000000000000000013; };
 		030000000000000000000014 /* WidgetAssets.xcassets */ = {isa = PBXBuildFile; fileRef = 010000000000000000000012; };
 		030000000000000000000001 /* CommunityWebView.swift */ = {isa = PBXBuildFile; fileRef = 010000000000000000000001; };
 		030000000000000000000002 /* HaruApp.swift */ = {isa = PBXBuildFile; fileRef = 010000000000000000000002; };
@@ -35,6 +36,7 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		010000000000000000000013 /* GoodMorningWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoodMorningWidget.swift; sourceTree = "<group>"; };
 		010000000000000000000012 /* WidgetAssets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = WidgetAssets.xcassets; sourceTree = "<group>"; };
 		010000000000000000000001 /* CommunityWebView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CommunityWebView.swift; sourceTree = "<group>"; };
 		010000000000000000000002 /* HaruApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HaruApp.swift; sourceTree = "<group>"; };
@@ -62,7 +64,7 @@
 
 /* Begin PBXGroup section */
 		020000000000000000000001 /* App */ = {isa = PBXGroup; children = (010000000000000000000001, 010000000000000000000002, 010000000000000000000003, 010000000000000000000004, 010000000000000000000009, 01000000000000000000000C, 01000000000000000000000D,); path = App; sourceTree = "<group>"; };
-		020000000000000000000002 /* Widget */ = {isa = PBXGroup; children = (010000000000000000000008, 01000000000000000000000E, 01000000000000000000000F, 010000000000000000000012,); path = Widget; sourceTree = "<group>"; };
+		020000000000000000000002 /* Widget */ = {isa = PBXGroup; children = (010000000000000000000008, 01000000000000000000000E, 01000000000000000000000F, 010000000000000000000012, 010000000000000000000013,); path = Widget; sourceTree = "<group>"; };
 		020000000000000000000003 /* Shared */ = {isa = PBXGroup; children = (010000000000000000000005, 010000000000000000000006, 010000000000000000000007, 01000000000000000000000A,); path = Shared; sourceTree = "<group>"; };
 		020000000000000000000004 /* Products */ = {isa = PBXGroup; children = (010000000000000000000010, 010000000000000000000011,); name = Products; sourceTree = "<group>"; };
 		020000000000000000000005 /* Root */ = {isa = PBXGroup; children = (020000000000000000000001, 020000000000000000000003, 020000000000000000000002, 01000000000000000000000B, 020000000000000000000004,); sourceTree = "<group>"; };
@@ -84,7 +86,7 @@
 
 /* Begin PBXSourcesBuildPhase section */
 		040000000000000000000001 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (030000000000000000000001, 030000000000000000000002, 030000000000000000000003, 030000000000000000000004, 030000000000000000000005, 030000000000000000000006, 030000000000000000000007,); runOnlyForDeploymentPostprocessing = 0; };
-		040000000000000000000002 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (03000000000000000000000C, 03000000000000000000000D, 03000000000000000000000E, 03000000000000000000000F,); runOnlyForDeploymentPostprocessing = 0; };
+		040000000000000000000002 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (03000000000000000000000C, 03000000000000000000000D, 03000000000000000000000E, 03000000000000000000000F, 030000000000000000000015,); runOnlyForDeploymentPostprocessing = 0; };
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */

@@ -24,6 +24,7 @@ struct CommunityWebView: UIViewRepresentable {
         configuration.userContentController.add(context.coordinator, name: "haruBookmark")
         configuration.userContentController.add(context.coordinator, name: "haruMorningReminder")
         configuration.userContentController.add(context.coordinator, name: "haruMorningBackup")
+        configuration.userContentController.add(context.coordinator, name: "haruMorningWidget")
         configuration.ignoresViewportScaleLimits = false
         configuration.userContentController.addUserScript(WKUserScript(
             source: "window.haruLaunchStarted = \(Int(Date().timeIntervalSince1970 * 1000));",
@@ -74,6 +75,7 @@ struct CommunityWebView: UIViewRepresentable {
         browser.configuration.userContentController.removeScriptMessageHandler(forName: "haruBookmark")
         browser.configuration.userContentController.removeScriptMessageHandler(forName: "haruMorningReminder")
         browser.configuration.userContentController.removeScriptMessageHandler(forName: "haruMorningBackup")
+        browser.configuration.userContentController.removeScriptMessageHandler(forName: "haruMorningWidget")
     }
 
     @MainActor
@@ -171,6 +173,16 @@ struct CommunityWebView: UIViewRepresentable {
             guard message.frameInfo.isMainFrame,
                   let sender = message.frameInfo.request.url,
                   ServerAddress.contains(sender, origin: origin) else { return }
+            if message.name == "haruMorningWidget" {
+                guard let payload = message.body as? String,
+                      let data = payload.data(using: .utf8),
+                      MorningWidgetSnapshot.decode(data) != nil else { return }
+                let defaults = DailyQuotes.defaults
+                guard defaults.data(forKey: HaruWidgetIdentity.morningSnapshot) != data else { return }
+                defaults.set(data, forKey: HaruWidgetIdentity.morningSnapshot)
+                WidgetCenter.shared.reloadTimelines(ofKind: HaruWidgetIdentity.morningKind)
+                return
+            }
             if message.name == "haruMorningBackup" {
                 if let source = message.body as? String, let browser = message.webView {
                     exportMorningBackup(source, from: browser)

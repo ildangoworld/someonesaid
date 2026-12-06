@@ -28,7 +28,7 @@ function condition(code) {
   return '비';
 }
 
-export function initMorningWeather(host) {
+export function initMorningWeather(host, onForecast = () => {}) {
   let city = 'seoul';
   try {
     const stored = localStorage.getItem(locationKey);
@@ -73,12 +73,15 @@ export function initMorningWeather(host) {
     region.focus({preventScroll:true});
   });
   let refreshedAt = 0;
+  let refreshedDay;
   let version = 0;
   let lastWeather;
   control.textContent = cities[city] + ' 날씨';
 
   async function refresh() {
-    if (Date.now() - refreshedAt < 20 * 60_000) return;
+    const today = new Date().toDateString();
+    if (refreshedDay === today && Date.now() - refreshedAt < 20 * 60_000) return;
+    refreshedDay = today;
     const current = ++version;
     refreshedAt = Date.now();
     try {
@@ -100,6 +103,7 @@ export function initMorningWeather(host) {
       const { low, high, code } = forecast;
       if (current !== version || ![low, high, code].every(Number.isFinite)) return;
       lastWeather = { city, low, high, code };
+      onForecast({ label: cities[city], condition: condition(code), low: Math.round(low), high: Math.round(high) });
       const name = document.createElement('span');
       name.textContent = cities[city] + ' · ' + condition(code);
       const range = document.createElement('strong');
@@ -131,6 +135,7 @@ export function initMorningWeather(host) {
     control.setAttribute('aria-label', '오늘 날씨 지역 설정');
     refreshedAt = 0;
     lastWeather = null;
+    onForecast(null);
     refresh();
     dialog.close();
   };

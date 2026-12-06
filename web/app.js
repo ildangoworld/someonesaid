@@ -1,7 +1,7 @@
 import { initCardTools } from './card-tools.js?v=inline-tools-1';
 import { icon } from './icons.js?v=inline-tools-1';
 import { initCommunity } from './community.js?v=inline-tools-1';
-import { initMorning } from './morning.js?v=inline-tools-1';
+import { initMorning } from './morning.js?v=morning-widget-1';
 
 const $ = (selector) => document.querySelector(selector);
 document.querySelectorAll('[data-icon]').forEach((node) => { node.innerHTML = icon(node.dataset.icon); });
@@ -210,8 +210,8 @@ function navigate(next, focus = true) {
   if (page === 'my-quotes' || page === 'my-comments') community.loadActivity(page);
 }
 const steps = {
-  ios: ['잠금 화면을 길게 누르고 ‘사용자화’를 선택하세요.', '잠금 화면의 시계 아래 ‘위젯 추가’를 누르세요.', '누군가의 문장을 선택해 직사각형 위젯을 추가하고 ‘완료’를 누르세요.'],
-  android: ['홈 화면 빈 곳을 길게 누르고 ‘위젯’을 선택하세요.', '누군가의 문장 위젯을 길게 눌러 원하는 곳에 놓으세요.'],
+  ios: ['잠금 화면을 길게 누르고 ‘사용자화’를 선택하세요.', '잠금 화면의 시계 아래 ‘위젯 추가’를 누르세요.', '누군가의 문장을 선택해 직사각형 위젯을 추가하고 ‘완료’를 누르세요.', '홈 화면에서는 위젯 검색에서 ‘좋은 아침’을 선택하면 목표와 할 일을 볼 수 있어요. 큰 크기에는 아침 브리핑도 표시돼요.'],
+  android: ['홈 화면 빈 곳을 길게 누르고 ‘위젯’을 선택하세요.', '누군가의 문장 위젯을 길게 눌러 원하는 곳에 놓으세요.', '‘좋은 아침’ 위젯을 추가한 뒤 크기를 키우면 아침 브리핑도 표시돼요.'],
 };
 function platform(name) {
   const android = name === 'android';

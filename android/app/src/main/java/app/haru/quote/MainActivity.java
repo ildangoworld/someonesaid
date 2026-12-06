@@ -27,6 +27,7 @@ import android.webkit.WebChromeClient;
 import android.webkit.ValueCallback;
 import android.util.Base64;
 import androidx.core.content.FileProvider;
+import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.FileOutputStream;
 import android.webkit.WebViewClient;
@@ -52,6 +53,19 @@ import java.util.List;
 import java.util.Locale;
 
 public final class MainActivity extends ComponentActivity {
+    private void syncMorningWidget(WebView browser) {
+        if (browser != web || !hasTrustedPage(browser)) return;
+        browser.evaluateJavascript("window.haruMorningWidgetSnapshot?.() ?? null", result -> {
+            if (result == null || browser != web || !hasTrustedPage(browser)) return;
+            try {
+                Object decoded = new org.json.JSONTokener(result).nextValue();
+                if (decoded instanceof String payload) GoodMorningWidget.save(this, payload);
+            } catch (org.json.JSONException ignored) {
+                // Older web builds do not have a widget snapshot.
+            }
+        });
+    }
+
     private static final int PAPER = Color.rgb(255, 249, 243);
     private static final int CARD = Color.rgb(248, 232, 218);
     private static final int INK = Color.rgb(55, 42, 36);
@@ -252,7 +266,7 @@ public final class MainActivity extends ComponentActivity {
         browser.setOverScrollMode(View.OVER_SCROLL_NEVER);
         browser.getSettings().setJavaScriptEnabled(true);
         browser.getSettings().setSupportZoom(false);
-        browser.getSettings().setUserAgentString(browser.getSettings().getUserAgentString() + " HaruAndroid HaruMorning HaruBackup");
+        browser.getSettings().setUserAgentString(browser.getSettings().getUserAgentString() + " HaruAndroid HaruMorning HaruBackup HaruMorningWidget");
         browser.setWebChromeClient(new WebChromeClient() {
             @Override
             public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
@@ -318,6 +332,17 @@ public final class MainActivity extends ComponentActivity {
             }
 
             @Override
+            public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                Uri url = request.getUrl();
+                if ("GET".equals(request.getMethod()) && sameOrigin(origin, url)
+                        && "/.well-known/haru-morning-widget-sync".equals(url.getPath())) {
+                    view.post(() -> syncMorningWidget(view));
+                    return new WebResourceResponse("text/plain", "UTF-8", new ByteArrayInputStream(new byte[0]));
+                }
+                return super.shouldInterceptRequest(view, request);
+            }
+
+            @Override
             public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
                 if (view == web) pageLoaded = false;
             }
@@ -330,6 +355,7 @@ public final class MainActivity extends ComponentActivity {
                 syncForeground(view);
                 CookieManager.getInstance().flush();
                 syncWidgetScraps(view);
+                syncMorningWidget(view);
                 updateBackHandling();
             }
 
