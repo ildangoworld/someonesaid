@@ -1542,3 +1542,27 @@ html:not([data-keyboard-open],[data-native-keyboard-open]) .reader-app .quote-di
   background: transparent;
   padding-block-end: 0;
 }
+
+.reader-app {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.reader-app :is(input,textarea,[contenteditable="true"]) {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+}
+.reader-app :is(a,button,input,textarea,select,summary):focus-visible {
+  outline-color: currentColor;
+  outline-width: 1px;
+}
+.reader-app dialog [autofocus]:focus-visible {outline:none}
+.reader-app .sort-toggle::before {
+  inset-inline-start: calc(7px + var(--sort-index) * 50%);
+  width: calc(50% - 14px);
+}
+.reader-app .category-picker-panel {
+  color: var(--ink);
+  background: var(--surface);
+}

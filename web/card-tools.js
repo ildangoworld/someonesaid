@@ -79,6 +79,64 @@ async function renderCard(quote,theme) {
   context.fillText('누군가의 문장',540,1285);
   return new Promise((resolve,reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('Image export failed')),'image/jpeg',.9));
 }
+async function saveTimelineImage(theme, date, key, entries) {
+  await document.fonts.ready;
+  const canvas = document.createElement('canvas');
+  const context = canvas.getContext('2d');
+  const width = 720;
+  const font = '400 27px system-ui, sans-serif';
+  context.font = font;
+  const rows = entries.map(entry => ({...entry, lines: linesFor(context,entry.text,490)}));
+  const height = Math.max(850, 240 + rows.reduce((total,row) => total + row.lines.length * 39 + 18,0));
+  if (height > 15000) throw new Error('Timeline image too tall');
+  canvas.width = width;
+  canvas.height = height;
+  context.fillStyle = theme.color;
+  context.fillRect(0,0,width,height);
+  if (theme.image) {
+    cover(context,await loadImage(theme.image),width,height);
+    context.fillStyle = '#000a';
+    context.fillRect(0,0,width,height);
+  }
+  context.fillStyle = theme.ink;
+  context.font = '600 44px system-ui, sans-serif';
+  context.fillText('좋은 아침',56,100);
+  context.font = font;
+  context.fillText(date,56,150);
+  let y = 210;
+  for (const row of rows) {
+    context.globalAlpha = .8;
+    context.fillText(row.time,56,y,110);
+    context.globalAlpha = 1;
+    for (const line of row.lines) {
+      context.fillText(line,175,y);
+      y += 39;
+    }
+    y += 18;
+  }
+  if (!rows.length) context.fillText('아직 오늘의 기록이 없어요.',56,y);
+  const blob = await new Promise((resolve,reject) => canvas.toBlob(
+    result => result ? resolve(result) : reject(new Error('Image export failed')),'image/jpeg',.84));
+  const bridge = window.webkit?.messageHandlers?.haruSave;
+  if (bridge || /HaruAndroid\b/.test(navigator.userAgent)) {
+    const payload = await new Promise((resolve,reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result).split(',')[1]);
+      reader.onerror = reject;
+      reader.readAsDataURL(blob);
+    });
+    if (payload.length > 1_900_000) throw new Error('Image export too large');
+    if (bridge) bridge.postMessage(payload);
+    else location.href = 'haru-image://save#' + payload;
+    return;
+  }
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(blob);
+  link.download = '좋은 아침-' + key + '.jpg';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href),1000);
+}
+
 function action(label,handler) {
   const button = document.createElement('button');
   button.textContent = label;
@@ -276,5 +334,6 @@ export function initCardTools(currentQuote) {
     }
   }
   document.querySelector('#share-quote').onclick = () => shareQuote(currentQuote());
+  shareQuote.saveTimeline = (...args) => saveTimelineImage(theme,...args);
   return shareQuote;
 }

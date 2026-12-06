@@ -29,7 +29,7 @@ export function parseMorningBackup(source) {
           (event.label != null && !text(event.label, 120)) || (event.time != null && !clock.test(event.time))) {
         throw new Error('타임라인 기록이 올바르지 않아요.');
       }
-      return { kind: event.kind, at: event.at, label: event.label, time: event.time };
+      return { kind: event.kind, at: event.at, label: event.label, time: event.time, taskId: text(event.taskId,100) ? event.taskId : undefined };
     });
     const record = { routineChecks, events };
     if (day.visit != null) {

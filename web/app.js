@@ -1,7 +1,7 @@
-import { initCardTools } from './card-tools.js?v=morning-todos-1';
-import { icon } from './icons.js?v=morning-todos-1';
-import { initCommunity } from './community.js?v=morning-todos-1';
-import { initMorning } from './morning.js?v=morning-todos-1';
+import { initCardTools } from './card-tools.js?v=morning-edit-1';
+import { icon } from './icons.js?v=morning-edit-1';
+import { initCommunity } from './community.js?v=morning-edit-1';
+import { initMorning } from './morning.js?v=morning-edit-1';
 
 const $ = (selector) => document.querySelector(selector);
 document.querySelectorAll('[data-icon]').forEach((node) => { node.innerHTML = icon(node.dataset.icon); });
@@ -270,6 +270,10 @@ document.addEventListener('click', (event) => {
       !event.target.closest('button,a')) editor.blur();
 });
 
+document.addEventListener('contextmenu', event => {
+  if (!event.target.closest('input,textarea,[contenteditable="true"]')) event.preventDefault();
+});
+
 let touchStart;
 document.addEventListener('touchstart', (event) => {
   touchStart = null;
@@ -295,7 +299,7 @@ document.addEventListener('touchend', (event) => {
     start.modal.close();
     return;
   }
-  if (start.modal || (page === 'morning' && event.target.closest('.morning-workspace'))) return;
+  if (start.modal) return;
   if (dx >= 75 && page !== 'today') {
     if (history.state?.readerPrevious) {
       history.back();
@@ -345,7 +349,7 @@ setInterval(clockTick, 15000);
 platform(/Android/.test(navigator.userAgent) ? 'android' : 'ios');
 const shareCard = initCardTools(() => quotes[index]);
 community.renderAccount();
-const morning = initMorning($('#morning'), showToast);
+const morning = initMorning($('#morning'), showToast, shareCard.saveTimeline);
 const initialURL = new URL(location.href);
 if (initialURL.searchParams.get('page') === 'morning') {
   initialURL.searchParams.delete('page');
