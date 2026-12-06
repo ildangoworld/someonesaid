@@ -110,7 +110,7 @@
   backdrop-filter: blur(14px);
 }
 .reader-app #write #weekly-composer::before {pointer-events:none}
-html:is([data-keyboard-open],[data-native-keyboard-open]) #morning:focus-within :is(.morning-welcome,.morning-goal) {display:none}
+html:is([data-keyboard-open],[data-native-keyboard-open]) #morning:focus-within:not(:has(dialog[open])) :is(.morning-welcome,.morning-goal) {display:none}
 @media (max-height: 560px) {
   #morning .morning-welcome {padding-block:.55rem}
   #morning .morning-plot {margin-block:.3rem}
@@ -452,4 +452,18 @@ html:is([data-keyboard-open],[data-native-keyboard-open]) .reader-app #community
   width: min(calc(100% - 1.5rem),28rem);
   max-height: calc(min(var(--visual-composer-height,100dvh),var(--native-composer-height,100dvh)) - var(--goal-top,5rem) - .5rem);
   border-radius: 1rem;
+}
+
+.morning-todo-form { margin-block-end: .65rem; }
+.morning-todo-actions { display: flex; }
+.morning-todo-actions button { display: grid;place-items: center; }
+.morning-todo-form input { flex-basis: 8rem; }
+#morning .morning-pane > .morning-routines .morning-task + .morning-task { border-block-start: 1px solid var(--glass-edge); }
+.morning-weather-dialog select {
+  min-height: 44px;
+  background: var(--paper);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: .5rem;
+  padding-inline: .65rem;
 }

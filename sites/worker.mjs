@@ -237,9 +237,34 @@ async function ensureInitialSchema(db) {
   if (!index) await db.prepare('CREATE UNIQUE INDEX IF NOT EXISTS users_login_id ON users(login_id)').bind().run();
 }
 
+async function cityWeather(city) {
+  if (!Object.hasOwn(weatherCities,city)) fail(400,'지원되는 지역을 선택해 주세요.');
+  const [latitude, longitude] = weatherCities[city];
+  const query = new URLSearchParams({
+    latitude, longitude, timezone:'Asia/Seoul', forecast_days:'1',
+    current:'weather_code', daily:'temperature_2m_min,temperature_2m_max',
+  });
+  try {
+    const response = await fetch('https://api.open-meteo.com/v1/forecast?' + query, {
+      signal: AbortSignal.timeout(6000),
+      cf: { cacheEverything:true, cacheTtlByStatus:{ '200-299': 600, '400-599': 0 } },
+    });
+    if (!response.ok) throw new Error();
+    const forecast = await response.json();
+    const low = forecast.daily?.temperature_2m_min?.[0];
+    const high = forecast.daily?.temperature_2m_max?.[0];
+    const code = forecast.current?.weather_code;
+    if (![low,high,code].every(Number.isFinite)) throw new Error();
+    return json({low,high,code},200,{'Cache-Control':'public, max-age=600'});
+  } catch {
+    fail(503,'날씨를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.');
+  }
+}
+
 async function handle(request, env, url) {
   const path = url.pathname;
   const method = request.method;
+  if (method === 'GET' && path === '/api/weather') return cityWeather(url.searchParams.get('city'));
   if (method === 'GET' && path === '/api/share-info') {
     let download = null;
     try {

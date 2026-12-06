@@ -25,7 +25,7 @@ export function parseMorningBackup(source) {
     const routineChecks = Object.fromEntries(Object.entries(day.routineChecks).filter(([id, checked]) =>
       ids.has(id) && typeof checked === 'boolean'));
     const events = day.events.map(event => {
-      if (!object(event) || !['visit','routine','task','complete','undo'].includes(event.kind) || !instant(event.at) ||
+      if (!object(event) || !['visit','routine','task','edit','delete','complete','undo'].includes(event.kind) || !instant(event.at) ||
           (event.label != null && !text(event.label, 120)) || (event.time != null && !clock.test(event.time))) {
         throw new Error('타임라인 기록이 올바르지 않아요.');
       }
@@ -44,7 +44,19 @@ export function parseMorningBackup(source) {
     }
     return [key, record];
   }));
-  return { wake: data.wake, reminderTime: data.reminderTime, routines, days, goal: text(data.goal, 120) ? data.goal : '', reminderEnabled: typeof data.reminderEnabled === 'boolean' ? data.reminderEnabled : undefined };
+  let todos;
+  if (data.todos !== undefined) {
+    if (!Array.isArray(data.todos)) throw new Error('할 일 목록이 올바르지 않아요.');
+    todos = data.todos.map(item => {
+      if (!object(item) || !text(item.id,100) || !/^[a-z0-9.-]+$/i.test(item.id) ||
+          !text(item.label,120) || (item.doneOn != null && (!dateKey.test(item.doneOn) || !instant(item.doneOn)))) {
+        throw new Error('할 일이 올바르지 않아요.');
+      }
+      return { id:item.id, label:item.label, doneOn:item.doneOn ?? null };
+    });
+    if (new Set(todos.map(item => item.id)).size !== todos.length) throw new Error('중복 할 일이 있어요.');
+  }
+  return { wake: data.wake, reminderTime: data.reminderTime, routines, todos, days, goal: text(data.goal, 120) ? data.goal : '', reminderEnabled: typeof data.reminderEnabled === 'boolean' ? data.reminderEnabled : undefined };
 }
 
 export function initMorningBackup(panel, getState, restore) {
@@ -72,8 +84,8 @@ export function initMorningBackup(panel, getState, restore) {
   panel.querySelector('[data-backup-export]').onclick = () => {
     reset();
     status.textContent = '';
-    const { wake, reminderTime, routines, days, goal, reminderEnabled } = getState();
-    const source = JSON.stringify({ format, version: 1, data: { wake, reminderTime, routines, days, goal, reminderEnabled } });
+    const { wake, reminderTime, routines, todos, days, goal, reminderEnabled } = getState();
+    const source = JSON.stringify({ format, version: 1, data: { wake, reminderTime, routines, todos, days, goal, reminderEnabled } });
     const blob = new Blob([source], { type: 'application/json' });
     if (blob.size > maxBytes) {
       status.textContent = '백업 파일이 너무 커서 저장할 수 없어요.';
