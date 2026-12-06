@@ -1,7 +1,7 @@
-import { initCardTools } from './card-tools.js?v=morning-edit-1';
-import { icon } from './icons.js?v=morning-edit-1';
-import { initCommunity } from './community.js?v=morning-edit-1';
-import { initMorning } from './morning.js?v=morning-edit-1';
+import { initCardTools } from './card-tools.js?v=inline-tools-1';
+import { icon } from './icons.js?v=inline-tools-1';
+import { initCommunity } from './community.js?v=inline-tools-1';
+import { initMorning } from './morning.js?v=inline-tools-1';
 
 const $ = (selector) => document.querySelector(selector);
 document.querySelectorAll('[data-icon]').forEach((node) => { node.innerHTML = icon(node.dataset.icon); });
@@ -105,7 +105,7 @@ async function loadDaily() {
     quotes = entries;
     index = Math.max(0, quotes.findIndex((q) => q.id === prior));
     loadedDate = key;
-    if (!$('#page-status').classList.contains('reader-toast')) $('#page-status').textContent = '';
+    $('#page-status').textContent = '';
     paintQuote();
     finishSplash();
   } catch {
@@ -178,7 +178,7 @@ function saveIDs(ids, syncWidget = true) {
   }
   catch { $('#page-status').textContent = '이 기기에 저장할 수 없어요. 브라우저 저장 공간을 확인해 주세요.'; return false; }
 }
-const screens = ['today','morning','saved','widget','profile','write','my-quotes','my-comments'];
+const screens = ['today','morning','saved','widget','profile','write','my-quotes','my-comments','morning-settings'];
 function currentScreen() {
   const key = location.hash.slice(1);
   return screens.includes(key) ? key : 'today';
@@ -190,7 +190,7 @@ function go(next) {
 }
 function navigate(next, focus = true) {
   page = next;
-  const titles = {today:'오늘의 문장', morning:'좋은 아침', saved:'문장 보관함', widget:'위젯 추가 방법', profile:'내 정보', write:'문장 공유하기', 'my-quotes':'내가 올린 문장', 'my-comments':'내가 쓴 댓글'};
+  const titles = {today:'오늘의 문장', morning:'좋은 아침', saved:'문장 보관함', widget:'위젯 추가 방법', profile:'내 정보', 'morning-settings':'기상·알림 설정', write:'문장 공유하기', 'my-quotes':'내가 올린 문장', 'my-comments':'내가 쓴 댓글'};
   for (const id of Object.keys(titles)) $('#' + id).hidden = id !== next;
   for (const btn of document.querySelectorAll('[data-page]')) {
     if (btn.closest('nav') && (btn.dataset.page === next || (next === 'widget' && btn.dataset.page === 'profile'))) btn.setAttribute('aria-current','page'); else btn.removeAttribute('aria-current');
@@ -198,7 +198,7 @@ function navigate(next, focus = true) {
   $('#main').dataset.screen = next;
   $('#screen-heading').hidden = next === 'today';
   const back = $('#screen-heading button');
-  const fromAccount = ['saved','my-quotes','my-comments','widget'].includes(next);
+  const fromAccount = ['saved','my-quotes','my-comments','widget','morning-settings'].includes(next);
   back.dataset.page = fromAccount ? 'profile' : 'today';
   back.setAttribute('aria-label',fromAccount ? '내 정보로 돌아가기' : '홈으로');
   $('#page-title').textContent = titles[next];
@@ -232,17 +232,30 @@ $('#next').onclick = () => selectQuote(index + 1);
 $('#discuss').onclick = () => quotes[index] && community.openDetail(quotes[index].id);
 $('#lock-quote').onclick = () => quotes.length && community.openDetail(quotes[0].id);
 let toastTimer;
+let activeToast;
 function showToast(message) {
-  const status = $('#page-status');
+  const overlay = $('#reader-toast');
+  const dialogs = document.querySelectorAll('dialog[open]');
+  const host = dialogs[dialogs.length - 1] ?? document.body;
+  const status = typeof overlay.showPopover === 'function' ? overlay : document.createElement('p');
   clearTimeout(toastTimer);
-  status.classList.remove('toast-leaving');
-  status.classList.add('reader-toast');
+  if (activeToast && activeToast !== overlay) activeToast.remove();
+  if (status === overlay) {
+    if (!status.matches(':popover-open')) status.showPopover();
+  } else {
+    host.append(status);
+    status.setAttribute('role','status');
+  }
+  activeToast = status;
+  status.className = 'reader-toast';
   status.textContent = message;
   toastTimer = setTimeout(() => {
     status.classList.add('toast-leaving');
     toastTimer = setTimeout(() => {
-      if (status.textContent === message) status.textContent = '';
-      status.classList.remove('reader-toast','toast-leaving');
+      status.textContent = '';
+      if (status === overlay) status.hidePopover();
+      else status.remove();
+      activeToast = null;
     },200);
   },1500);
 }
@@ -349,7 +362,7 @@ setInterval(clockTick, 15000);
 platform(/Android/.test(navigator.userAgent) ? 'android' : 'ios');
 const shareCard = initCardTools(() => quotes[index]);
 community.renderAccount();
-const morning = initMorning($('#morning'), showToast, shareCard.saveTimeline);
+const morning = initMorning($('#morning'), showToast, shareCard.saveTimeline, go);
 const initialURL = new URL(location.href);
 if (initialURL.searchParams.get('page') === 'morning') {
   initialURL.searchParams.delete('page');
