@@ -1,4 +1,4 @@
-import { initMorningWeather } from './morning-weather.js?v=morning-edit-2';
+import { initMorningWeather } from './morning-weather.js?v=inline-tools-1';
 import { icon } from './icons.js?v=good-morning-1';
 import { initMorningBackup } from './morning-backup.js?v=morning-edit-1';
 
@@ -129,7 +129,7 @@ function chart(days, today, wake) {
   return figure;
 }
 
-export function initMorning(container = document.querySelector('#morning'), toast = () => {}, saveTimeline = async () => {}) {
+export function initMorning(container = document.querySelector('#morning'), toast = () => {}, saveTimeline = async () => {}, navigate = () => {}) {
   if (!container) return { open() {}, recordVisit() {} };
   let state = readState();
   let visibleDay = dayKey(new Date());
@@ -152,7 +152,14 @@ export function initMorning(container = document.querySelector('#morning'), toas
         </div>
         <div data-morning-chart></div>
       </section>
-      <button class="morning-goal" type="button" data-morning-goal><span aria-hidden="true" data-goal-icon></span><span data-morning-goal-text></span><span aria-hidden="true" data-goal-edit></span></button>
+      <div class="morning-goal">
+        <span aria-hidden="true" data-goal-icon></span>
+        <button type="button" data-morning-goal><span data-morning-goal-text></span></button>
+        <form data-morning-goal-form hidden>
+          <input name="goal" aria-label="나의 목표" maxlength="120">
+          <button type="submit" class="round" aria-label="목표 저장"></button>
+        </form>
+      </div>
       <div class="raised-tabs morning-tabs" role="tablist" aria-label="좋은 아침">
           <button type="button" id="morning-tasks-tab" role="tab" aria-selected="true" aria-controls="morning-tasks">오늘 할 일</button>
           <button type="button" id="morning-timeline-tab" role="tab" aria-selected="false" aria-controls="morning-timeline" tabindex="-1">타임라인</button>
@@ -162,8 +169,7 @@ export function initMorning(container = document.querySelector('#morning'), toas
           <form class="morning-add morning-todo-form" data-morning-task-form hidden>
             <label class="morning-sr-only" for="morning-intention">할 일</label>
             <input id="morning-intention" name="intention" placeholder="할 일 추가" maxlength="120" required>
-            <button class="morning-primary" type="submit">추가</button>
-            <button class="morning-secondary" type="button" data-morning-cancel hidden>취소</button>
+            <button class="round" type="submit" aria-label="할 일 저장"></button>
           </form>
           <ul class="morning-routines" aria-label="할 일 목록" data-morning-task></ul>
           <button class="round morning-todo-add" type="button" aria-label="할 일 추가" data-morning-add></button>
@@ -173,45 +179,10 @@ export function initMorning(container = document.querySelector('#morning'), toas
           <button class="morning-secondary morning-more" type="button" data-morning-more hidden>기록 더 보기</button>
         </section>
       </div>
-      <dialog class="morning-goal-dialog centered-account-dialog" aria-labelledby="morning-goal-title">
-        <form class="morning-card" data-morning-goal-form>
-          <h2 id="morning-goal-title">나의 목표</h2>
-          <textarea name="goal" aria-label="나의 목표" maxlength="120" rows="3"></textarea>
-          <div class="dialog-actions"><button type="button" class="dialog-link" data-morning-goal-cancel autofocus>취소</button><button class="dialog-primary">저장</button></div>
-        </form>
-      </dialog>
-      <dialog class="morning-goal-dialog centered-account-dialog" aria-labelledby="morning-delete-title" data-morning-delete>
-        <form method="dialog" class="morning-card">
-          <h2 id="morning-delete-title">할 일을 삭제할까요?</h2>
-          <p class="dialog-copy" data-morning-delete-name></p>
-          <div class="dialog-actions">
-            <button class="dialog-link" value="cancel" autofocus>취소</button>
-            <button class="dialog-primary" value="delete">삭제</button>
-          </div>
-        </form>
-      </dialog>
     </div>`;
   const profile = document.querySelector('#morning-profile-settings');
   profile.innerHTML = `
-      <details class="morning-settings">
-        <summary class="profile-row"><span>기상·알림 설정</span><i aria-hidden="true">${icon('chevron-right',16)}</i></summary>
-        <div class="morning-settings-content">
-        <form class="morning-settings-form" data-morning-settings>
-          <label for="morning-wake">기상 기준 시각</label>
-          <p class="morning-note" id="morning-wake-note">매일 이 시각 이후 앱을 처음 열면 자동으로 기록해요.</p>
-          <div>
-            <input id="morning-wake" name="wake" type="time" aria-describedby="morning-wake-note" required>
-            <button class="morning-primary" type="submit">기준 저장</button>
-          </div>
-        </form>
-        <form class="morning-settings-form" data-morning-notifications>
-          <label class="morning-check"><input name="enabled" type="checkbox" role="switch"> 할 일 완료 확인 알림</label>
-          <label for="morning-reminder-time">알림 시각</label>
-          <div><input id="morning-reminder-time" name="time" type="time" required><button class="morning-primary">저장</button></div>
-          <p class="morning-note" role="status" data-morning-reminder-status></p>
-        </form>
-        </div>
-      </details>
+      <button type="button" class="profile-row" data-morning-settings-link><span>기상·알림 설정</span><i aria-hidden="true">${icon('chevron-right',16)}</i></button>
       <details class="morning-settings" data-morning-backup>
         <summary class="profile-row"><span>아침 기록 백업</span><i aria-hidden="true">${icon('chevron-right',16)}</i></summary>
         <div class="morning-settings-content">
@@ -232,7 +203,24 @@ export function initMorning(container = document.querySelector('#morning'), toas
         </div>
       </details>
       `;
-  const find = (name) => container.querySelector('[data-morning-' + name + ']') ?? profile.querySelector('[data-morning-' + name + ']');
+  const settingsPage = document.querySelector('#morning-settings');
+  settingsPage.innerHTML = `
+        <form class="morning-card morning-settings-form" data-morning-settings>
+          <label for="morning-wake">기상 기준 시각</label>
+          <p class="morning-note" id="morning-wake-note">매일 이 시각 이후 앱을 처음 열면 자동으로 기록해요.</p>
+          <div>
+            <input id="morning-wake" name="wake" type="time" aria-describedby="morning-wake-note" required>
+            <button class="dialog-link" type="submit">저장</button>
+          </div>
+        </form>
+        <form class="morning-card morning-settings-form" data-morning-notifications>
+          <label class="morning-check"><input name="enabled" type="checkbox" role="switch"> 할 일 완료 확인 알림</label>
+          <label for="morning-reminder-time">알림 시각</label>
+          <div><input id="morning-reminder-time" name="time" type="time" required><button class="dialog-link">저장</button></div>
+          <p class="morning-note" role="status" data-morning-reminder-status></p>
+        </form>
+  `;
+  const find = (name) => container.querySelector('[data-morning-' + name + ']') ?? profile.querySelector('[data-morning-' + name + ']') ?? settingsPage.querySelector('[data-morning-' + name + ']');
   profile.insertBefore(document.getElementById('widget-guide'), find('backup'));
   const taskForm = find('task-form');
   const settingsForm = find('settings');
@@ -240,7 +228,8 @@ export function initMorning(container = document.querySelector('#morning'), toas
   const reminderTime = notifications.elements.time;
   const reminderToggle = notifications.elements.enabled;
   const taskInput = taskForm.elements.intention;
-  const deleteDialog = find('delete');
+  find('settings-link').onclick = () => navigate('morning-settings');
+  taskForm.querySelector('[type=submit]').innerHTML = icon('check',19);
   let pendingDelete;
   let editing = null;
   let editorOpen = false;
@@ -291,12 +280,19 @@ export function initMorning(container = document.querySelector('#morning'), toas
     editing = task?.id ?? null;
     taskInput.value = task?.label ?? '';
     taskForm.hidden = false;
-    taskForm.querySelector('[type="submit"]').textContent = task ? '저장' : '추가';
-    find('cancel').hidden = false;
     find('add').hidden = true;
     renderTask();
     taskInput.focus({ preventScroll: true });
+    taskInput.setSelectionRange(taskInput.value.length, taskInput.value.length);
+    revealTaskEditor();
   }
+
+  function revealTaskEditor() {
+    if (document.activeElement === taskInput) taskForm.scrollIntoView({ block:'nearest' });
+  }
+  window.visualViewport?.addEventListener('resize', () => requestAnimationFrame(revealTaskEditor));
+  const keyboardObserver = new MutationObserver(() => requestAnimationFrame(revealTaskEditor));
+  keyboardObserver.observe(document.documentElement, { attributes:true, attributeFilter:['data-native-keyboard-open'] });
 
   function renderTask({ reset = false } = {}) {
     const list = find('task');
@@ -307,8 +303,15 @@ export function initMorning(container = document.querySelector('#morning'), toas
       taskForm.hidden = true;
       find('add').hidden = false;
     }
+    pendingDelete = null;
     list.before(taskForm);
     list.replaceChildren();
+    taskForm.classList.toggle('new-todo-form', editorOpen && !editing);
+    if (editorOpen && !editing) {
+      const row = make('li','morning-task morning-task-draft');
+      row.append(taskForm);
+      list.append(row);
+    }
     for (const task of state.todos.filter(item => !item.doneOn || item.doneOn === visibleDay)) {
       const row = make('li', 'morning-task');
       row.classList.toggle('is-done', Boolean(task.doneOn));
@@ -325,7 +328,7 @@ export function initMorning(container = document.querySelector('#morning'), toas
           task.doneOn = visibleDay;
           log('complete', task.label, task.id);
         }
-        persist(task.doneOn ? '완료했어요. 내일부터 타임라인에서 볼 수 있어요.' : '');
+        persist(task.doneOn ? '완료했어요. 내일 목록에서 사라져요.' : '');
         statusText = '';
         reconcileReminder();
         renderTask();
@@ -338,12 +341,16 @@ export function initMorning(container = document.querySelector('#morning'), toas
       });
       label.setAttribute('aria-label', task.label + ' 수정');
       const remove = button('morning-icon-button', '', () => {
+        if (pendingDelete === task.id) return deleteTask(task);
         pendingDelete = task.id;
-        deleteDialog.returnValue = '';
-        find('delete-name').textContent = task.label;
-        deleteDialog.showModal();
+        for (const previous of list.querySelectorAll('.todo-delete-confirm')) {
+          previous.classList.remove('todo-delete-confirm');
+          previous.innerHTML = icon('x',17);
+        }
+        remove.classList.add('todo-delete-confirm');
+        remove.textContent = '삭제';
       });
-      remove.innerHTML = icon('x', 17);
+      remove.innerHTML = icon('x',17);
       remove.setAttribute('aria-label', task.label + ' 삭제');
       row.append(check, label, remove);
       list.append(row);
@@ -354,19 +361,15 @@ export function initMorning(container = document.querySelector('#morning'), toas
   find('add').innerHTML = icon('plus', 24);
   find('add').onclick = () => showTaskEditor();
 
-  deleteDialog.addEventListener('close', () => {
-    const id = pendingDelete;
+  function deleteTask(task) {
     pendingDelete = null;
-    if (deleteDialog.returnValue !== 'delete') return;
-    const task = state.todos.find(item => item.id === id);
-    if (!task) return;
     state.todos = state.todos.filter(item => item !== task);
-    log('delete', task.label);
+    log('delete', task.label, task.id);
     persist('할 일을 삭제했어요.');
-    renderTask({ reset: editing === id });
+    renderTask({ reset: editing === task.id });
     renderTimeline();
     reconcileReminder();
-  });
+  }
 
   function effectiveReminder() {
     return state.reminderEnabled && state.todos.some(task => !task.doneOn) ? state.reminderTime : null;
@@ -530,7 +533,7 @@ export function initMorning(container = document.querySelector('#morning'), toas
       }
     } else {
       const id = globalThis.crypto?.randomUUID?.() || Date.now() + '-' + Math.random();
-      state.todos.push({ id, label, doneOn: null });
+      state.todos.unshift({ id, label, doneOn: null });
       log('task', label);
     }
     persist(task ? '할 일을 수정했어요.' : '할 일을 추가했어요.');
@@ -539,7 +542,9 @@ export function initMorning(container = document.querySelector('#morning'), toas
     renderTimeline();
   });
 
-  find('cancel').onclick = () => renderTask({ reset: true });
+  taskInput.addEventListener('keydown', event => {
+    if (event.key === 'Escape') renderTask({ reset: true });
+  });
 
   settingsForm.elements.wake.value = state.wake;
   settingsForm.addEventListener('submit', (event) => {
@@ -614,30 +619,47 @@ export function initMorning(container = document.querySelector('#morning'), toas
   });
   const weather = initMorningWeather(find('weather'));
   const goal = find('goal');
-  const goalDialog = container.querySelector('.morning-goal-dialog');
   const goalForm = find('goal-form');
+  const goalInput = goalForm.elements.goal;
   container.querySelector('[data-goal-icon]').innerHTML = icon('target', 20);
-  container.querySelector('[data-goal-edit]').innerHTML = icon('feather', 17);
+  goalForm.querySelector('button').innerHTML = icon('check',19);
   function renderGoal() {
     find('goal-text').textContent = state.goal || '나의 목표';
     goal.setAttribute('aria-label', state.goal ? '나의 목표 수정 · ' + state.goal : '나의 목표 설정');
+    goal.hidden = false;
+    goalForm.hidden = true;
   }
   goal.onclick = () => {
-    goalForm.elements.goal.value = state.goal || '';
-    const height = window.visualViewport?.height ?? window.innerHeight;
-    const safeTop = document.querySelector('#screen-heading').getBoundingClientRect().top;
-    goalDialog.style.setProperty('--goal-top', `${Math.max(safeTop + 8, Math.min(height * .15, 120))}px`);
-    goalDialog.showModal();
-    find('goal-cancel').focus({ preventScroll: true });
+    goalInput.value = state.goal || '';
+    goal.hidden = true;
+    goalForm.hidden = false;
+    goalInput.focus({ preventScroll:true });
+    goalInput.setSelectionRange(goalInput.value.length,goalInput.value.length);
   };
-  find('goal-cancel').onclick = () => goalDialog.close();
+  const goalTextMeasure = document.createElement('canvas').getContext('2d');
+  function fitGoalText(event) {
+    if (event.isComposing || !goalTextMeasure) return;
+    const style = getComputedStyle(goalInput);
+    goalTextMeasure.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+    const length = goalInput.selectionStart;
+    const characters = [...goalInput.value];
+    const width = goalInput.clientWidth - 2;
+    while (characters.length && goalTextMeasure.measureText(characters.join('')).width > width) characters.pop();
+    const fitted = characters.join('');
+    if (fitted === goalInput.value) return;
+    goalInput.value = fitted;
+    goalInput.setSelectionRange(length, length);
+  }
+  goalInput.addEventListener('input',fitGoalText);
+  goalInput.addEventListener('compositionend',fitGoalText);
+  goalInput.addEventListener('keydown', event => {
+    if (event.key === 'Escape') renderGoal();
+  });
   goalForm.onsubmit = (event) => {
     event.preventDefault();
-    state.goal = goalForm.elements.goal.value.trim();
+    state.goal = goalInput.value.trim();
     persist();
-    if (storageError) return;
-    renderGoal();
-    goalDialog.close();
+    if (!storageError) renderGoal();
   };
   const tabs = [...container.querySelectorAll('[role="tab"]')];
   const workspace = container.querySelector('.morning-workspace');

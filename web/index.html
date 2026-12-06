@@ -5,9 +5,9 @@
   <meta name="theme-color" content="#f8f8f3">
   <title>오늘의 문장 · 누군가의 문장</title>
   <link rel="icon" href="/assets/mark.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/style.css?v=morning-edit-1">
-  <link rel="stylesheet" href="/morning.css?v=morning-edit-1">
-  <script type="module" src="/app.js?v=morning-edit-1"></script>
+  <link rel="stylesheet" href="/style.css?v=inline-tools-1">
+  <link rel="stylesheet" href="/morning.css?v=inline-tools-1">
+  <script type="module" src="/app.js?v=inline-tools-1"></script>
 </head>
 <body class="reader-app">
   <a class="skip" href="#main">본문으로 이동</a>
@@ -64,6 +64,7 @@
     </section>
     <section id="my-quotes" class="activity-screen" hidden aria-label="내가 올린 문장"></section>
     <section id="my-comments" class="activity-screen" hidden aria-label="내가 쓴 댓글"></section>
+    <section id="morning-settings" hidden aria-label="기상·알림 설정"></section>
     <section id="widget" hidden aria-label="위젯 추가 안내">
       <div class="widget-layout">
           <section class="widget-card"><div class="card-heading"><span class="icon-tile"><i data-icon="widgets"></i></span><h2>위젯 미리보기</h2></div>
@@ -74,13 +75,14 @@
           </section>
 
       <div class="guide-panel"><span class="icon-tile"><i data-icon="phone"></i></span><h2 id="widget-guide-title">iPhone 잠금 화면에 추가</h2><p>누군가의 문장 앱을 설치하고 위젯을 추가하세요. 문장을 누르면 작성자와 댓글을 볼 수 있어요.</p>
-        <div class="platform-switch raised-tabs" aria-label="사용하는 기기"><button data-platform="ios" aria-pressed="true">iPhone</button><button data-platform="android" aria-pressed="false">Android</button></div>
+        <div class="platform-switch sort-toggle" aria-label="사용하는 기기"><button data-platform="ios" aria-pressed="true">iPhone</button><button data-platform="android" aria-pressed="false">Android</button></div>
         <div id="platform-steps"></div>
       </div>
       </div>
     </section>
     <p id="page-status" role="status"></p>
   </main>
+  <p id="reader-toast" popover="manual" role="status"></p>
   <dialog id="community-dialog"><header class="discussion-header" hidden><span>댓글</span></header><button class="dialog-close round" data-close aria-label="닫기"><i data-icon="x"></i></button><div id="dialog-content"></div></dialog>
 <dialog id="report-dialog" aria-labelledby="report-dialog-title">
   <form method="dialog"><button class="dialog-close round" aria-label="닫기"><i data-icon="x"></i></button></form>

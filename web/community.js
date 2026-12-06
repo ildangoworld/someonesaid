@@ -522,7 +522,7 @@ export function initCommunity({ navigate, shareQuote, isSaved, toggleSaved, toas
       const saved = toggleSaved(quote.id, !discussion);
       if (saved == null) return;
       syncBookmark();
-      if (discussion) showDiscussionToast(discussion.node,
+      if (discussion) toast(
         saved ? '보관함에 담았어요.' : document.querySelector('#main').dataset.screen === 'saved'
           ? '보관함에서 뺐어요. 다시 열면 목록에서 사라져요.' : '보관함에서 뺐어요.');
     }, 'bookmark');
@@ -564,17 +564,6 @@ export function initCommunity({ navigate, shareQuote, isSaved, toggleSaved, toas
     return card;
   }
 
-  function showDiscussionToast(node, message) {
-    node.querySelector('.discussion-toast')?.remove();
-    const status = element('p', 'discussion-toast', message);
-    status.setAttribute('role', 'status');
-    node.append(status);
-    setTimeout(() => {
-      status.classList.add('toast-leaving');
-      setTimeout(() => status.remove(), 200);
-    }, 1500);
-  }
-
   function openReport(subject, discussion, kind = 'quotes') {
     if (!user) return openAuth({
       host: reportDialog, after: () => openReport(subject, discussion, kind),
@@ -592,8 +581,7 @@ export function initCommunity({ navigate, shareQuote, isSaved, toggleSaved, toas
       await request(`/${kind}/${encodeURIComponent(subject.id)}/report`, 'POST', { reason: reason.value.trim() });
       if (screen.active()) {
         reportDialog.close();
-        if (!discussion) toast('신고를 접수했어요.');
-        else if (discussion.active()) showDiscussionToast(discussion.node, '신고를 접수했어요.');
+        toast('신고를 접수했어요.');
       }
     });
     const actions = element('div', 'dialog-actions');
@@ -625,6 +613,7 @@ export function initCommunity({ navigate, shareQuote, isSaved, toggleSaved, toas
     const back = (options) => openDetail(id, {
       sort, fromAdmin, activity, draft: screen.node.querySelector('#community-comment')?.value ?? draft, ...options,
     });
+    const pendingVotes = new Set();
     async function vote(subject, kind, value, buttonID) {
       const votePath = kind === 'quote' ? path : `/comments/${encodeURIComponent(subject.id)}`;
       const apply = async (nextValue) => request(`${votePath}/vote`, 'POST', { value: nextValue });
@@ -638,28 +627,35 @@ export function initCommunity({ navigate, shareQuote, isSaved, toggleSaved, toas
           }
         } });
       }
-      const keyboardFocus = document.getElementById(buttonID)?.matches(':focus-visible');
-      await busy(screen, async () => {
+      if (pendingVotes.has(votePath)) return;
+      pendingVotes.add(votePath);
+      try {
         const tally = await apply(subject.vote === value ? 0 : value);
         if (!screen.active()) return;
         Object.assign(subject, tally);
-        if (kind === 'comment') renderComments();
-        else {
-          quoteActions.replaceChild(voteButtons(quote, 'quote', (...args) => vote(quote, 'quote', ...args)), quoteActions.firstChild);
+        for (const [choice, count, label] of [[1,subject.up,'좋아요'],[-1,subject.down,'싫어요']]) {
+          const control = document.getElementById(`${kind}-${subject.id}-vote-${choice}`);
+          if (!control) continue;
+          control.lastElementChild.textContent = String(count ?? 0);
+          control.setAttribute('aria-pressed', String(subject.vote === choice));
+          control.setAttribute('aria-label', `${label} ${count ?? 0}개`);
         }
-        const updated = document.getElementById(buttonID);
+        if (kind === 'comment') renderComments();
         if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-          updated?.querySelector('svg')?.animate(
+          document.getElementById(buttonID)?.querySelector('svg')?.animate(
             [{ transform: 'scale(.86)' }, { transform: 'scale(1.18)' }, { transform: 'scale(1)' }],
             { duration: 230, easing: 'ease-out' },
           );
         }
-        if (keyboardFocus) updated?.focus({preventScroll:true});
-      });
+      } catch (error) {
+        if (screen.active()) toast(error.message);
+      } finally {
+        pendingVotes.delete(votePath);
+      }
     }
 
     if (failure) screen.error.textContent = failure;
-    if (notice) showDiscussionToast(screen.node, notice);
+    if (notice) toast(notice);
     const quoteActions = element('div', 'dialog-actions quote-reactions');
     const utilities = quoteUtilities(quote,screen);
     quoteActions.append(
@@ -708,13 +704,28 @@ export function initCommunity({ navigate, shareQuote, isSaved, toggleSaved, toas
       || String(b.createdAt ?? '').localeCompare(a.createdAt ?? '')
       || String(b.id).localeCompare(a.id);
     const score = (comment) => (comment.up ?? 0) - (comment.down ?? 0);
+    const commentCards = new Map();
     function renderComments() {
       const ranked = [...comments].sort((a, b) => score(b) - score(a) || newestFirst(a, b));
       const best = score(ranked[0] ?? {}) > 0 ? ranked[0] : null;
       const ordered = sort === 'best' ? ranked : [...comments].sort(newestFirst);
-      list.replaceChildren();
-      if (!ordered.length) list.append(element('p', 'dialog-copy', '아직 댓글이 없어요.'));
+      if (!ordered.length) {
+        list.replaceChildren(element('p', 'dialog-copy', '아직 댓글이 없어요.'));
+        return;
+      }
+      list.querySelector('.dialog-copy')?.remove();
+      let position = list.firstElementChild;
       for (const comment of ordered) {
+        const existing = commentCards.get(comment.id);
+        if (existing) {
+          const byline = existing.querySelector('.comment-author');
+          const badge = byline.querySelector('.comment-best');
+          if (comment === best && !badge) byline.querySelector('strong').after(element('span', 'comment-best', 'BEST'));
+          if (comment !== best) badge?.remove();
+          if (existing !== position) list.insertBefore(existing, position);
+          position = existing.nextElementSibling;
+          continue;
+        }
         const card = element('article', 'comment-card');
         card.id = 'comment-' + comment.id;
         const byline = element('p', 'comment-author');
@@ -730,6 +741,8 @@ export function initCommunity({ navigate, shareQuote, isSaved, toggleSaved, toas
         actions.append(voteButtons(comment, 'comment', (...args) => vote(comment, 'comment', ...args)));
         actions.append(deletionMenu('comments',comment.id,comment.owned ? () => {
           comments.splice(comments.indexOf(comment),1);
+          commentCards.delete(comment.id);
+          card.remove();
           if (activity?.commentId === comment.id) {
             dialog.close();
             refreshActivityIfOpen();
@@ -738,11 +751,12 @@ export function initCommunity({ navigate, shareQuote, isSaved, toggleSaved, toas
           }
           updateDiscussionTitle();
           renderComments();
-          showDiscussionToast(screen.node,'댓글을 삭제했어요.');
+          toast('댓글을 삭제했어요.');
           refreshActivityIfOpen();
         } : null,() => openReport(comment,screen,'comments')));
         card.append(byline, element('p', 'comment-text', comment.text), actions);
-        list.append(card);
+        commentCards.set(comment.id, card);
+        list.insertBefore(card, position);
       }
     }
     renderComments();

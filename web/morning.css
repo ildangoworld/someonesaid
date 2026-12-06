@@ -97,7 +97,6 @@
 #morning .morning-workspace .morning-mark {border-color:var(--glass-edge)}
 #morning .morning-workspace .morning-mark {color:var(--card-color,var(--paper))}
 #morning .morning-status {flex:none;margin-inline:1rem}
-.reader-app #write :is(.weekly-board-header,.board-order) {background:transparent}
 .reader-app #write :is(.weekly-item,#weekly-composer .compact-composer.composer-editing) {
   background: var(--glass-fill);
   border: 1px solid var(--glass-edge);
@@ -110,13 +109,16 @@
   backdrop-filter: blur(14px);
 }
 .reader-app #write #weekly-composer::before {pointer-events:none}
-html:is([data-keyboard-open],[data-native-keyboard-open]) #morning:focus-within:not(:has(dialog[open])) :is(.morning-welcome,.morning-goal) {display:none}
+html:is([data-keyboard-open],[data-native-keyboard-open]) #morning:has(.morning-todo-form:focus-within) :is(.morning-welcome,.morning-goal) {display:none}
+html:is([data-keyboard-open],[data-native-keyboard-open]) #main[data-screen="morning"]:has(.morning-todo-form:focus-within) {
+  height: min(var(--visual-composer-height,100dvh),var(--native-composer-height,100dvh));
+}
 @media (max-height: 560px) {
   #morning .morning-welcome {padding-block:.55rem}
   #morning .morning-plot {margin-block:.3rem}
   #morning .morning-plot-axis {min-height:56px}
 }
-.morning-shell,#morning-profile-settings, .morning-weather-dialog {
+.morning-shell,#morning-profile-settings,#morning-settings,.morning-weather-dialog {
   --morning-border:var(--line);
   --morning-soft:var(--pale);
 }
@@ -150,7 +152,7 @@ html:is([data-keyboard-open],[data-native-keyboard-open]) #morning:focus-within:
 .morning-weather-dialog .dialog-actions {justify-content:space-between}
 .morning-weather-dialog .dialog-actions a {font-size:.75rem}
 .morning-goal {
-  display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:.75rem;
+  display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:.75rem;
   width:100%;padding:.6rem 1rem;text-align:start;overflow-wrap:anywhere;
   color:var(--ink);background:var(--surface);border-radius:.85rem;
 }
@@ -377,7 +379,8 @@ html:is([data-keyboard-open],[data-native-keyboard-open]) #morning:focus-within:
   border: 0;
   background: transparent;
 }
-.reader-app #main[data-screen="write"] :is(.weekly-board-header,.raised-tabs) {
+.reader-app #main[data-screen="write"] .weekly-board-header,
+.reader-app #main:is([data-screen="write"],[data-screen="morning"]) .raised-tabs {
   background: transparent;
   border-color: transparent;
   -webkit-backdrop-filter: none;
@@ -387,7 +390,7 @@ html:is([data-keyboard-open],[data-native-keyboard-open]) #morning:focus-within:
   height: calc(var(--reader-safe-top) + 12rem);
   background: linear-gradient(var(--glass-shade),transparent);
 }
-.reader-app #write .board-order.sort-toggle { justify-content: flex-start; }
+
 
 /* The composer is the only bounded element in its dock. */
 .reader-app #write #weekly-composer,
@@ -416,6 +419,7 @@ html:is([data-keyboard-open],[data-native-keyboard-open]) #morning:focus-within:
 }
 .reader-app :is(#write,#community-dialog.quote-discussion) .compact-composer textarea::placeholder {
   color: var(--muted);
+  opacity: .68;
 }
 .reader-app :is(#write,#community-dialog.quote-discussion) .compact-composer .composer-toolbar .composer-send {
   color: var(--glass-ink);
@@ -459,14 +463,35 @@ html:is([data-keyboard-open],[data-native-keyboard-open]) .reader-app #community
 .morning-todo-actions button { display: grid;place-items: center; }
 .morning-todo-form input { flex-basis: 8rem; }
 #morning .morning-pane > .morning-routines .morning-task + .morning-task { border-block-start: 1px solid var(--glass-edge); }
-.morning-weather-dialog select {
-  min-height: 44px;
-  background: var(--paper);
-  color: var(--ink);
+.morning-weather-field { display: grid; gap: .3rem; }
+.morning-weather-select {
   border: 1px solid var(--line);
-  border-radius: .5rem;
-  padding-inline: .65rem;
+  border-radius: .7rem;
+  background: color-mix(in srgb,var(--paper) 80%,transparent);
 }
+.morning-weather-select summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 52px;
+  padding-inline: .8rem;
+  list-style: none;
+  cursor: pointer;
+}
+.morning-weather-select summary::-webkit-details-marker { display: none; }
+.morning-weather-select summary::after {
+  content: "";
+  width: .45rem;
+  height: .45rem;
+  border: solid currentColor;
+  border-width: 0 1px 1px 0;
+  rotate: 45deg;
+  margin-inline-end: .1rem;
+}
+.morning-weather-cities { max-height: 12rem; overflow-y: auto; }
+.morning-weather-cities button { display: block; width: 100%; text-align: start; padding-inline: .8rem; }
+.morning-weather-cities button:active,.morning-weather-select summary:active { background: transparent; }
+.morning-weather-select summary:focus:not(:focus-visible) { outline: none; }
 
 #morning .morning-tabs {
   background: transparent;
@@ -504,19 +529,49 @@ html:is([data-keyboard-open],[data-native-keyboard-open]) .reader-app #community
   box-shadow: 0 4px 16px #0002;
 }
 #morning .morning-workspace {padding-block-end: max(5rem,var(--reader-safe-bottom))}
-#morning .morning-task > .morning-todo-form {margin:0}
-html:is([data-keyboard-open],[data-native-keyboard-open]) #morning .morning-todo-form:focus-within {
-  position: fixed;
-  z-index: 4;
-  inset: min(var(--native-composer-height,100dvh),calc(var(--discussion-viewport-top,0px) + var(--visual-composer-height,100dvh))) 1rem auto;
-  translate: 0 calc(-100% - .5rem);
-  padding: .4rem;
+#morning .morning-task > .morning-todo-form,
+#morning .morning-goal form {
+  display: flex;
+  min-width: 0;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: .25rem;
   margin: 0;
-  border: 1px solid var(--glass-edge);
-  border-radius: 1rem;
-  background: color-mix(in srgb,var(--card-color) 86%,transparent);
-  -webkit-backdrop-filter: blur(18px);
-  backdrop-filter: blur(18px);
+}
+#morning .morning-task-draft > .morning-todo-form { grid-column: 1/-1; }
+#morning :is(.morning-todo-form,.morning-goal form) input {
+  flex: 1 1 0;
+  width: 0;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0;
+  color: inherit;
+  background: none;
+  border: 0;
+  outline: none;
+}
+#morning :is(.morning-todo-form,.morning-goal form) button { flex: none; }
+#morning .morning-goal > button {
+  min-width: 0;
+  min-height: 44px;
+  text-align: start;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#morning .morning-goal { padding-block: .15rem; }
+#morning .todo-delete-confirm { color: light-dark(#a62633,#ff939d);font-size: .8rem; }
+.reader-app #morning-settings {
+  width: min(100%,42rem);
+  margin-inline: auto;
+  padding-inline: 1rem;
+}
+#morning-settings .morning-card + .morning-card { margin-block-start: .75rem; }
+#morning-settings .morning-settings-form > div { width: 100%; align-items: center; }
+#morning-settings .morning-settings-form > div button { margin-inline-start: auto; }
+.reader-app #write .weekly-item,
+.reader-app #community-dialog.quote-discussion .discussion-quote.weekly-item {
+  background: color-mix(in srgb,var(--card-color,var(--paper)) 68%,transparent);
 }
 .morning-timeline-heading {display:flex;align-items:center;justify-content:space-between;gap:.5rem}
 .morning-timeline-heading .morning-timeline-date {margin:0}

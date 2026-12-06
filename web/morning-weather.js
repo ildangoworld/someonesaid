@@ -41,17 +41,37 @@ export function initMorningWeather(host) {
     <dialog class="morning-weather-dialog centered-account-dialog" aria-label="날씨 지역 설정">
       <form class="morning-card">
         <h2>오늘 날씨</h2>
-        <label for="morning-weather-city">지역</label>
-        <select id="morning-weather-city" name="city">
-          ${Object.entries(cities).map(([key,label]) => `<option value="${key}">${label}</option>`).join('')}
-        </select>
-        <div class="dialog-actions morning-weather-actions"><button class="dialog-primary">저장</button></div>
+        <div class="morning-weather-field">
+          <span>지역</span>
+          <details class="morning-weather-select">
+            <summary aria-label="지역 선택"></summary>
+            <div class="morning-weather-cities">
+              ${Object.entries(cities).map(([key,label]) => `<button type="button" data-city="${key}">${label}</button>`).join('')}
+            </div>
+          </details>
+        </div>
+        <div class="dialog-actions morning-weather-actions"><button type="button" class="dialog-link" data-cancel autofocus>취소</button><button class="dialog-link" type="submit">저장</button></div>
         <p class="morning-note morning-weather-source">날씨 데이터 <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> · <a href="https://wttr.in/:help" target="_blank" rel="noopener">wttr.in</a></p>
       </form>
     </dialog>`;
   const control = host.querySelector('button');
   const dialog = host.querySelector('dialog');
   const form = dialog.querySelector('form');
+  const picker = form.querySelector('details');
+  const region = picker.querySelector('summary');
+  let selected = city;
+  function chooseRegion(value) {
+    selected = value;
+    region.textContent = cities[value];
+    region.setAttribute('aria-label', '지역 선택 · ' + cities[value]);
+    picker.open = false;
+  }
+  picker.addEventListener('click', event => {
+    const option = event.target.closest('button[data-city]');
+    if (!option) return;
+    chooseRegion(option.dataset.city);
+    region.focus({preventScroll:true});
+  });
   let refreshedAt = 0;
   let version = 0;
   let lastWeather;
@@ -96,16 +116,15 @@ export function initMorningWeather(host) {
     }
   }
   control.onclick = () => {
-    form.elements.city.value = city;
+    chooseRegion(city);
     dialog.showModal();
   };
+  dialog.querySelector('[data-cancel]').onclick = () => dialog.close();
   dialog.addEventListener('click', event => {
     if (event.target === dialog) dialog.close();
   });
   form.onsubmit = event => {
     event.preventDefault();
-    const selected = form.elements.city.value;
-    if (!Object.hasOwn(cities,selected)) return;
     city = selected;
     try { localStorage.setItem(locationKey,city); } catch {}
     control.textContent = cities[city] + ' 날씨 불러오는 중';
