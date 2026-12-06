@@ -5,9 +5,9 @@
   <meta name="theme-color" content="#f8f8f3">
   <title>오늘의 문장 · 누군가의 문장</title>
   <link rel="icon" href="/assets/mark.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/style.css?v=good-morning-1">
-  <link rel="stylesheet" href="/morning.css?v=good-morning-1">
-  <script type="module" src="/app.js?v=good-morning-1"></script>
+  <link rel="stylesheet" href="/style.css?v=glass-tabs-1">
+  <link rel="stylesheet" href="/morning.css?v=glass-tabs-1">
+  <script type="module" src="/app.js?v=glass-tabs-1"></script>
 </head>
 <body class="reader-app">
   <a class="skip" href="#main">본문으로 이동</a>
@@ -30,19 +30,19 @@
           <div class="pager"><button id="prev" aria-label="이전 문장"><i data-icon="chevron-left"></i></button><span id="position" aria-live="polite"></span><button id="next" aria-label="다음 문장"><i data-icon="chevron-right"></i></button></div>
           <nav class="reader-links" aria-label="다른 기능">
             <button class="round" data-page="morning" aria-label="좋은 아침"><i data-icon="sunrise"></i></button>
-            <button class="round" data-page="write" aria-label="문장 쓰기"><i data-icon="feather"></i></button>
+            <button class="round" data-page="write" aria-label="문장 공유하기"><i data-icon="feather"></i></button>
             <button class="round" data-page="profile" aria-label="내 정보"><i data-icon="user"></i></button>
           </nav>
         </div>
       </article>
     </section>
-    <section id="write" hidden aria-label="나의 문장 공유하기">
+    <section id="write" hidden aria-label="문장 공유하기">
       <div class="weekly-board-header">
         <h2 id="weekly-heading" class="visually-hidden">문장 게시판</h2>
         <div id="board-period" class="board-tabs raised-tabs" role="group" aria-label="기간">
           <button data-period="week" aria-pressed="true"><span>주간</span></button><button data-period="month" aria-pressed="false"><span>월간</span></button><button data-period="all" aria-pressed="false"><span>전체</span></button>
         </div>
-        <div id="board-order" class="board-order" role="group" aria-label="정렬">
+        <div id="board-order" class="board-order raised-tabs" role="group" aria-label="정렬">
           <button data-order="latest" aria-pressed="true"><span>최신순</span></button><button data-order="popular" aria-pressed="false"><span>공감순</span></button>
         </div>
       </div>
@@ -58,9 +58,9 @@
       <div id="account-menu" class="profile-list"></div>
       <div class="profile-list">
         <button id="widget-guide" class="profile-row"><span>위젯 설정</span><i data-icon="chevron-right"></i></button>
+        <div id="morning-profile-settings"></div>
       </div>
       <div id="account-footer" class="account-footer"></div>
-      <div id="morning-profile-settings"></div>
     </section>
     <section id="my-quotes" class="activity-screen" hidden aria-label="내가 올린 문장"></section>
     <section id="my-comments" class="activity-screen" hidden aria-label="내가 쓴 댓글"></section>
