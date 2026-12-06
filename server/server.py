@@ -22,7 +22,7 @@ from urllib.request import urlopen
 
 ROOT = Path(__file__).resolve().parents[1]
 KST = timezone(timedelta(hours=9))
-WEATHER_CITIES = json.loads((ROOT / 'shared/korea-weather.json').read_text(encoding='utf-8'))
+WEATHER_CITIES = json.loads((ROOT / 'web/korea-weather.json').read_text(encoding='utf-8'))
 
 
 @lru_cache(maxsize=64)

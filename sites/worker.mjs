@@ -244,21 +244,53 @@ async function cityWeather(city) {
     latitude, longitude, timezone:'Asia/Seoul', forecast_days:'1',
     current:'weather_code', daily:'temperature_2m_min,temperature_2m_max',
   });
-  try {
-    const response = await fetch('https://api.open-meteo.com/v1/forecast?' + query, {
-      signal: AbortSignal.timeout(6000),
-      cf: { cacheEverything:true, cacheTtlByStatus:{ '200-299': 600, '400-599': 0 } },
-    });
-    if (!response.ok) throw new Error();
-    const forecast = await response.json();
-    const low = forecast.daily?.temperature_2m_min?.[0];
-    const high = forecast.daily?.temperature_2m_max?.[0];
-    const code = forecast.current?.weather_code;
-    if (![low,high,code].every(Number.isFinite)) throw new Error();
-    return json({low,high,code},200,{'Cache-Control':'public, max-age=600'});
-  } catch {
-    fail(503,'날씨를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.');
+  const options = () => ({
+    signal: AbortSignal.timeout(4000),
+    cf: { cacheEverything:true, cacheTtlByStatus:{ '200-299': 600, '400-599': 0 } },
+  });
+  const endpoints = [
+    {
+      name:'Open-Meteo',
+      url:'https://api.open-meteo.com/v1/forecast?' + query,
+      read: forecast => ({
+        low: forecast.daily?.temperature_2m_min?.[0],
+        high: forecast.daily?.temperature_2m_max?.[0],
+        code: forecast.current?.weather_code,
+      }),
+    },
+    {
+      name:'wttr.in',
+      url:'https://wttr.in/' + latitude + ',' + longitude + '?format=j1',
+      read: forecast => {
+        const raw = Number(forecast.current_condition?.[0]?.weatherCode ?? NaN);
+        const clear = {113:0,116:2,119:3,122:3,143:45,248:45,260:48};
+        const snowy = [179,182,185,227,230,281,284,311,314,317,320,323,326,329,332,335,338,350,362,365,368,371,374,377,392,395];
+        const storms = [200,386,389];
+        return {
+          low: Number(forecast.weather?.[0]?.mintempC ?? NaN),
+          high: Number(forecast.weather?.[0]?.maxtempC ?? NaN),
+          code: Number.isFinite(raw) ? clear[raw] ?? (snowy.includes(raw) ? 73 : storms.includes(raw) ? 95 : 61) : NaN,
+        };
+      },
+    },
+  ];
+  for (const provider of endpoints) {
+    try {
+      const response = await fetch(provider.url, options());
+      if (!response.ok) {
+        console.warn('Weather provider returned HTTP ' + response.status + ': ' + provider.name);
+        continue;
+      }
+      const result = provider.read(await response.json());
+      if (Object.values(result).every(Number.isFinite)) {
+        return json(result,200,{'Cache-Control':'public, max-age=600'});
+      }
+      console.warn('Incomplete weather response: ' + provider.name);
+    } catch (error) {
+      console.warn('Weather provider unavailable: ' + provider.name + ' (' + error.name + ')');
+    }
   }
+  fail(503,'날씨를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.');
 }
 
 async function handle(request, env, url) {

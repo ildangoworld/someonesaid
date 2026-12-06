@@ -6,6 +6,18 @@ const cities = {
   pohang:'포항', changwon:'창원', jeju:'제주',
 };
 
+async function fetchForecast(url, timeout) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeout);
+  try {
+    const response = await fetch(url, { signal:controller.signal });
+    if (!response.ok) throw new Error();
+    return await response.json();
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 function condition(code) {
   if (code === 0) return '맑음';
   if (code <= 2) return '구름 조금';
@@ -26,14 +38,15 @@ export function initMorningWeather(host) {
   } catch {}
   host.innerHTML = `
     <button type="button" class="morning-weather-button" aria-label="오늘 날씨 지역 설정"></button>
-    <dialog class="morning-weather-dialog" aria-label="날씨 지역 설정">
+    <dialog class="morning-weather-dialog centered-account-dialog" aria-label="날씨 지역 설정">
       <form class="morning-card">
         <h2>오늘 날씨</h2>
         <label for="morning-weather-city">지역</label>
         <select id="morning-weather-city" name="city">
           ${Object.entries(cities).map(([key,label]) => `<option value="${key}">${label}</option>`).join('')}
         </select>
-        <div class="dialog-actions"><a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a><button type="button" class="dialog-link" data-close>닫기</button><button class="dialog-primary">보기</button></div>
+        <div class="dialog-actions morning-weather-actions"><button class="dialog-primary">저장</button></div>
+        <p class="morning-note morning-weather-source">날씨 데이터 <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> · <a href="https://wttr.in/:help" target="_blank" rel="noopener">wttr.in</a></p>
       </form>
     </dialog>`;
   const control = host.querySelector('button');
@@ -49,9 +62,22 @@ export function initMorningWeather(host) {
     const current = ++version;
     refreshedAt = Date.now();
     try {
-      const response = await fetch('/api/weather?' + new URLSearchParams({city}), {signal: AbortSignal.timeout(8000)});
-      if (!response.ok) throw new Error();
-      const { low, high, code } = await response.json();
+      const selected = city;
+      let forecast;
+      try {
+        forecast = await fetchForecast('/api/weather?' + new URLSearchParams({city:selected}), 8500);
+      } catch {
+        const response = await fetch('/korea-weather.json');
+        const coords = (await response.json())[selected];
+        if (!coords) throw new Error();
+        const query = new URLSearchParams({
+          latitude: coords[0], longitude: coords[1], timezone:'Asia/Seoul', forecast_days:'1',
+          current:'weather_code', daily:'temperature_2m_min,temperature_2m_max',
+        });
+        const data = await fetchForecast('https://api.open-meteo.com/v1/forecast?' + query, 6000);
+        forecast = {low:data.daily?.temperature_2m_min?.[0],high:data.daily?.temperature_2m_max?.[0],code:data.current?.weather_code};
+      }
+      const { low, high, code } = forecast;
       if (current !== version || ![low, high, code].every(Number.isFinite)) return;
       lastWeather = { city, low, high, code };
       const name = document.createElement('span');
@@ -73,7 +99,9 @@ export function initMorningWeather(host) {
     form.elements.city.value = city;
     dialog.showModal();
   };
-  dialog.querySelector('[data-close]').onclick = () => dialog.close();
+  dialog.addEventListener('click', event => {
+    if (event.target === dialog) dialog.close();
+  });
   form.onsubmit = event => {
     event.preventDefault();
     const selected = form.elements.city.value;

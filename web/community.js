@@ -258,7 +258,9 @@ export function initCommunity({ navigate, shareQuote, isSaved, toggleSaved, toas
   }
   document.querySelector('#board-period').addEventListener('click',setBoardFilter);
   document.querySelector('#board-order').addEventListener('click',setBoardFilter);
+  let closeCategoryPicker;
   async function openBoard({preserveDraft = false} = {}) {
+    closeCategoryPicker?.();
     const version = ++boardVersion;
     const composer = document.querySelector('#weekly-composer');
     const list = document.querySelector('#weekly-list');
@@ -275,7 +277,7 @@ export function initCommunity({ navigate, shareQuote, isSaved, toggleSaved, toas
     } else {
       const choices = await categories;
       if (!active()) return;
-      const quote = control('textarea', 'community-quote', { rows:1, autocomplete:'off', placeholder:'나의 문장을 공유해 주세요.', value:draftText || '' });
+      const quote = control('textarea', 'community-quote', { rows:1, autocomplete:'off', placeholder:'문장을 공유해 주세요.', value:draftText || '' });
       let category = choices.includes(draftCategory) ? draftCategory : choices[0];
       const counter = element('span', 'dialog-hint', '0 / 48자');
       limitText(quote,48,'문장을 48자 이내로 적어 주세요.',counter);
@@ -380,15 +382,17 @@ export function initCommunity({ navigate, shareQuote, isSaved, toggleSaved, toas
         trigger.setAttribute('aria-label', '카테고리 · ' + value);
       }
       function openCategories() {
-        if (composer.querySelector('.category-picker')) return;
+        if (closeCategoryPicker) return;
         trigger.setAttribute('aria-expanded','true');
         const picker = element('div','category-picker');
         picker.setAttribute('role','dialog');
+        if (typeof picker.showPopover === 'function') picker.setAttribute('popover','manual');
         picker.setAttribute('aria-label','카테고리');
         const panel = element('div','category-picker-panel');
         function dismiss() {
           quote.removeEventListener('keydown', escape);
           trigger.setAttribute('aria-expanded','false');
+          closeCategoryPicker = null;
           picker.remove();
         }
         const close = button('','round',dismiss,'x');
@@ -431,7 +435,9 @@ export function initCommunity({ navigate, shareQuote, isSaved, toggleSaved, toas
           options.append(option);
         }
         panel.append(options);
-        composer.append(picker);
+        closeCategoryPicker = dismiss;
+        document.body.append(picker);
+        picker.showPopover?.();
         if (document.activeElement !== quote) close.focus({preventScroll:true});
       }
       categoryField.append(trigger);
@@ -442,6 +448,8 @@ export function initCommunity({ navigate, shareQuote, isSaved, toggleSaved, toas
       form.append(editor, toolbar);
       bindSendButton(quote, submit);
       keepComposerExpanded(quote, form);
+      quote.addEventListener('focus', () => { quote.placeholder = '문장은 하루에 하나만 등록할 수 있어요.'; });
+      quote.addEventListener('blur', () => { quote.placeholder = '문장을 공유해 주세요.'; });
       composer.append(form);
     }
     try {
@@ -669,8 +677,9 @@ export function initCommunity({ navigate, shareQuote, isSaved, toggleSaved, toas
     if (quote.author || quote.category) card.append(element('p', 'detail-byline', [quote.author, quote.category].filter(Boolean).join(' · ')));
     const scroll = element('div', 'discussion-scroll');
     card.append(quoteActions);
-    scroll.append(card);
-    screen.node.append(scroll);
+    const fixed = element('div', 'discussion-fixed');
+    fixed.append(card);
+    screen.node.append(fixed, scroll);
 
     const comments = quote.comments ?? [];
     function updateDiscussionTitle() {
@@ -737,7 +746,8 @@ export function initCommunity({ navigate, shareQuote, isSaved, toggleSaved, toas
       }
     }
     renderComments();
-    scroll.append(commentHeader, list);
+    fixed.append(commentHeader);
+    scroll.append(list);
     if (user) {
       const comment = control('textarea', 'community-comment', { rows: 3, value: draft });
       const counter = element('span', 'dialog-hint');

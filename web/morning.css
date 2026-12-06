@@ -281,7 +281,7 @@ html:is([data-keyboard-open],[data-native-keyboard-open]) #morning:focus-within:
 .morning-more,.morning-empty {margin-top:12px}
 .morning-settings {padding-block:4px}
 .morning-settings summary {display:list-item;align-content:center;min-height:44px;font-weight:700;cursor:pointer}
-.morning-settings summary:focus-visible {outline:3px solid #4e794c;outline-offset:3px}
+.morning-settings summary:focus-visible {outline:1px solid currentColor;outline-offset:-2px}
 .morning-settings-form {padding-block:6px 16px}
 .morning-status {color:var(--green);font-size:.875rem}
 .morning-sr-only {
@@ -467,3 +467,83 @@ html:is([data-keyboard-open],[data-native-keyboard-open]) .reader-app #community
   border-radius: .5rem;
   padding-inline: .65rem;
 }
+
+#morning .morning-tabs {
+  background: transparent;
+  border-color: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+#morning .morning-task {
+  grid-template-columns: 44px minmax(0,1fr) 44px;
+  align-items: center;
+}
+#morning .morning-complete {justify-content:center;padding:0}
+#morning .morning-complete[aria-checked="true"] .morning-mark {
+  background:var(--glass-ink);
+  border-color:var(--glass-ink);
+  color:var(--card-color);
+}
+.morning-todo-label {
+  overflow-wrap:anywhere;
+  text-align:start;
+  padding-block:.35rem;
+}
+.morning-task.is-done .morning-todo-label {text-decoration:line-through}
+.morning-todo-add {
+  position: fixed;
+  z-index: 3;
+  inset: auto 1rem max(1rem,var(--reader-safe-bottom)) auto;
+  width: 52px;
+  height: 52px;
+  border: 1px solid var(--glass-edge);
+  background: var(--glass-fill);
+  color: var(--glass-ink);
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
+  backdrop-filter: blur(18px) saturate(150%);
+  box-shadow: 0 4px 16px #0002;
+}
+#morning .morning-workspace {padding-block-end: max(5rem,var(--reader-safe-bottom))}
+#morning .morning-task > .morning-todo-form {margin:0}
+html:is([data-keyboard-open],[data-native-keyboard-open]) #morning .morning-todo-form:focus-within {
+  position: fixed;
+  z-index: 4;
+  inset: min(var(--native-composer-height,100dvh),calc(var(--discussion-viewport-top,0px) + var(--visual-composer-height,100dvh))) 1rem auto;
+  translate: 0 calc(-100% - .5rem);
+  padding: .4rem;
+  margin: 0;
+  border: 1px solid var(--glass-edge);
+  border-radius: 1rem;
+  background: color-mix(in srgb,var(--card-color) 86%,transparent);
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+}
+.morning-timeline-heading {display:flex;align-items:center;justify-content:space-between;gap:.5rem}
+.morning-timeline-heading .morning-timeline-date {margin:0}
+
+.reader-app #community-dialog.quote-discussion .discussion-fixed {flex:none;min-width:0}
+.reader-app #community-dialog.quote-discussion .discussion-quote.weekly-item {
+  width:min(calc(100% - 2rem),50rem);
+}
+.reader-app #community-dialog.quote-discussion .discussion-fixed,
+.reader-app #community-dialog.quote-discussion .comment-header {
+  background: transparent;
+}
+.reader-app #community-dialog.quote-discussion .comment-header {
+  width:min(100%,52rem);
+  margin:0 auto;
+  position:static;
+}
+.reader-app :is(#write .weekly-board,#community-dialog.quote-discussion .discussion-scroll) {
+  --list-fade-mask: linear-gradient(transparent,#000 16px,#000 calc(100% - 24px),transparent);
+  -webkit-mask-image:var(--list-fade-mask);
+  mask-image:var(--list-fade-mask);
+  padding-block-end:24px;
+}
+.reader-app #community-dialog.quote-discussion .comment-list {padding-block-start:16px}
+.reader-app #community-dialog.quote-discussion .discussion-quote .detail-quote {
+  max-height:5.25em;
+  overflow:auto;
+}
+.morning-weather-dialog .morning-weather-actions {justify-content:flex-end}
+.morning-weather-source {font-size:.7rem}
