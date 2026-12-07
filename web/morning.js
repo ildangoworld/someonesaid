@@ -1,7 +1,7 @@
 import { animateTabPanel } from './tab-motion.js?v=1';
 import { initMorningWeather } from './morning-weather.js?v=morning-widget-1';
 import { icon } from './icons.js?v=morning-layout-1';
-import { initMorningBackup } from './morning-backup.js?v=morning-edit-1';
+import { initMorningBackup } from './morning-backup.js?v=daily-rows-1';
 
 const storageKey = 'haru.morning.v1';
 const reminderId = 'haru.morning.task';
@@ -216,26 +216,36 @@ export function initMorning(container = document.querySelector('#morning'), toas
       </details>
       `;
   const settingsPage = document.querySelector('#morning-settings');
+  function timePicker(id, name, label) {
+    const options = length => Array.from({length}, (_, index) => `<option>${pad(index)}</option>`).join('');
+    return `
+      <button id="${id}" type="button" class="morning-time" aria-haspopup="dialog">
+        ${icon('clock',20)}<span data-time-value></span>
+      </button>
+      <input type="hidden" name="${name}">
+      <dialog class="morning-time-dialog centered-account-dialog" aria-label="${label}">
+        <h2>${label}</h2>
+        <div class="morning-time-options">
+          <label>시 <select data-hour aria-label="시">${options(24)}</select></label>
+          <label>분 <select data-minute aria-label="분">${options(60)}</select></label>
+        </div>
+        <button class="dialog-link" type="button" data-time-close>완료</button>
+      </dialog>`;
+  }
   settingsPage.innerHTML = `
         <form class="morning-card morning-settings-form" data-morning-settings>
-          <label for="morning-wake">기상 기준 시각</label>
+          <label id="morning-wake-label">기상 기준 시각</label>
           <p class="morning-note" id="morning-wake-note">설정한 시각 이후 앱을 열면 기상 시간으로 기록돼요.</p>
           <div>
-            <div class="morning-time">
-              ${icon('clock',20)}<span aria-hidden="true" data-time-value></span>
-              <input id="morning-wake" name="wake" type="time" aria-describedby="morning-wake-note" required>
-            </div>
+            ${timePicker('morning-wake', 'wake', '기상 기준 시각')}
             <button class="dialog-link" type="button" data-reset-time>재설정</button>
           </div>
         </form>
         <form class="morning-card morning-settings-form" data-morning-notifications>
           <label class="morning-check"><input name="enabled" type="checkbox" role="switch"> 오늘 할 일 알림</label>
-          <label for="morning-reminder-time">알림 시각</label>
+          <label id="morning-reminder-time-label">알림 시각</label>
           <div>
-            <div class="morning-time">
-              ${icon('clock',20)}<span aria-hidden="true" data-time-value></span>
-              <input id="morning-reminder-time" name="time" type="time" required>
-            </div>
+            ${timePicker('morning-reminder-time', 'time', '알림 시각')}
             <button class="dialog-link" type="button" data-reset-time>재설정</button>
           </div>
           <p class="morning-note" role="status" data-morning-reminder-status></p>
@@ -252,36 +262,41 @@ export function initMorning(container = document.querySelector('#morning'), toas
   const timeInputs = [settingsForm.elements.wake, reminderTime];
   function paintTimes() {
     for (const input of timeInputs) {
-      input.previousElementSibling.textContent = input.value || state[input === reminderTime ? 'reminderTime' : 'wake'];
+      const trigger = input.previousElementSibling;
+      trigger.querySelector('[data-time-value]').textContent = input.value;
+      trigger.setAttribute('aria-label', document.getElementById(trigger.id + '-label').textContent + ' ' + input.value);
     }
   }
   for (const [input, key, fallback] of [
     [timeInputs[0], 'wake', defaultWake], [reminderTime, 'reminderTime', defaultReminder],
   ]) {
-    function saveTime() {
-      if (!timePattern.test(input.value)) input.value = state[key];
+    const trigger = input.previousElementSibling;
+    const picker = input.nextElementSibling;
+    const hour = picker.querySelector('[data-hour]');
+    const minute = picker.querySelector('[data-minute]');
+    function saveTime(value) {
+      if (!timePattern.test(value) || state[key] === value) return;
+      input.value = state[key] = value;
       paintTimes();
-      if (state[key] === input.value) return;
-      state[key] = input.value;
       persist();
       if (key === 'wake') renderHistory();
       else updateReminderSettings();
     }
-    input.addEventListener('input', paintTimes);
-    input.addEventListener('change', saveTime);
-    input.addEventListener('blur', saveTime);
-    input.form.addEventListener('submit', event => {
-      event.preventDefault();
-      saveTime();
-    });
-    input.form.querySelector('[data-reset-time]').onclick = () => {
-      input.value = fallback;
-      saveTime();
+    trigger.onclick = () => {
+      [hour.value,minute.value] = input.value.split(':');
+      picker.showModal();
     };
+    picker.querySelector('[data-time-close]').onclick = () => picker.close();
+    picker.addEventListener('click', event => {
+      if (event.target === picker) picker.close();
+    });
+    picker.addEventListener('close', () => saveTime(hour.value + ':' + minute.value));
+    input.form.addEventListener('submit', event => event.preventDefault());
+    input.form.querySelector('[data-reset-time]').onclick = () => saveTime(fallback);
   }
   find('settings-link').onclick = () => navigate('morning-settings');
   taskForm.querySelector('[type=submit]').innerHTML = icon('check',19);
-  let pendingDelete;
+  let openSwipe;
   let editing = null;
   let editorOpen = false;
   let historyLimit = 7;
@@ -311,6 +326,7 @@ export function initMorning(container = document.querySelector('#morning'), toas
     return {
       goal: (state.goal || '').slice(0,120),
       tasks, wakes,
+      remaining: state.todos.filter(todo => !todo.doneOn).length,
       weather: widgetWeather?.day === today ? widgetWeather : null,
     };
   }
@@ -420,6 +436,119 @@ export function initMorning(container = document.querySelector('#morning'), toas
     saveAfterFocusChange();
   }, true);
 
+  function activateTap(control) {
+    let start;
+    control.addEventListener('touchstart', event => {
+      start = event.touches.length === 1 ? event.touches[0] : null;
+    }, { passive: true });
+    control.addEventListener('touchcancel', () => { start = null; });
+    control.addEventListener('touchend', event => {
+      const end = event.changedTouches[0];
+      const beginning = start;
+      start = null;
+      if (!beginning || event.touches.length || end.identifier !== beginning.identifier ||
+          Math.hypot(end.clientX - beginning.clientX,end.clientY - beginning.clientY) > 10 ||
+          !control.contains(document.elementFromPoint(end.clientX,end.clientY))) return;
+      event.preventDefault();
+      control.click();
+    }, { passive: false });
+  }
+
+  function closeSwipe() {
+    openSwipe?.row.classList.remove('is-open');
+    if (openSwipe) {
+      openSwipe.action.disabled = true;
+      openSwipe.action.setAttribute('aria-hidden','true');
+      openSwipe.trigger.setAttribute('aria-expanded','false');
+    }
+    openSwipe = null;
+  }
+
+  function swipeDelete(row, content, label, remove) {
+    row.classList.add('morning-swipe');
+    const action = button('morning-swipe-delete', '삭제', remove);
+    action.setAttribute('aria-label', label + ' 삭제');
+    activateTap(action);
+    action.disabled = true;
+    action.setAttribute('aria-hidden','true');
+    const trigger = button('morning-icon-button', '', () => {
+      if (openSwipe?.row === row) closeSwipe();
+      else {
+        reveal();
+        action.focus({preventScroll:true});
+      }
+    });
+    trigger.innerHTML = icon('more',17);
+    trigger.setAttribute('aria-label', label + ' 삭제 옵션');
+    trigger.setAttribute('aria-expanded','false');
+    function reveal() {
+      closeSwipe();
+      openSwipe = { row, action, trigger };
+      row.classList.add('is-open');
+      action.disabled = false;
+      action.removeAttribute('aria-hidden');
+      trigger.setAttribute('aria-expanded','true');
+    }
+
+    let gesture;
+    let cancelClick = false;
+    content.addEventListener('pointerdown', event => {
+      cancelClick = false;
+      if (!event.isPrimary || event.button !== 0 || event.target.closest('input,textarea')) return;
+      gesture = { id:event.pointerId, x:event.clientX, y:event.clientY };
+    });
+    content.addEventListener('pointermove', event => {
+      if (!gesture || event.pointerId !== gesture.id) return;
+      const dx = event.clientX - gesture.x;
+      const dy = event.clientY - gesture.y;
+      if (!gesture.dragging && Math.abs(dy) > 10 && Math.abs(dy) >= Math.abs(dx)) {
+        gesture = null;
+        return;
+      }
+      if (!gesture.dragging && Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+        gesture.dragging = true;
+        if (event.pointerType === 'mouse') content.setPointerCapture(event.pointerId);
+        row.classList.add('is-dragging');
+      }
+      if (gesture.dragging) {
+        const offset = openSwipe?.row === row ? dx - action.offsetWidth : dx;
+        row.style.setProperty('--swipe-offset', Math.max(-action.offsetWidth, Math.min(0,offset)) + 'px');
+      }
+    });
+    function endGesture(event) {
+      if (!gesture || event.pointerId !== gesture.id) return;
+      const { x, dragging } = gesture;
+      gesture = null;
+      row.classList.remove('is-dragging');
+      row.style.removeProperty('--swipe-offset');
+      if (!dragging || event.type === 'pointercancel') return;
+      cancelClick = true;
+      if (event.clientX - x < -34) reveal();
+      else if (event.clientX - x > 34 && openSwipe?.row === row) closeSwipe();
+    }
+    content.addEventListener('pointerup',endGesture);
+    content.addEventListener('pointercancel',endGesture);
+    content.addEventListener('click', event => {
+      if (!cancelClick || event.detail === 0) return;
+      cancelClick = false;
+      event.stopPropagation();
+      event.preventDefault();
+    },true);
+    row.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && openSwipe?.row === row) {
+        closeSwipe();
+        trigger.focus({preventScroll:true});
+      }
+    });
+    content.append(trigger);
+    row.append(action,content);
+  }
+
+  document.addEventListener('pointerdown', event => {
+    if (openSwipe && !openSwipe.row.contains(event.target)) closeSwipe();
+  }, true);
+  new MutationObserver(() => { if (container.hidden) closeSwipe(); }).observe(container,{attributeFilter:['hidden']});
+
   function renderTask({ reset = false } = {}) {
     const list = find('task');
     if (reset) {
@@ -429,7 +558,7 @@ export function initMorning(container = document.querySelector('#morning'), toas
       taskForm.hidden = true;
       find('add').hidden = false;
     }
-    pendingDelete = null;
+    closeSwipe();
     list.before(taskForm);
     list.replaceChildren();
     taskForm.classList.toggle('new-todo-form', editorOpen && !editing);
@@ -467,24 +596,9 @@ export function initMorning(container = document.querySelector('#morning'), toas
         if (!ensureDay()) showTaskEditor(task);
       });
       label.setAttribute('aria-label', task.label + ' 수정');
-      const remove = button('morning-icon-button', '', () => {
-        if (pendingDelete === task.id) return deleteTask(task);
-        finishTaskEditor();
-        pendingDelete = task.id;
-        const control = list.querySelector('[data-delete-task="' + CSS.escape(task.id) + '"]');
-        for (const previous of list.querySelectorAll('.todo-delete-confirm')) {
-          previous.classList.remove('todo-delete-confirm');
-          previous.innerHTML = icon('x',17);
-        }
-        if (control) {
-          control.classList.add('todo-delete-confirm');
-          control.textContent = '삭제';
-        }
-      });
-      remove.innerHTML = icon('x',17);
-      remove.setAttribute('aria-label', task.label + ' 삭제');
-      remove.dataset.deleteTask = task.id;
-      row.append(check, label, remove);
+      const content = make('div','morning-task morning-swipe-content');
+      content.append(check,label);
+      swipeDelete(row,content,task.label,() => deleteTask(task));
       list.append(row);
       if (editorOpen && editing === task.id) label.replaceWith(taskForm);
     }
@@ -494,7 +608,7 @@ export function initMorning(container = document.querySelector('#morning'), toas
   find('add').onclick = () => showTaskEditor();
 
   function deleteTask(task) {
-    pendingDelete = null;
+    closeSwipe();
     state.todos = state.todos.filter(item => item !== task);
     const days = Object.keys(state.days).sort().reverse().map(key => state.days[key]);
     const isAddition = event => event.kind === 'task' || event.kind === 'routine';
@@ -536,6 +650,7 @@ export function initMorning(container = document.querySelector('#morning'), toas
     const daysWithEvents = [...new Set([visibleDay,...Object.keys(state.days)])]
       .filter(key => key === visibleDay || sortedEvents(key).length).sort().reverse();
     const area = find('timeline');
+    if (openSwipe && area.contains(openSwipe.row)) closeSwipe();
     area.replaceChildren();
     find('more').hidden = daysWithEvents.length <= historyLimit;
     for (const key of daysWithEvents.slice(0, historyLimit)) {
@@ -571,13 +686,24 @@ export function initMorning(container = document.querySelector('#morning'), toas
       }
       for (const event of entries) {
         const date = new Date(event.at);
-        const entry = make('li', 'morning-event');
+        const entry = make('li');
+        const content = make('div','morning-event morning-swipe-content');
         const time = make('time', '', event.time || localTime(date));
         time.dateTime = event.at;
         const copy = make('div', 'morning-event-copy');
         copy.append(make('strong', '', labels[event.kind]));
         if (event.label) copy.append(make('span', '', event.label));
-        entry.append(time, copy);
+        content.append(time,copy);
+        swipeDelete(entry,content,event.label || labels[event.kind],() => {
+          const record = state.days[key];
+          record.events = record.events.filter(item => item !== event);
+          if (event.kind === 'visit') {
+            delete record.visit;
+            record.visitDismissed = true;
+          }
+          persist('기록을 삭제했어요.');
+          renderHistory();
+        });
         events.append(entry);
       }
       area.append(headingRow, events);
@@ -617,26 +743,25 @@ export function initMorning(container = document.querySelector('#morning'), toas
     }, Math.max(100, tomorrow.valueOf() - Date.now() + 50));
   }
 
-  function reconcileReminder({ force = false, report = false } = {}) {
+  function reconcileReminder({ force = false } = {}) {
     if (!nativeReminders) return;
     const now = new Date();
     const count = state.todos.filter(task => !task.doneOn).length;
     const time = state.reminderEnabled && count ? state.reminderTime : null;
-    const candidate = time ? civilDate(dayKey(now), time) : null;
-    const desired = candidate > now ? candidate.toISOString() : null;
-    if (report && time && !desired) {
-      statusText = '알림 시각이 지났어요. 이후 시각을 선택해 주세요.';
-    }
+    const today = dayKey(now);
+    const candidate = time ? civilDate(today,time) : null;
+    const next = candidate && (candidate > now ? candidate : civilDate(shiftDay(today,1),time));
+    const desired = next?.toISOString() ?? null;
     if (requestedReminder) {
       retryReminder ||= force;
       return;
     }
-    if (!force && ((state.pendingReminder === desired && (!desired || state.pendingReminderCount === count)) || (desired && state.deniedReminder === desired))) return;
+    if (!force && ((state.pendingReminder === desired && (!desired || (state.pendingReminderCount === count && state.pendingReminderDaily))) || (desired && state.deniedReminder === desired))) return;
     if (!desired && !state.pendingReminder) return;
     requestedReminder = { date: desired, count };
     try {
-      if (ios) ios.postMessage({ id: reminderId, date: desired, count });
-      else window.location.href = 'haru-morning://reminder/' + encodeURIComponent(reminderId) + '?date=' + encodeURIComponent(desired ?? '') + '&count=' + count;
+      if (ios) ios.postMessage({ id: reminderId, date: desired, count, daily: true });
+      else window.location.href = 'haru-morning://reminder/' + encodeURIComponent(reminderId) + '?date=' + encodeURIComponent(desired ?? '') + '&count=' + count + '&daily=1';
     } catch {
       requestedReminder = null;
       statusText = '알림을 설정할 수 없어요.';
@@ -647,7 +772,7 @@ export function initMorning(container = document.querySelector('#morning'), toas
   function recordVisit(now = new Date()) {
     ensureDay();
     const key = dayKey(now);
-    if (key <= visibleDay && localTime(now) >= state.wake && !state.days[key]?.visit) {
+    if (key <= visibleDay && localTime(now) >= state.wake && !state.days[key]?.visit && !state.days[key]?.visitDismissed) {
       const day = state.days[key] ||= { routineChecks: {}, events: [] };
       day.visit = { at: now.toISOString(), time: localTime(now) };
       day.events.push({ kind: 'visit', at: day.visit.at, time: day.visit.time });
@@ -660,7 +785,7 @@ export function initMorning(container = document.querySelector('#morning'), toas
 
   function updateReminderSettings() {
     statusText = '';
-    reconcileReminder({ force: true, report: true });
+    reconcileReminder({ force: true });
     paintReminderStatus();
   }
 
@@ -715,6 +840,7 @@ export function initMorning(container = document.querySelector('#morning'), toas
     if (status === 'scheduled' || status === 'cancelled') {
       state.pendingReminder = status === 'scheduled' ? date : null;
       state.pendingReminderCount = status === 'scheduled' ? count : null;
+      state.pendingReminderDaily = status === 'scheduled';
       state.deniedReminder = null;
       persist();
     } else if (status === 'denied') {
@@ -842,6 +968,7 @@ export function initMorning(container = document.querySelector('#morning'), toas
     if (selected === currentTab) return;
     const direction = tabs.indexOf(selected) > tabs.indexOf(currentTab) ? 1 : -1;
     currentTab = selected;
+    closeSwipe();
     finishTaskEditor();
     panelMotion?.cancel();
     workspace.scrollTop = 0;
@@ -856,6 +983,7 @@ export function initMorning(container = document.querySelector('#morning'), toas
   }
   for (const [index, tab] of tabs.entries()) {
     tab.onclick = () => selectTab(tab);
+    activateTap(tab);
     tab.onkeydown = event => {
       if (!['ArrowLeft','ArrowRight','Home','End'].includes(event.key)) return;
       event.preventDefault();

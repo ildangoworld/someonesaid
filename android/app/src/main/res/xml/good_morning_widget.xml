@@ -5,7 +5,8 @@
     android:minResizeWidth="135dp" android:minResizeHeight="135dp"
     android:targetCellWidth="2" android:targetCellHeight="2"
     android:initialLayout="@layout/good_morning_widget"
+    android:initialKeyguardLayout="@layout/good_morning_widget"
     android:previewLayout="@layout/good_morning_widget"
     android:description="@string/morning_widget_description"
     android:resizeMode="horizontal|vertical" android:updatePeriodMillis="1800000"
-    android:widgetCategory="home_screen" />
+    android:widgetCategory="home_screen|keyguard" />

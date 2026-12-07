@@ -1,5 +1,5 @@
 /* Shared translucent surfaces for the two photo-backed screens. */
-.reader-app #main:is([data-screen="morning"],[data-screen="write"]) {
+.reader-app #main:is([data-screen="morning"],[data-screen="write"],[data-screen="saved"],[data-screen="my-quotes"],[data-screen="my-comments"]) {
   --glass-ink: var(--card-ink,var(--ink));
   --tab-panel-surface: color-mix(in srgb,var(--card-color,var(--paper)) 64%,#ffffff26);
   --glass-fill: color-mix(in srgb,var(--glass-ink) 12%,transparent);
@@ -9,7 +9,7 @@
   background: var(--card-color,var(--paper));
   color: var(--glass-ink);
 }
-.reader-app #main:is([data-screen="morning"],[data-screen="write"])::before {
+.reader-app #main:is([data-screen="morning"],[data-screen="write"],[data-screen="saved"],[data-screen="my-quotes"],[data-screen="my-comments"])::before {
   content: "";
   position: fixed;
   inset: 0;
@@ -17,7 +17,7 @@
   pointer-events: none;
   background: var(--card-photo,none) center / cover;
 }
-.reader-app #main:is([data-screen="morning"],[data-screen="write"])::after {
+.reader-app #main:is([data-screen="morning"],[data-screen="write"],[data-screen="saved"],[data-screen="my-quotes"],[data-screen="my-comments"])::after {
   content: "";
   position: fixed;
   inset: 0 0 auto;
@@ -26,7 +26,7 @@
   pointer-events: none;
   background: linear-gradient(var(--glass-shade),transparent);
 }
-.reader-app #main:is([data-screen="morning"],[data-screen="write"]) #screen-heading .round {
+.reader-app #main:is([data-screen="morning"],[data-screen="write"],[data-screen="saved"],[data-screen="my-quotes"],[data-screen="my-comments"]) #screen-heading .round {
   color: inherit;
 }
 .reader-app #main[data-screen="morning"] {
@@ -559,13 +559,41 @@ html:is([data-keyboard-open],[data-native-keyboard-open]) .reader-app #community
   white-space: nowrap;
 }
 #morning .morning-goal { padding-block: .15rem; }
-#morning .todo-delete-confirm {
+#morning .morning-swipe {
+  --swipe-width: 4.25rem;
+  position: relative;
+  display: block;
+  overflow: hidden;
+  touch-action: pan-y;
+}
+.morning-swipe.is-open { --swipe-rest: calc(-1 * var(--swipe-width)); }
+.morning-swipe-content {
+  translate: var(--swipe-offset,var(--swipe-rest,0px)) 0;
+  transition: translate 190ms ease-out;
+}
+.morning-swipe.is-dragging > * { transition: none; }
+.morning-swipe-delete {
+  position: absolute;
+  z-index: 1;
+  inset: 0 0 0 auto;
+  width: var(--swipe-width);
+  min-height: 0;
+  translate: calc(var(--swipe-width) + var(--swipe-offset,var(--swipe-rest,0px))) 0;
+  transition: translate 190ms ease-out;
   color: var(--reader-danger-ink);
   background: var(--reader-danger-fill);
-  min-height: 30px;
-  padding: 0 .3rem;
-  border-radius: 999px;
-  font-size: .8rem;
+  font-size: .85rem;
+}
+.morning-swipe-delete:disabled { opacity: 1; }
+#morning :is(.morning-swipe-delete,.morning-tabs button) { touch-action: manipulation; }
+.morning-event.morning-swipe-content {
+  grid-template-columns: 4.7rem minmax(0,1fr) 44px;
+  align-items: center;
+  min-height: 44px;
+  padding-block: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .morning-swipe > * { transition: none; }
 }
 .reader-app #morning-settings {
   width: min(100%,42rem);
@@ -600,28 +628,58 @@ html:is([data-keyboard-open],[data-native-keyboard-open]) .reader-app #community
   background: color-mix(in srgb,var(--ink) 6%,var(--surface));
 }
 #morning-settings .morning-time:focus-within { outline: 1px solid currentColor; }
-#morning-settings .morning-time input[type="time"] {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  margin: 0;
-  opacity: 0;
-  cursor: pointer;
+#morning-settings .morning-time-dialog {
+  padding: 1.25rem;
+  max-width: min(calc(100% - 2rem),20rem);
+  text-align: center;
 }
-#morning-settings .morning-time input[type="time"]::-webkit-calendar-picker-indicator {
-  position: absolute;
-  inset: 0;
-  width: auto;
-  height: auto;
-  padding: 0;
+.morning-time-options {
+  display: flex;
+  justify-content: center;
+  gap: 1rem;
+  margin-block: 1rem .5rem;
+}
+.morning-time-options select {
+  min-height: 44px;
+  margin-inline-start: .25rem;
+  padding-inline: .4rem;
+  border: 1px solid var(--line);
+  border-radius: .5rem;
+  color: var(--ink);
+  background: var(--surface);
+  font-size: 1rem;
+}
+.reader-app #main:is([data-screen="saved"],[data-screen="my-quotes"],[data-screen="my-comments"]) {
+  padding-inline: 0;
+}
+.reader-app #main:is([data-screen="saved"],[data-screen="my-quotes"],[data-screen="my-comments"]) > #screen-heading {
+  padding-inline: 1rem;
+}
+.reader-app :is(#saved,#my-quotes,#my-comments) {
+  width: 100%;
+  max-width: none;
+  background: var(--tab-panel-surface);
+  --ink: var(--glass-ink);
+  --muted: color-mix(in srgb,var(--glass-ink) 86%,transparent);
+  --green: var(--glass-ink);
+  --line: var(--glass-edge);
+  --surface: var(--glass-fill);
+}
+.reader-app :is(#saved-list,.activity-list) {
+  width: min(100%,52rem);
+  margin-inline: auto;
+  padding: .75rem 1rem max(.75rem,var(--reader-safe-bottom));
+}
+.reader-app .activity-order.sort-toggle {
+  width: min(calc(100% - 2rem),50rem);
+  margin: .75rem auto 0;
 }
 .reader-app #main[data-screen="write"],
 .reader-app #community-dialog.quote-discussion {
   --quote-column-width: min(calc(100% - 2rem),50rem);
   --quote-section-gap: .75rem;
 }
-.reader-app #write .weekly-item,
+.reader-app :is(#write,#saved,#my-quotes,#my-comments) .weekly-item,
 .reader-app #community-dialog.quote-discussion .discussion-quote.weekly-item {
   padding: .8rem 1rem .4rem;
   gap: .35rem;

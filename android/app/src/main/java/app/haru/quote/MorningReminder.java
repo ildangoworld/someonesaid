@@ -22,8 +22,9 @@ public final class MorningReminder extends BroadcastReceiver {
     private static final int NOTIFICATION_ID = 2481;
     private static final String TIME = "time";
     private static final String COUNT = "count";
+    private static final String DAILY = "daily";
 
-    static String schedule(Context context, long at, int count) {
+    static String schedule(Context context, long at, int count, boolean daily) {
         NotificationManager notifications = notifications(context);
         notifications.createNotificationChannel(new NotificationChannel(
                 ID, "오늘 할 일 알림", NotificationManager.IMPORTANCE_DEFAULT));
@@ -33,7 +34,7 @@ public final class MorningReminder extends BroadcastReceiver {
             return "denied";
         }
         if (at <= System.currentTimeMillis()) return "error";
-        if (!preferences(context).edit().putLong(TIME, at).putInt(COUNT, count).commit()) return "error";
+        if (!preferences(context).edit().putLong(TIME, at).putInt(COUNT, count).putBoolean(DAILY, daily).commit()) return "error";
         try {
             setAlarm(context, at);
             notifications.cancel(NOTIFICATION_ID);
@@ -45,7 +46,7 @@ public final class MorningReminder extends BroadcastReceiver {
     }
 
     static void cancel(Context context) {
-        preferences(context).edit().remove(TIME).remove(COUNT).commit();
+        preferences(context).edit().remove(TIME).remove(COUNT).remove(DAILY).commit();
         context.getSystemService(AlarmManager.class).cancel(alarmIntent(context, 0));
         notifications(context).cancel(NOTIFICATION_ID);
     }
@@ -77,22 +78,36 @@ public final class MorningReminder extends BroadcastReceiver {
         alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, reminder);
     }
 
+    private static void scheduleTomorrow(Context context, long at, ZoneId zone) {
+        var time = Instant.ofEpochMilli(at).atZone(zone).toLocalTime();
+        var next = LocalDate.now(zone).plusDays(1).atTime(time).atZone(zone).toInstant();
+        long millis = next.toEpochMilli();
+        preferences(context).edit().putLong(TIME, millis).apply();
+        setAlarm(context, millis);
+    }
+
     @Override
     public void onReceive(Context context, Intent intent) {
         long at = preferences(context).getLong(TIME, 0);
         if (at == 0) return;
+        boolean daily = preferences(context).getBoolean(DAILY, false);
+        ZoneId zone = ZoneId.systemDefault();
         if (!FIRE.equals(intent.getAction())) {
             if (at > System.currentTimeMillis()) setAlarm(context, at);
-            else preferences(context).edit().remove(TIME).apply();
+            else if (daily) scheduleTomorrow(context, at, zone);
+            else preferences(context).edit().remove(TIME).remove(COUNT).apply();
             return;
         }
         if (at != intent.getLongExtra(TIME, 0)) return;
         int count = preferences(context).getInt(COUNT, 0);
-        preferences(context).edit().remove(TIME).remove(COUNT).apply();
         NotificationManager notifications = notifications(context);
-        ZoneId zone = ZoneId.systemDefault();
-        if (!Instant.ofEpochMilli(at).atZone(zone).toLocalDate().equals(LocalDate.now(zone))
-                || !notifications.areNotificationsEnabled()) return;
+        if (!notifications.areNotificationsEnabled()) {
+            cancel(context);
+            return;
+        }
+        if (daily) scheduleTomorrow(context, at, zone);
+        else preferences(context).edit().remove(TIME).remove(COUNT).apply();
+        if (!Instant.ofEpochMilli(at).atZone(zone).toLocalDate().equals(LocalDate.now(zone))) return;
         Intent destination = new Intent(context, MainActivity.class).setAction(OPEN)
                 .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         PendingIntent open = PendingIntent.getActivity(context, 0, destination, PendingIntent.FLAG_IMMUTABLE);

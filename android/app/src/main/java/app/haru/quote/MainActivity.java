@@ -92,6 +92,7 @@ public final class MainActivity extends ComponentActivity {
     private long deliveredForeground;
     private Long pendingReminderAt;
     private int pendingReminderCount;
+    private boolean pendingReminderDaily;
     private WebView pendingReminderBrowser;
     private boolean askingNotificationPermission;
     private final androidx.activity.result.ActivityResultLauncher<String> notificationPermission =
@@ -103,7 +104,7 @@ public final class MainActivity extends ComponentActivity {
                 pendingReminderAt = null;
                 pendingReminderBrowser = null;
                 if (hasTrustedPage(browser)) {
-                    reportReminder(browser, granted ? MorningReminder.schedule(this, at, pendingReminderCount) : "denied");
+                    reportReminder(browser, granted ? MorningReminder.schedule(this, at, pendingReminderCount, pendingReminderDaily) : "denied");
                 }
             });
     private final OnBackPressedCallback readerBack = new OnBackPressedCallback(false) {
@@ -168,7 +169,7 @@ public final class MainActivity extends ComponentActivity {
                 + MorningReminder.ID + "',status:'" + status + "'}}))", null);
     }
 
-    private void updateReminder(WebView browser, String value, String rawCount) {
+    private void updateReminder(WebView browser, String value, String rawCount, boolean daily) {
         if (value == null || value.length() > 40) return;
         if (value.isEmpty()) {
             pendingReminderAt = null;
@@ -194,6 +195,7 @@ public final class MainActivity extends ComponentActivity {
                 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             pendingReminderAt = at;
             pendingReminderCount = count;
+            pendingReminderDaily = daily;
             pendingReminderBrowser = browser;
             if (!askingNotificationPermission) {
                 askingNotificationPermission = true;
@@ -201,7 +203,7 @@ public final class MainActivity extends ComponentActivity {
             }
             return;
         }
-        reportReminder(browser, MorningReminder.schedule(this, at, count));
+        reportReminder(browser, MorningReminder.schedule(this, at, count, daily));
     }
 
     private void syncWidgetScraps(WebView browser) {
@@ -313,7 +315,8 @@ public final class MainActivity extends ComponentActivity {
                     if (hasTrustedPage(view) && "reminder".equals(url.getHost())
                             && url.getPathSegments().size() == 1
                             && MorningReminder.ID.equals(url.getLastPathSegment())) {
-                        updateReminder(view, url.getQueryParameter("date"), url.getQueryParameter("count"));
+                        updateReminder(view, url.getQueryParameter("date"), url.getQueryParameter("count"),
+                                "1".equals(url.getQueryParameter("daily")));
                     }
                     return true;
                 }
