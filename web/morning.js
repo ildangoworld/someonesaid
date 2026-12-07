@@ -1,3 +1,4 @@
+import { animateTabPanel } from './tab-motion.js?v=1';
 import { initMorningWeather } from './morning-weather.js?v=morning-widget-1';
 import { icon } from './icons.js?v=morning-layout-1';
 import { initMorningBackup } from './morning-backup.js?v=morning-edit-1';
@@ -850,12 +851,7 @@ export function initMorning(container = document.querySelector('#morning'), toas
       tab.tabIndex = active ? 0 : -1;
       const panel = document.getElementById(tab.getAttribute('aria-controls'));
       panel.hidden = !active;
-      if (active && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-        panelMotion = panel.animate([
-          { transform: `translateX(${direction * 32}px)`, opacity: .6 },
-          { transform: 'translateX(0)', opacity: 1 },
-        ], { duration: 200, easing: 'cubic-bezier(.2,.7,.3,1)' });
-      }
+      if (active) panelMotion = animateTabPanel(panel, direction);
     }
   }
   for (const [index, tab] of tabs.entries()) {

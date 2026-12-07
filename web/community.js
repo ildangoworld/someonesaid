@@ -1,3 +1,4 @@
+import { animateTabPanel } from './tab-motion.js?v=1';
 import { icon } from './icons.js';
 
 const categories = fetch('/submission-rules.json').then(response => response.json()).then(rules => rules.categories).catch(() => ['명언']);
@@ -246,27 +247,33 @@ export function initCommunity({ navigate, shareQuote, isSaved, toggleSaved, toas
   }
 
   let boardVersion = 0;
+  let boardListVersion = 0;
   let boardPeriod = 'week';
   let boardOrder = 'latest';
+  let boardMotion;
   function setBoardFilter(event) {
     const option = event.target.closest('button');
-    if (!option) return;
-    if (option.dataset.period) boardPeriod = option.dataset.period;
-    if (option.dataset.order) boardOrder = option.dataset.order;
-    for (const item of option.parentElement.children) item.setAttribute('aria-pressed',String(item === option));
-    openBoard({preserveDraft:true});
+    if (!option || option.getAttribute('aria-pressed') === 'true') return;
+    const options = [...option.parentElement.children];
+    let direction = 0;
+    if (option.dataset.period) {
+      const previous = options.findIndex(item => item.dataset.period === boardPeriod);
+      direction = Math.sign(options.indexOf(option) - previous);
+      boardPeriod = option.dataset.period;
+    } else {
+      boardOrder = option.dataset.order;
+    }
+    for (const item of options) item.setAttribute('aria-pressed',String(item === option));
+    loadBoardQuotes(direction);
   }
   document.querySelector('#board-period').addEventListener('click',setBoardFilter);
   document.querySelector('#board-order').addEventListener('click',setBoardFilter);
   let closeCategoryPicker;
-  async function openBoard({preserveDraft = false} = {}) {
+  async function openBoard() {
     closeCategoryPicker?.();
     const version = ++boardVersion;
     const composer = document.querySelector('#weekly-composer');
-    const list = document.querySelector('#weekly-list');
-    if (!list.firstElementChild) list.append(loadingCards('문장 목록 불러오는 중'));
-    const draftText = preserveDraft ? composer.querySelector('textarea')?.value : '';
-    const draftCategory = preserveDraft ? composer.querySelector('form')?.dataset.categoryValue : '';
+    const loading = loadBoardQuotes();
     const active = () => version === boardVersion && !document.querySelector('#write').hidden;
     const error = element('p', 'dialog-error');
     error.setAttribute('role','alert');
@@ -277,8 +284,8 @@ export function initCommunity({ navigate, shareQuote, isSaved, toggleSaved, toas
     } else {
       const choices = await categories;
       if (!active()) return;
-      const quote = control('textarea', 'community-quote', { rows:1, autocomplete:'off', placeholder:'문장을 공유해 주세요.', value:draftText || '' });
-      let category = choices.includes(draftCategory) ? draftCategory : choices[0];
+      const quote = control('textarea', 'community-quote', { rows:1, autocomplete:'off', placeholder:'문장을 공유해 주세요.', value:'' });
+      let category = choices[0];
       const counter = element('span', 'dialog-hint', '0 / 48자');
       limitText(quote,48,'문장을 48자 이내로 적어 주세요.',counter);
       const form = element('form');
@@ -332,8 +339,8 @@ export function initCommunity({ navigate, shareQuote, isSaved, toggleSaved, toas
           }
         });
         const cancel = button('취소','dialog-link',close);
-        preserveInputOnTouch(cancel,close);
-        preserveInputOnTouch(confirmSubmit,() => {
+        preserveComposerFocus(quote, cancel, close);
+        preserveComposerFocus(quote, confirmSubmit, () => {
           if (!confirmSubmit.disabled) confirmForm.requestSubmit(confirmSubmit);
         });
         const actions = element('div','dialog-actions');
@@ -387,7 +394,7 @@ export function initCommunity({ navigate, shareQuote, isSaved, toggleSaved, toas
         }
         const close = button('','round',dismiss,'x');
         close.setAttribute('aria-label','카테고리 닫기');
-        preserveInputOnTouch(close,dismiss);
+        preserveComposerFocus(quote, close, dismiss);
         panel.append(element('h2','','카테고리'),close);
         picker.append(panel);
         function dismissBackdrop(event) {
@@ -420,7 +427,7 @@ export function initCommunity({ navigate, shareQuote, isSaved, toggleSaved, toas
             quote.focus({preventScroll:true});
           };
           const option = button(value,'category-option',select);
-          preserveInputOnTouch(option,select);
+          preserveComposerFocus(quote, option, select);
           option.setAttribute('aria-pressed',String(value===category));
           options.append(option);
         }
@@ -442,6 +449,16 @@ export function initCommunity({ navigate, shareQuote, isSaved, toggleSaved, toas
       quote.addEventListener('blur', () => { quote.placeholder = '문장을 공유해 주세요.'; });
       composer.append(form);
     }
+    await loading;
+  }
+
+  async function loadBoardQuotes(direction = 0) {
+    const version = ++boardListVersion;
+    const list = document.querySelector('#weekly-list');
+    const panel = list.closest('.weekly-board');
+    const active = () => version === boardListVersion && !document.querySelector('#write').hidden;
+    boardMotion?.cancel();
+    if (!list.firstElementChild) list.append(loadingCards('문장 목록 불러오는 중'));
     try {
       const data = await request('/weekly?' + new URLSearchParams({period:boardPeriod,sort:boardOrder}));
       if (!active()) return;
@@ -457,8 +474,12 @@ export function initCommunity({ navigate, shareQuote, isSaved, toggleSaved, toas
         const item = quoteCard(quote,'weekly');
         list.append(item);
       }
+      if (direction) {
+        panel.scrollTop = 0;
+        boardMotion = animateTabPanel(list, direction);
+      }
     } catch (reason) {
-      if (active()) list.replaceChildren(element('p','dialog-error',reason.message),button('다시 시도','dialog-secondary',openBoard));
+      if (active()) list.replaceChildren(element('p','dialog-error',reason.message),button('다시 시도','dialog-secondary',() => loadBoardQuotes(direction)));
     }
   }
 
