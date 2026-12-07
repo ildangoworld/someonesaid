@@ -894,15 +894,24 @@ export function initCommunity({ navigate, shareQuote, isSaved, toggleSaved, toas
       document.querySelector('#page-title').textContent = title;
       target.replaceChildren();
       const tabs = element('div','board-order activity-order sort-toggle');
-      const list = element('div','activity-list');
+      const viewport = element('div','account-quote-window');
+      const scroll = element('div','account-quote-scroll');
+      const list = element('div','account-quote-list');
       tabs.setAttribute('role','group');
       tabs.setAttribute('aria-label','활동 정렬');
       for (const [key,label] of [['latest','최신순'],['popular','공감순']]) {
-        const option = button(label,'',() => { activityOrder[screen] = key; draw(); });
+        const option = button(label,'',() => {
+          if (activityOrder[screen] === key) return;
+          activityOrder[screen] = key;
+          scroll.scrollTop = 0;
+          draw();
+        });
         option.dataset.order = key;
         tabs.append(option);
       }
-      target.append(tabs,list);
+      scroll.append(list);
+      viewport.append(scroll);
+      target.append(tabs,viewport);
       function draw() {
         const order = activityOrder[screen] ?? 'latest';
         for (const tab of tabs.children) tab.setAttribute('aria-pressed',String(tab.dataset.order === order));
@@ -920,15 +929,20 @@ export function initCommunity({ navigate, shareQuote, isSaved, toggleSaved, toas
             continue;
           }
           const card = element('article','activity-row weekly-item');
-          const body = element('div','activity-body');
           const metadata = entry.day || entry.createdAt?.slice(0,10);
           if (metadata) {
             const date = element('time','detail-byline',metadata.replaceAll('-','.'));
             date.dateTime = metadata;
-            body.append(date);
+            card.append(date);
           }
-          if (!submissions) body.append(element('p','detail-byline',entry.quote));
-          body.append(element('p','activity-text',entry.text));
+          if (!submissions && entry.quote) {
+            const source = element('p','detail-byline');
+            source.append(entry.hidden ? document.createTextNode(entry.quote) : button(entry.quote,'quote-card-link',detail));
+            card.append(source);
+          }
+          const text = element('p','detail-quote');
+          text.append(entry.hidden ? document.createTextNode(entry.text) : button(entry.text,'quote-card-link',detail));
+          card.append(text);
           const stats = element('div','activity-stats');
           for (const [symbol,count,label] of [['thumb-up',entry.up,'좋아요'],['thumb-down',entry.down,'싫어요'],['message',entry.comments?.length,'댓글']]) {
             if (count == null) continue;
@@ -938,17 +952,9 @@ export function initCommunity({ navigate, shareQuote, isSaved, toggleSaved, toas
             stat.append(document.createTextNode(String(count)));
             stats.append(stat);
           }
-          body.append(stats);
-          if (entry.hidden) {
-            body.append(element('p','detail-byline','숨김'));
-            card.append(body);
-          } else {
-            const detail = button('', 'activity-open', () => openDetail(submissions ? entry.id : entry.quoteId, {
-              activity:{title, commentId:submissions ? null : entry.id},
-            }));
-            detail.replaceChildren(body);
-            card.append(detail);
-          }
+          stats.classList.add('quote-reactions');
+          card.append(stats);
+          if (entry.hidden) card.append(element('p','detail-byline','숨김'));
           if (entry.hidden) card.append(deletionMenu(submissions ? 'quotes' : 'comments',entry.id,() => {
             loadActivity(screen);
             toast(submissions ? '문장을 삭제했어요.' : '댓글을 삭제했어요.');

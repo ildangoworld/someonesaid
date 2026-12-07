@@ -5,9 +5,9 @@
   <meta name="theme-color" content="#f8f8f3">
   <title>오늘의 문장 · 누군가의 문장</title>
   <link rel="icon" href="/assets/mark.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/style.css?v=steady-composer-1">
-  <link rel="stylesheet" href="/morning.css?v=daily-rows-1">
-  <script type="module" src="/app.js?v=daily-rows-1"></script>
+  <link rel="stylesheet" href="/style.css?v=library-glass-1">
+  <link rel="stylesheet" href="/morning.css?v=library-glass-1">
+  <script type="module" src="/app.js?v=library-glass-1"></script>
 </head>
 <body class="reader-app">
   <a class="skip" href="#main">본문으로 이동</a>
@@ -55,7 +55,13 @@
       <div id="weekly-composer"></div>
     </section>
     <section id="morning" hidden aria-label="좋은 아침"></section>
-    <section id="saved" hidden aria-label="보관한 문장"><div id="saved-list"></div></section>
+    <section id="saved" class="account-quote-screen" hidden aria-labelledby="page-title">
+      <div class="account-quote-window">
+        <div class="account-quote-scroll" id="saved-scroll">
+          <div id="saved-list" class="account-quote-list"></div>
+        </div>
+      </div>
+    </section>
     <section id="profile" hidden aria-label="내 정보">
       <p id="profile-name" class="profile-name"></p>
       <div id="account-menu" class="profile-list"></div>
@@ -65,8 +71,8 @@
       </div>
       <div id="account-footer" class="account-footer"></div>
     </section>
-    <section id="my-quotes" class="activity-screen" hidden aria-label="내가 올린 문장"></section>
-    <section id="my-comments" class="activity-screen" hidden aria-label="내가 쓴 댓글"></section>
+    <section id="my-quotes" class="activity-screen account-quote-screen" hidden aria-labelledby="page-title"></section>
+    <section id="my-comments" class="activity-screen account-quote-screen" hidden aria-labelledby="page-title"></section>
     <section id="morning-settings" hidden aria-label="기상·알림 설정"></section>
     <section id="widget" hidden aria-label="위젯 추가 안내">
       <div class="widget-layout">
