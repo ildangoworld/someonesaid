@@ -40,14 +40,18 @@
   flex: none;
   padding-inline: 1rem;
 }
-#morning,.morning-shell {
+#morning,#morning .morning-shell {
   display: flex;
   flex-direction: column;
   flex: 1;
   width: 100%;
   min-height: 0;
 }
-#morning .morning-shell {max-inline-size:none;gap:0}
+#morning .morning-shell {
+  --morning-content-surface: color-mix(in srgb,var(--card-color,var(--paper)) 64%,#ffffff26);
+  max-inline-size:none;
+  gap:0;
+}
 .morning-welcome,.morning-goal {
   flex: none;
   width: min(calc(100% - 2rem),42rem);
@@ -67,6 +71,7 @@
   overflow: hidden auto;
   overscroll-behavior: contain;
   touch-action: pan-y;
+  background: var(--morning-content-surface);
   padding-block-end: var(--reader-safe-bottom);
 }
 #morning .morning-pane {
@@ -97,7 +102,7 @@
 #morning .morning-workspace .morning-mark {border-color:var(--glass-edge)}
 #morning .morning-workspace .morning-mark {color:var(--card-color,var(--paper))}
 #morning .morning-status {flex:none;margin-inline:1rem}
-.reader-app #write :is(.weekly-item,#weekly-composer .compact-composer.composer-editing) {
+.reader-app #write #weekly-composer .compact-composer.composer-editing {
   background: var(--glass-fill);
   border: 1px solid var(--glass-edge);
   -webkit-backdrop-filter: blur(12px) saturate(130%);
@@ -122,7 +127,6 @@ html:is([data-keyboard-open],[data-native-keyboard-open]) #main[data-screen="mor
   --morning-border:var(--line);
   --morning-soft:var(--pale);
 }
-.morning-shell {display:grid;gap:1rem;max-inline-size:42rem;margin-inline:auto}
 .morning-welcome {
   padding: 1rem;
   border: 1px solid color-mix(in srgb,var(--card-ink,var(--ink)) 23%,transparent);
@@ -350,7 +354,7 @@ html:is([data-keyboard-open],[data-native-keyboard-open]) #main[data-screen="mor
   background: var(--card-photo,none) center top / cover, var(--card-color,var(--paper));
   color: var(--glass-ink);
 }
-.reader-app #community-dialog.quote-discussion :is(.discussion-scroll,.discussion-header,.thread-composer) {
+.reader-app #community-dialog.quote-discussion :is(.discussion-scroll,.discussion-header,.discussion-fixed,.thread-composer) {
   --ink: var(--glass-ink);
   --muted: color-mix(in srgb,var(--glass-ink) 88%,transparent);
   --green: var(--glass-ink);
@@ -364,16 +368,6 @@ html:is([data-keyboard-open],[data-native-keyboard-open]) #main[data-screen="mor
   border: 0;
 }
 .reader-app #community-dialog.quote-discussion .dialog-close { color: inherit; }
-.reader-app #community-dialog.quote-discussion .discussion-quote.weekly-item {
-  width: min(calc(100% - 2rem),42rem);
-  margin: .6rem auto;
-  padding: 2.1rem 1rem .45rem;
-  border: 1px solid var(--glass-edge);
-  border-radius: 1rem;
-  background: var(--glass-fill);
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(12px);
-}
 .reader-app #community-dialog.quote-discussion .comment-card { border-color: var(--glass-edge); }
 .reader-app #write .weekly-item :is(.vote-button,.discussion-action) {
   border: 0;
@@ -493,12 +487,14 @@ html:is([data-keyboard-open],[data-native-keyboard-open]) .reader-app #community
 .morning-weather-cities button:active,.morning-weather-select summary:active { background: transparent; }
 .morning-weather-select summary:focus:not(:focus-visible) { outline: none; }
 
-#morning .morning-tabs {
+.reader-app #main[data-screen="morning"] .morning-tabs {
+  --tab-selected-surface: var(--morning-content-surface);
   background: transparent;
   border-color: transparent;
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
+#morning .morning-tabs::before { inset-block-end: -1px; }
 #morning .morning-task {
   grid-template-columns: 44px minmax(0,1fr) 44px;
   align-items: center;
@@ -569,23 +565,88 @@ html:is([data-keyboard-open],[data-native-keyboard-open]) .reader-app #community
 #morning-settings .morning-card + .morning-card { margin-block-start: .75rem; }
 #morning-settings .morning-settings-form > div { width: 100%; align-items: center; }
 #morning-settings .morning-settings-form > div button { margin-inline-start: auto; }
+#morning-settings .morning-time {
+  position: relative;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  gap: .45rem;
+  padding-inline: .8rem;
+  border-radius: 999px;
+  color: var(--green);
+  background: color-mix(in srgb,var(--ink) 6%,var(--surface));
+  font-size: 1.1rem;
+  font-variant-numeric: tabular-nums;
+}
+#morning-settings .morning-time:focus-within { outline: 1px solid currentColor; }
+#morning-settings .morning-time input[type="time"] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+#morning-settings .morning-time input[type="time"]::-webkit-calendar-picker-indicator {
+  position: absolute;
+  inset: 0;
+  width: auto;
+  height: auto;
+  padding: 0;
+}
+.reader-app #main[data-screen="write"],
+.reader-app #community-dialog.quote-discussion {
+  --quote-column-width: min(calc(100% - 2rem),50rem);
+  --quote-section-gap: .75rem;
+}
 .reader-app #write .weekly-item,
 .reader-app #community-dialog.quote-discussion .discussion-quote.weekly-item {
+  padding: .8rem 1rem .4rem;
+  gap: .35rem;
+  border: 1px solid var(--glass-edge);
+  border-radius: 1rem;
   background: color-mix(in srgb,var(--card-color,var(--paper)) 68%,transparent);
+  -webkit-backdrop-filter: blur(12px) saturate(130%);
+  backdrop-filter: blur(12px) saturate(130%);
+}
+.reader-app #write .board-order.sort-toggle,
+.reader-app #community-dialog.quote-discussion .comment-sort-tabs.sort-toggle,
+.reader-app #community-dialog.quote-discussion .discussion-quote.weekly-item {
+  width: var(--quote-column-width);
+  margin: var(--quote-section-gap) auto 0;
+}
+.reader-app #write .board-order.sort-toggle,
+.reader-app #community-dialog.quote-discussion .comment-sort-tabs.sort-toggle {
+  --ink: var(--glass-ink);
+  --surface: var(--glass-fill);
+  --line: var(--glass-edge);
+}
+.reader-app #write .weekly-board-header,
+.reader-app #community-dialog.quote-discussion .comment-header {
+  padding-block-end: var(--quote-section-gap);
+}
+.reader-app #write #weekly-list { padding-block-start: 0; }
+.reader-app #community-dialog.quote-discussion .discussion-quote > .delete-menu {
+  inset: .2rem .25rem auto auto;
+}
+.reader-app #write .weekly-item .detail-quote,
+.reader-app #community-dialog.quote-discussion .discussion-quote .detail-quote {
+  font-size: 1.05rem;
+}
+.reader-app #community-dialog.quote-discussion .discussion-quote .detail-quote {
+  margin-inline: 1.5rem;
 }
 .morning-timeline-heading {display:flex;align-items:center;justify-content:space-between;gap:.5rem}
 .morning-timeline-heading .morning-timeline-date {margin:0}
 
 .reader-app #community-dialog.quote-discussion .discussion-fixed {flex:none;min-width:0}
-.reader-app #community-dialog.quote-discussion .discussion-quote.weekly-item {
-  width:min(calc(100% - 2rem),50rem);
-}
 .reader-app #community-dialog.quote-discussion .discussion-fixed,
 .reader-app #community-dialog.quote-discussion .comment-header {
   background: transparent;
 }
 .reader-app #community-dialog.quote-discussion .comment-header {
-  width:min(100%,52rem);
+  width:100%;
   margin:0 auto;
   position:static;
 }
@@ -595,7 +656,6 @@ html:is([data-keyboard-open],[data-native-keyboard-open]) .reader-app #community
   mask-image:var(--list-fade-mask);
   padding-block-end:24px;
 }
-.reader-app #community-dialog.quote-discussion .comment-list {padding-block-start:16px}
 .reader-app #community-dialog.quote-discussion .discussion-quote .detail-quote {
   max-height:5.25em;
   overflow:auto;
