@@ -1,5 +1,5 @@
 import { initMorningWeather } from './morning-weather.js?v=morning-widget-1';
-import { icon } from './icons.js?v=good-morning-1';
+import { icon } from './icons.js?v=morning-layout-1';
 import { initMorningBackup } from './morning-backup.js?v=morning-edit-1';
 
 const storageKey = 'haru.morning.v1';
@@ -209,14 +209,23 @@ export function initMorning(container = document.querySelector('#morning'), toas
           <label for="morning-wake">기상 기준 시각</label>
           <p class="morning-note" id="morning-wake-note">매일 이 시각 이후 앱을 처음 열면 자동으로 기록해요.</p>
           <div>
-            <input id="morning-wake" name="wake" type="time" aria-describedby="morning-wake-note" required>
+            <div class="morning-time">
+              ${icon('clock',20)}<span aria-hidden="true" data-time-value></span>
+              <input id="morning-wake" name="wake" type="time" aria-describedby="morning-wake-note" required>
+            </div>
             <button class="dialog-link" type="submit">저장</button>
           </div>
         </form>
         <form class="morning-card morning-settings-form" data-morning-notifications>
           <label class="morning-check"><input name="enabled" type="checkbox" role="switch"> 할 일 완료 확인 알림</label>
           <label for="morning-reminder-time">알림 시각</label>
-          <div><input id="morning-reminder-time" name="time" type="time" required><button class="dialog-link">저장</button></div>
+          <div>
+            <div class="morning-time">
+              ${icon('clock',20)}<span aria-hidden="true" data-time-value></span>
+              <input id="morning-reminder-time" name="time" type="time" required>
+            </div>
+            <button class="dialog-link">저장</button>
+          </div>
           <p class="morning-note" role="status" data-morning-reminder-status></p>
         </form>
   `;
@@ -228,6 +237,16 @@ export function initMorning(container = document.querySelector('#morning'), toas
   const reminderTime = notifications.elements.time;
   const reminderToggle = notifications.elements.enabled;
   const taskInput = taskForm.elements.intention;
+  const timeInputs = [settingsForm.elements.wake, reminderTime];
+  function paintTimes() {
+    for (const input of timeInputs) {
+      input.previousElementSibling.textContent = input.value;
+    }
+  }
+  for (const input of timeInputs) {
+    input.addEventListener('input', paintTimes);
+    input.addEventListener('change', paintTimes);
+  }
   find('settings-link').onclick = () => navigate('morning-settings');
   taskForm.querySelector('[type=submit]').innerHTML = icon('check',19);
   let pendingDelete;
@@ -318,6 +337,7 @@ export function initMorning(container = document.querySelector('#morning'), toas
   }
 
   function showTaskEditor(task) {
+    finishTaskEditor();
     editorOpen = true;
     editing = task?.id ?? null;
     taskInput.value = task?.label ?? '';
@@ -333,8 +353,40 @@ export function initMorning(container = document.querySelector('#morning'), toas
     if (document.activeElement === taskInput) taskForm.scrollIntoView({ block:'nearest' });
   }
   window.visualViewport?.addEventListener('resize', () => requestAnimationFrame(revealTaskEditor));
-  const keyboardObserver = new MutationObserver(() => requestAnimationFrame(revealTaskEditor));
-  keyboardObserver.observe(document.documentElement, { attributes:true, attributeFilter:['data-native-keyboard-open'] });
+  const root = document.documentElement;
+  const keyboardAttributes = ['data-native-keyboard-open', 'data-keyboard-open'];
+  let keyboardWasOpen = false;
+  const keyboardObserver = new MutationObserver(() => {
+    const keyboardOpen = keyboardAttributes.some(name => root.hasAttribute(name));
+    const dismissed = keyboardWasOpen && !keyboardOpen;
+    keyboardWasOpen = keyboardOpen;
+    if (dismissed) finishTaskEditor();
+    else requestAnimationFrame(revealTaskEditor);
+  });
+  keyboardObserver.observe(root, { attributeFilter: keyboardAttributes });
+  function saveAfterFocusChange() {
+    const formTask = editing;
+    setTimeout(() => {
+      if (editing === formTask && !taskForm.contains(document.activeElement)) finishTaskEditor();
+    }, 0);
+  }
+
+  let pointerInTaskList = false;
+  document.addEventListener('pointerdown', event => {
+    pointerInTaskList = editorOpen && Boolean(event.target.closest?.('.morning-workspace')) &&
+      !taskForm.contains(event.target);
+  }, true);
+  document.addEventListener('pointercancel', () => { pointerInTaskList = false; }, true);
+  taskForm.addEventListener('focusout', event => {
+    const nextControl = event.relatedTarget?.closest('.morning-workspace');
+    if (!pointerInTaskList && !nextControl) saveAfterFocusChange();
+  });
+  document.addEventListener('click', event => {
+    pointerInTaskList = false;
+    if (!editorOpen || taskForm.contains(event.target)) return;
+    if (document.activeElement === taskInput) taskInput.blur();
+    saveAfterFocusChange();
+  }, true);
 
   function renderTask({ reset = false } = {}) {
     const list = find('task');
@@ -358,6 +410,7 @@ export function initMorning(container = document.querySelector('#morning'), toas
       const row = make('li', 'morning-task');
       row.classList.toggle('is-done', Boolean(task.doneOn));
       const check = completeButton(task.label, Boolean(task.doneOn), () => {
+        finishTaskEditor();
         ensureDay();
         if (task.doneOn && task.doneOn !== visibleDay) return;
         if (task.doneOn) {
@@ -384,16 +437,21 @@ export function initMorning(container = document.querySelector('#morning'), toas
       label.setAttribute('aria-label', task.label + ' 수정');
       const remove = button('morning-icon-button', '', () => {
         if (pendingDelete === task.id) return deleteTask(task);
+        finishTaskEditor();
         pendingDelete = task.id;
+        const control = list.querySelector('[data-delete-task="' + CSS.escape(task.id) + '"]');
         for (const previous of list.querySelectorAll('.todo-delete-confirm')) {
           previous.classList.remove('todo-delete-confirm');
           previous.innerHTML = icon('x',17);
         }
-        remove.classList.add('todo-delete-confirm');
-        remove.textContent = '삭제';
+        if (control) {
+          control.classList.add('todo-delete-confirm');
+          control.textContent = '삭제';
+        }
       });
       remove.innerHTML = icon('x',17);
       remove.setAttribute('aria-label', task.label + ' 삭제');
+      remove.dataset.deleteTask = task.id;
       row.append(check, label, remove);
       list.append(row);
       if (editorOpen && editing === task.id) label.replaceWith(taskForm);
@@ -422,6 +480,7 @@ export function initMorning(container = document.querySelector('#morning'), toas
     reminderTime.value = state.reminderTime;
     reminderToggle.checked = Boolean(state.reminderEnabled);
     reminderToggle.disabled = !nativeReminders;
+    paintTimes();
   }
 
   function paintReminderStatus() {
@@ -563,18 +622,18 @@ export function initMorning(container = document.querySelector('#morning'), toas
     renderTask();
   });
 
-  taskForm.addEventListener('submit', (event) => {
-    event.preventDefault();
+  function finishTaskEditor() {
+    if (!editorOpen) return;
     const label = taskInput.value.trim();
-    const editingId = editing;
+    const task = state.todos.find(item => item.id === editing);
     ensureDay();
-    if (!label || (editingId && editing !== editingId)) return;
-    const task = state.todos.find(item => item.id === editingId);
+    if (!label || task?.label === label) {
+      renderTask({ reset: true });
+      return;
+    }
     if (task) {
-      if (task.label !== label) {
-        task.label = label;
-        log('edit', label);
-      }
+      task.label = label;
+      log('edit', label);
     } else {
       const id = globalThis.crypto?.randomUUID?.() || Date.now() + '-' + Math.random();
       state.todos.unshift({ id, label, doneOn: null });
@@ -584,6 +643,11 @@ export function initMorning(container = document.querySelector('#morning'), toas
     reconcileReminder();
     renderTask({ reset: true });
     renderTimeline();
+  }
+
+  taskForm.addEventListener('submit', event => {
+    event.preventDefault();
+    finishTaskEditor();
   });
 
   taskInput.addEventListener('keydown', event => {
@@ -721,7 +785,7 @@ export function initMorning(container = document.querySelector('#morning'), toas
     if (selected === currentTab) return;
     const direction = tabs.indexOf(selected) > tabs.indexOf(currentTab) ? 1 : -1;
     currentTab = selected;
-    if (editorOpen) renderTask({ reset: true });
+    finishTaskEditor();
     panelMotion?.cancel();
     workspace.scrollTop = 0;
     for (const tab of tabs) {
