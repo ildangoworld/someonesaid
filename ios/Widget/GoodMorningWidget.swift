@@ -201,10 +201,119 @@ struct GoodMorningWidget: Widget {
     }
 }
 
+struct MorningLockWidget: Widget {
+    enum Content {
+        case goal, tasks, wake
+
+        var kind: String {
+            switch self {
+            case .goal: HaruWidgetIdentity.morningGoalKind
+            case .tasks: HaruWidgetIdentity.morningTasksKind
+            case .wake: HaruWidgetIdentity.morningWakeKind
+            }
+        }
+
+        var title: String {
+            switch self {
+            case .goal: "나의 목표"
+            case .tasks: "오늘 할 일"
+            case .wake: "오늘 기상 시간"
+            }
+        }
+
+        var families: [WidgetFamily] {
+            switch self {
+            case .goal: [.accessoryInline, .accessoryRectangular]
+            case .tasks, .wake: [.accessoryInline, .accessoryRectangular, .accessoryCircular]
+            }
+        }
+    }
+
+    let content: Content
+
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: content.kind, provider: MorningProvider()) { entry in
+            MorningLockView(entry: entry, content: content)
+        }
+        .configurationDisplayName(content.title)
+        .description("잠금 화면에서 좋은 아침 기록을 확인해요.")
+        .supportedFamilies(content.families)
+    }
+}
+
+private struct MorningLockView: View {
+    @Environment(\.widgetFamily) private var family
+    let entry: MorningEntry
+    let content: MorningLockWidget.Content
+
+    private var remaining: Int {
+        entry.snapshot.remaining ?? entry.tasks.filter { $0.doneOn == nil }.count
+    }
+    private var wake: String? {
+        entry.snapshot.wakes.first { $0.day == MorningWidgetSnapshot.dayKey(entry.date) }?.time
+    }
+
+    private var summary: String {
+        switch content {
+        case .goal: entry.snapshot.goal.isEmpty ? "나의 목표" : entry.snapshot.goal
+        case .tasks: "남은 할 일 \(remaining)개"
+        case .wake: wake.map { "기상 \($0)" } ?? "기상 기록 없음"
+        }
+    }
+
+    private var symbol: String {
+        switch content {
+        case .goal: "target"
+        case .tasks: "checklist"
+        case .wake: "sun.horizon"
+        }
+    }
+
+    var body: some View {
+        Group {
+            switch family {
+            case .accessoryInline:
+                Label(summary, systemImage: symbol)
+            case .accessoryCircular:
+                ZStack {
+                    AccessoryWidgetBackground()
+                    VStack(spacing: 2) {
+                        Image(systemName: symbol).font(.caption)
+                        Text(content == .tasks ? String(remaining) : (wake ?? "—"))
+                            .font(.system(size: 12, weight: .semibold, design: .monospaced))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.65)
+                    }
+                }
+                .accessibilityLabel(summary)
+            default:
+                VStack(alignment: .leading, spacing: 2) {
+                    Label(content.title, systemImage: symbol)
+                        .font(.caption.weight(.semibold)).widgetAccentable()
+                    if content == .tasks, remaining > 0 {
+                        ForEach(Array(entry.tasks.filter { $0.doneOn == nil }.prefix(2).enumerated()), id: \.offset) { _, task in
+                            Text(task.label).font(.caption).lineLimit(1)
+                        }
+                    } else {
+                        Text(summary).font(.caption).lineLimit(2)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        .privacySensitive()
+        .containerBackground(for: .widget) { Color.clear }
+        .widgetURL(HaruWidgetIdentity.morningURL)
+    }
+}
+
 @main
 struct HaruWidgets: WidgetBundle {
     var body: some Widget {
         DailyQuoteWidget()
         GoodMorningWidget()
+        MorningLockWidget(content: .goal)
+        MorningLockWidget(content: .tasks)
+        MorningLockWidget(content: .wake)
     }
 }

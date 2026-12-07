@@ -4,6 +4,10 @@ enum HaruWidgetIdentity {
     static let scrapHistory = "haru.widget.scrap-history"
     static let pendingScraps = "haru.widget.pending-scraps"
     static let morningKind = "HaruGoodMorning"
+    static let morningGoalKind = "HaruMorningGoal"
+    static let morningTasksKind = "HaruMorningTasks"
+    static let morningWakeKind = "HaruMorningWake"
+    static let morningKinds = [morningKind, morningGoalKind, morningTasksKind, morningWakeKind]
     static let morningSnapshot = "haru.widget.morning-snapshot"
     static let morningURL = URL(string: "haruonephrase://morning")!
     static let kind = "HaruDailyQuote"
@@ -32,6 +36,7 @@ struct MorningWidgetSnapshot: Decodable {
     let tasks: [Task]
     let wakes: [Wake]
     let weather: Weather?
+    var remaining: Int? = nil
 
     static let empty = Self(goal: "", tasks: [], wakes: [], weather: nil)
 
@@ -41,7 +46,8 @@ struct MorningWidgetSnapshot: Decodable {
               value.goal.utf16.count <= 120,
               value.tasks.count <= 6,
               value.tasks.allSatisfy({ $0.label.utf16.count <= 120 }),
-              value.wakes.count <= 7 else { return nil }
+              value.wakes.count <= 7,
+              (value.remaining ?? 0) >= 0 else { return nil }
         return value
     }
 

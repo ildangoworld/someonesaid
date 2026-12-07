@@ -32,6 +32,7 @@ export function parseMorningBackup(source) {
       return { kind: event.kind, at: event.at, label: event.label, time: event.time, taskId: text(event.taskId,100) ? event.taskId : undefined };
     });
     const record = { routineChecks, events };
+    if (day.visitDismissed === true) record.visitDismissed = true;
     if (day.visit != null) {
       if (!instant(day.visit.at) || !clock.test(day.visit.time)) throw new Error('첫 접속 기록이 올바르지 않아요.');
       record.visit = { at: day.visit.at, time: day.visit.time };

@@ -180,7 +180,9 @@ struct CommunityWebView: UIViewRepresentable {
                 let defaults = DailyQuotes.defaults
                 guard defaults.data(forKey: HaruWidgetIdentity.morningSnapshot) != data else { return }
                 defaults.set(data, forKey: HaruWidgetIdentity.morningSnapshot)
-                WidgetCenter.shared.reloadTimelines(ofKind: HaruWidgetIdentity.morningKind)
+                for kind in HaruWidgetIdentity.morningKinds {
+                    WidgetCenter.shared.reloadTimelines(ofKind: kind)
+                }
                 return
             }
             if message.name == "haruMorningBackup" {
@@ -193,7 +195,7 @@ struct CommunityWebView: UIViewRepresentable {
                 guard let change = message.body as? [String: Any],
                       let id = change["id"] as? String, id == HaruAppDelegate.morningReminderID,
                       let browser = message.webView else { return }
-                Self.morningReminder.update(change["date"], count: change["count"] as? Int) { [weak self, weak browser] status in
+                Self.morningReminder.update(change["date"], count: change["count"] as? Int, daily: change["daily"] as? Bool == true) { [weak self, weak browser] status in
                     guard let self, let browser, let documentURL = browser.url,
                           ServerAddress.contains(documentURL, origin: self.origin) else { return }
                     browser.evaluateJavaScript(
@@ -362,7 +364,7 @@ struct CommunityWebView: UIViewRepresentable {
 private final class MorningReminder {
     private var operation: Task<Void, Never>?
 
-    func update(_ rawDate: Any?, count: Int?, report: @escaping (String) -> Void) {
+    func update(_ rawDate: Any?, count: Int?, daily: Bool, report: @escaping (String) -> Void) {
         let date: Date?
         if rawDate is NSNull {
             date = nil
@@ -412,7 +414,13 @@ private final class MorningReminder {
                     content.body = "오늘 할 일을 확인할 시간이에요."
                 }
                 content.sound = .default
-                let trigger = UNTimeIntervalNotificationTrigger(timeInterval: max(1, interval), repeats: false)
+                let trigger: UNNotificationTrigger
+                if daily {
+                    let time = Calendar.current.dateComponents([.hour, .minute], from: date)
+                    trigger = UNCalendarNotificationTrigger(dateMatching: time, repeats: true)
+                } else {
+                    trigger = UNTimeIntervalNotificationTrigger(timeInterval: max(1, interval), repeats: false)
+                }
                 try await center.add(UNNotificationRequest(identifier: id, content: content, trigger: trigger))
                 if !Task.isCancelled { report("scheduled") }
             } catch {

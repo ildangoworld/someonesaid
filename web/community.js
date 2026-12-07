@@ -1,4 +1,3 @@
-import { animateTabPanel } from './tab-motion.js?v=1';
 import { icon } from './icons.js';
 
 const categories = fetch('/submission-rules.json').then(response => response.json()).then(rules => rules.categories).catch(() => ['명언']);
@@ -468,6 +467,16 @@ export function initCommunity({ navigate, shareQuote, isSaved, toggleSaved, toas
         label.textContent = option.dataset.label ??= label.textContent;
         if (Number.isInteger(count)) label.textContent += ' (' + count.toLocaleString('ko-KR') + ')';
       }
+      const animate = direction && list.animate && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (animate) {
+        boardMotion = list.animate([
+          { opacity: 1, transform: 'translateX(0)' },
+          { opacity: 0, transform: `translateX(${-direction * 9}px)` },
+        ], { duration: 95, easing: 'ease-in', fill: 'forwards' });
+        await boardMotion.finished.catch(() => {});
+        if (!active()) return;
+        boardMotion.cancel();
+      }
       list.replaceChildren();
       if (!data.quotes.length) list.append(element('p','dialog-hint','표시할 문장이 없어요.'));
       for (const quote of data.quotes) {
@@ -476,7 +485,10 @@ export function initCommunity({ navigate, shareQuote, isSaved, toggleSaved, toas
       }
       if (direction) {
         panel.scrollTop = 0;
-        boardMotion = animateTabPanel(list, direction);
+        if (animate) boardMotion = list.animate([
+          { opacity: 0, transform: `translateX(${direction * 9}px)` },
+          { opacity: 1, transform: 'translateX(0)' },
+        ], { duration: 180, easing: 'cubic-bezier(.2,.65,.3,1)' });
       }
     } catch (reason) {
       if (active()) list.replaceChildren(element('p','dialog-error',reason.message),button('다시 시도','dialog-secondary',() => loadBoardQuotes(direction)));
