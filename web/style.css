@@ -1227,7 +1227,16 @@ html:is([data-keyboard-open],[data-native-keyboard-open]) .reader-app .thread-co
 .saved-card-remove svg { fill: currentColor; }
 
 .reader-app :is(#quote,.detail-quote,.activity-text) { white-space: pre-line; }
-#community-quote { resize: none; field-sizing: content; max-height: calc(3lh + 1rem); }
+.reader-app :is(.thread-composer,#weekly-composer .compact-composer):is(:focus-within,.composer-editing,:has(textarea:not(:placeholder-shown),.category-trigger[aria-expanded="true"])) textarea {
+  box-sizing: border-box;
+  height: calc(3lh + .6rem);
+  min-height: 0;
+  max-height: none;
+  padding-block: .3rem;
+  resize: none;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
 html:is([data-keyboard-open],[data-native-keyboard-open]) #community-dialog.quote-discussion::backdrop {
   background: var(--surface);
   backdrop-filter: none;
@@ -1364,9 +1373,6 @@ html:not([data-keyboard-open],[data-native-keyboard-open]) .reader-app #weekly-c
 html:not([data-keyboard-open],[data-native-keyboard-open]) .reader-app .quote-discussion .thread-composer:has(textarea:not(:placeholder-shown))::before {
   inset-block-start: -.45rem;
 }
-.reader-app :is(.thread-composer,#weekly-composer .compact-composer):has(textarea:not(:placeholder-shown)) .composer-toolbar {
-  padding-top: .25rem;
-}
 /* Balance the visible controls against the border while keeping the send hit area. */
 .reader-app :is(#weekly-composer .compact-composer,.quote-discussion .thread-composer):is(:focus-within,.composer-editing,:has(textarea:not(:placeholder-shown),.category-trigger[aria-expanded="true"])) {
   padding-inline: .75rem;
@@ -1377,6 +1383,7 @@ html:not([data-keyboard-open],[data-native-keyboard-open]) .reader-app .quote-di
 }
 .reader-app :is(#weekly-composer .compact-composer,.quote-discussion .thread-composer):is(:focus-within,.composer-editing,:has(textarea:not(:placeholder-shown),.category-trigger[aria-expanded="true"])) .composer-toolbar {
   margin-inline: -4px;
+  padding-top: .25rem;
   position: relative;
   inset-block-start: 8px;
 }

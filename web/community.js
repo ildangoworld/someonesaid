@@ -360,18 +360,8 @@ export function initCommunity({ navigate, shareQuote, isSaved, toggleSaved, toas
       trigger.id = 'community-category';
       trigger.setAttribute('aria-haspopup','dialog');
       trigger.setAttribute('aria-expanded','false');
-      function preserveInputOnTouch(control, activate) {
-        control.addEventListener('pointerdown', event => {
-          if (event.isPrimary && document.activeElement === quote) event.preventDefault();
-        });
-        control.addEventListener('touchend', event => {
-          if (event.changedTouches.length !== 1 || document.activeElement !== quote) return;
-          event.preventDefault();
-          activate();
-        }, {passive:false});
-      }
-      preserveInputOnTouch(trigger, openCategories);
-      preserveInputOnTouch(submit, () => {
+      preserveComposerFocus(quote, trigger, openCategories);
+      preserveComposerFocus(quote, submit, () => {
         if (!submit.disabled) form.requestSubmit(submit);
       });
       function applyCategory(value) {
@@ -488,6 +478,19 @@ export function initCommunity({ navigate, shareQuote, isSaved, toggleSaved, toas
       group.append(node);
     }
     return group;
+  }
+
+  function preserveComposerFocus(editor, control, activate) {
+    control.addEventListener('pointerdown', event => {
+      if (event.isPrimary && document.activeElement === editor) event.preventDefault();
+    });
+    control.addEventListener('touchend', event => {
+      if (event.changedTouches.length !== 1 || document.activeElement !== editor) return;
+      const { clientX, clientY } = event.changedTouches[0];
+      if (!control.contains(document.elementFromPoint(clientX, clientY))) return;
+      event.preventDefault();
+      activate();
+    }, { passive: false });
   }
 
   function keepComposerExpanded(editor, form) {
@@ -763,7 +766,7 @@ export function initCommunity({ navigate, shareQuote, isSaved, toggleSaved, toas
     fixed.append(commentHeader);
     scroll.append(list);
     if (user) {
-      const comment = control('textarea', 'community-comment', { rows: 3, value: draft });
+      const comment = control('textarea', 'community-comment', { rows: 1, value: draft });
       const counter = element('span', 'dialog-hint');
       limitText(comment, 400, '댓글을 400자 이내로 입력해 주세요.', counter);
       const { form, submit } = formFor(screen, '댓글 쓰기', async () => {
@@ -773,13 +776,6 @@ export function initCommunity({ navigate, shareQuote, isSaved, toggleSaved, toas
       });
       form.classList.add('thread-composer','compact-composer');
       iconSubmit(submit,'댓글 쓰기');
-      comment.rows = 1;
-      const resize = () => {
-        comment.style.height = 'auto';
-        comment.style.height = comment.scrollHeight + 'px';
-      };
-      comment.addEventListener('input', resize);
-      comment.addEventListener('focus', resize);
       comment.placeholder = '댓글을 남겨 주세요';
       comment.addEventListener('focus', () => { comment.placeholder = '문장에 대한 생각을 남겨 주세요'; });
       comment.addEventListener('blur', () => { comment.placeholder = '댓글을 남겨 주세요'; });
@@ -789,9 +785,8 @@ export function initCommunity({ navigate, shareQuote, isSaved, toggleSaved, toas
       form.append(editor, toolbar);
       bindSendButton(comment, submit);
       keepComposerExpanded(comment, form);
-      comment.addEventListener('blur', () => {
-        if (comment.value) resize();
-        else comment.style.removeProperty('height');
+      preserveComposerFocus(comment, submit, () => {
+        if (!submit.disabled) form.requestSubmit(submit);
       });
       screen.node.append(form);
     } else {
