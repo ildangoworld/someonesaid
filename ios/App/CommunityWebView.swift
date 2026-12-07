@@ -193,7 +193,7 @@ struct CommunityWebView: UIViewRepresentable {
                 guard let change = message.body as? [String: Any],
                       let id = change["id"] as? String, id == HaruAppDelegate.morningReminderID,
                       let browser = message.webView else { return }
-                Self.morningReminder.update(change["date"]) { [weak self, weak browser] status in
+                Self.morningReminder.update(change["date"], count: change["count"] as? Int) { [weak self, weak browser] status in
                     guard let self, let browser, let documentURL = browser.url,
                           ServerAddress.contains(documentURL, origin: self.origin) else { return }
                     browser.evaluateJavaScript(
@@ -362,7 +362,7 @@ struct CommunityWebView: UIViewRepresentable {
 private final class MorningReminder {
     private var operation: Task<Void, Never>?
 
-    func update(_ rawDate: Any?, report: @escaping (String) -> Void) {
+    func update(_ rawDate: Any?, count: Int?, report: @escaping (String) -> Void) {
         let date: Date?
         if rawDate is NSNull {
             date = nil
@@ -405,8 +405,12 @@ private final class MorningReminder {
                     return
                 }
                 let content = UNMutableNotificationContent()
-                content.title = "아침 루틴"
-                content.body = "오늘 정한 일을 확인할 시간이에요."
+                content.title = "오늘 할 일 알림"
+                if let count, count > 0 {
+                    content.body = "오늘 할 일이 \(count)개 있어요."
+                } else {
+                    content.body = "오늘 할 일을 확인할 시간이에요."
+                }
                 content.sound = .default
                 let trigger = UNTimeIntervalNotificationTrigger(timeInterval: max(1, interval), repeats: false)
                 try await center.add(UNNotificationRequest(identifier: id, content: content, trigger: trigger))
