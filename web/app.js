@@ -1,7 +1,7 @@
-import { initCardTools } from './card-tools.js?v=inline-tools-1';
+import { initCardTools } from './card-tools.js?v=morning-details-1';
 import { icon } from './icons.js?v=inline-tools-1';
 import { initCommunity } from './community.js?v=inline-tools-1';
-import { initMorning } from './morning.js?v=morning-layout-1';
+import { initMorning } from './morning.js?v=morning-details-1';
 
 const $ = (selector) => document.querySelector(selector);
 document.querySelectorAll('[data-icon]').forEach((node) => { node.innerHTML = icon(node.dataset.icon); });

@@ -91,6 +91,7 @@ public final class MainActivity extends ComponentActivity {
     private long foregroundAt;
     private long deliveredForeground;
     private Long pendingReminderAt;
+    private int pendingReminderCount;
     private WebView pendingReminderBrowser;
     private boolean askingNotificationPermission;
     private final androidx.activity.result.ActivityResultLauncher<String> notificationPermission =
@@ -102,7 +103,7 @@ public final class MainActivity extends ComponentActivity {
                 pendingReminderAt = null;
                 pendingReminderBrowser = null;
                 if (hasTrustedPage(browser)) {
-                    reportReminder(browser, granted ? MorningReminder.schedule(this, at) : "denied");
+                    reportReminder(browser, granted ? MorningReminder.schedule(this, at, pendingReminderCount) : "denied");
                 }
             });
     private final OnBackPressedCallback readerBack = new OnBackPressedCallback(false) {
@@ -167,7 +168,7 @@ public final class MainActivity extends ComponentActivity {
                 + MorningReminder.ID + "',status:'" + status + "'}}))", null);
     }
 
-    private void updateReminder(WebView browser, String value) {
+    private void updateReminder(WebView browser, String value, String rawCount) {
         if (value == null || value.length() > 40) return;
         if (value.isEmpty()) {
             pendingReminderAt = null;
@@ -177,9 +178,11 @@ public final class MainActivity extends ComponentActivity {
             return;
         }
         long at;
+        int count;
         try {
             at = Instant.parse(value).toEpochMilli();
-        } catch (DateTimeParseException | ArithmeticException error) {
+            count = rawCount == null ? 0 : Integer.parseInt(rawCount);
+        } catch (DateTimeParseException | ArithmeticException | NumberFormatException error) {
             reportReminder(browser, "error");
             return;
         }
@@ -190,6 +193,7 @@ public final class MainActivity extends ComponentActivity {
         if (Build.VERSION.SDK_INT >= 33
                 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             pendingReminderAt = at;
+            pendingReminderCount = count;
             pendingReminderBrowser = browser;
             if (!askingNotificationPermission) {
                 askingNotificationPermission = true;
@@ -197,7 +201,7 @@ public final class MainActivity extends ComponentActivity {
             }
             return;
         }
-        reportReminder(browser, MorningReminder.schedule(this, at));
+        reportReminder(browser, MorningReminder.schedule(this, at, count));
     }
 
     private void syncWidgetScraps(WebView browser) {
@@ -309,7 +313,7 @@ public final class MainActivity extends ComponentActivity {
                     if (hasTrustedPage(view) && "reminder".equals(url.getHost())
                             && url.getPathSegments().size() == 1
                             && MorningReminder.ID.equals(url.getLastPathSegment())) {
-                        updateReminder(view, url.getQueryParameter("date"));
+                        updateReminder(view, url.getQueryParameter("date"), url.getQueryParameter("count"));
                     }
                     return true;
                 }

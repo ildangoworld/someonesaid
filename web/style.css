@@ -505,7 +505,11 @@ html:has(.reader-app), .reader-app {
   --pale: #e7eef2;
   --line: #d7e0e7;
 }
-.reader-app { color-scheme: light; }
+.reader-app {
+  color-scheme: light;
+  --reader-danger-ink: light-dark(#8c2636,#ffd4d8);
+  --reader-danger-fill: light-dark(#fff2f3,#4b2630);
+}
 .reader-app dialog { background: var(--surface); color: var(--ink); }
 .reader-app .dialog-field input,.reader-app .dialog-field textarea,.reader-app .dialog-field select {
   background: var(--paper);
@@ -1544,4 +1548,7 @@ html:not([data-keyboard-open],[data-native-keyboard-open]) .reader-app .quote-di
   box-shadow: 0 6px 20px #0002;
 }
 .reader-app :is(.category-picker-panel,.post-menu-options) button:not(.delete-option) { color: inherit; }
-.reader-app .post-menu-options .delete-option { color: light-dark(#a62633,#ff939d); }
+.reader-app :is(.post-menu-options .delete-option,.dialog-danger) {
+  color: var(--reader-danger-ink);
+  background: var(--reader-danger-fill);
+}

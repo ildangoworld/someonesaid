@@ -21,18 +21,19 @@ public final class MorningReminder extends BroadcastReceiver {
     private static final String FIRE = "app.haru.quote.MORNING_REMINDER";
     private static final int NOTIFICATION_ID = 2481;
     private static final String TIME = "time";
+    private static final String COUNT = "count";
 
-    static String schedule(Context context, long at) {
+    static String schedule(Context context, long at, int count) {
         NotificationManager notifications = notifications(context);
         notifications.createNotificationChannel(new NotificationChannel(
-                ID, "아침 루틴", NotificationManager.IMPORTANCE_DEFAULT));
+                ID, "오늘 할 일 알림", NotificationManager.IMPORTANCE_DEFAULT));
         if (!notifications.areNotificationsEnabled()
                 || notifications.getNotificationChannel(ID).getImportance() == NotificationManager.IMPORTANCE_NONE) {
             cancel(context);
             return "denied";
         }
         if (at <= System.currentTimeMillis()) return "error";
-        if (!preferences(context).edit().putLong(TIME, at).commit()) return "error";
+        if (!preferences(context).edit().putLong(TIME, at).putInt(COUNT, count).commit()) return "error";
         try {
             setAlarm(context, at);
             notifications.cancel(NOTIFICATION_ID);
@@ -44,7 +45,7 @@ public final class MorningReminder extends BroadcastReceiver {
     }
 
     static void cancel(Context context) {
-        preferences(context).edit().remove(TIME).commit();
+        preferences(context).edit().remove(TIME).remove(COUNT).commit();
         context.getSystemService(AlarmManager.class).cancel(alarmIntent(context, 0));
         notifications(context).cancel(NOTIFICATION_ID);
     }
@@ -86,7 +87,8 @@ public final class MorningReminder extends BroadcastReceiver {
             return;
         }
         if (at != intent.getLongExtra(TIME, 0)) return;
-        preferences(context).edit().remove(TIME).apply();
+        int count = preferences(context).getInt(COUNT, 0);
+        preferences(context).edit().remove(TIME).remove(COUNT).apply();
         NotificationManager notifications = notifications(context);
         ZoneId zone = ZoneId.systemDefault();
         if (!Instant.ofEpochMilli(at).atZone(zone).toLocalDate().equals(LocalDate.now(zone))
@@ -96,8 +98,8 @@ public final class MorningReminder extends BroadcastReceiver {
         PendingIntent open = PendingIntent.getActivity(context, 0, destination, PendingIntent.FLAG_IMMUTABLE);
         Notification notification = new Notification.Builder(context, ID)
                 .setSmallIcon(R.drawable.ic_quote)
-                .setContentTitle("아침 루틴")
-                .setContentText("오늘 정한 일을 확인할 시간이에요.")
+                .setContentTitle("오늘 할 일 알림")
+                .setContentText(count > 0 ? "오늘 할 일이 " + count + "개 있어요." : "오늘 할 일을 확인할 시간이에요.")
                 .setVisibility(Notification.VISIBILITY_PRIVATE)
                 .setContentIntent(open)
                 .setAutoCancel(true)

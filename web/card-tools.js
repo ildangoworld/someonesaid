@@ -79,7 +79,7 @@ async function renderCard(quote,theme) {
   context.fillText('누군가의 문장',540,1285);
   return new Promise((resolve,reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('Image export failed')),'image/jpeg',.9));
 }
-async function saveTimelineImage(theme, date, key, entries) {
+async function saveTimelineImage(theme, date, key, entries, briefing) {
   await document.fonts.ready;
   const canvas = document.createElement('canvas');
   const context = canvas.getContext('2d');
@@ -87,7 +87,9 @@ async function saveTimelineImage(theme, date, key, entries) {
   const font = '400 27px system-ui, sans-serif';
   context.font = font;
   const rows = entries.map(entry => ({...entry, lines: linesFor(context,entry.text,490)}));
-  const height = Math.max(850, 240 + rows.reduce((total,row) => total + row.lines.length * 39 + 18,0));
+  const goalLines = briefing.goal ? linesFor(context,briefing.goal,562) : [];
+  const goalHeight = goalLines.length ? 52 + goalLines.length * 36 : 0;
+  const height = Math.max(850, 425 + goalHeight + rows.reduce((total,row) => total + row.lines.length * 39 + 18,0));
   if (height > 15000) throw new Error('Timeline image too tall');
   canvas.width = width;
   canvas.height = height;
@@ -101,9 +103,69 @@ async function saveTimelineImage(theme, date, key, entries) {
   context.fillStyle = theme.ink;
   context.font = '600 44px system-ui, sans-serif';
   context.fillText('좋은 아침',56,100);
+  function panel(x, y, w, h) {
+    context.fillStyle = theme.color;
+    context.globalAlpha = .76;
+    context.beginPath();
+    context.roundRect(x,y,w,h,22);
+    context.fill();
+    context.globalAlpha = .34;
+    context.strokeStyle = theme.ink;
+    context.stroke();
+    context.globalAlpha = 1;
+    context.fillStyle = theme.ink;
+  }
+
+  panel(48,128,624,222);
+  context.font = '600 25px system-ui, sans-serif';
+  context.fillText(date,70,165,350);
+  context.font = '400 20px system-ui, sans-serif';
+  if (briefing.streak) context.fillText(briefing.streak + '일 연속 기록',70,195);
+  if (briefing.weather) {
+    const {label,condition,low,high} = briefing.weather;
+    context.textAlign = 'right';
+    context.fillText(`${label} · ${condition}`,648,165,170);
+    context.fillText(`${low}° / ${high}°`,648,195);
+    context.textAlign = 'left';
+  }
+
+  const graphTop = 213;
+  const graphHeight = 69;
+  const guideY = graphTop + briefing.guide * graphHeight;
+  context.strokeStyle = theme.ink;
+  context.globalAlpha = .4;
+  context.setLineDash([4,5]);
+  context.beginPath();
+  context.moveTo(72,guideY);
+  context.lineTo(648,guideY);
+  context.stroke();
+  context.setLineDash([]);
+  context.globalAlpha = 1;
+  context.textAlign = 'center';
+  context.font = '400 18px system-ui, sans-serif';
+  for (const [index, point] of briefing.points.entries()) {
+    const x = 108 + index * 84;
+    if (point.position !== null) {
+      context.beginPath();
+      context.arc(x,graphTop + point.position * graphHeight,4,0,Math.PI * 2);
+      context.fill();
+    }
+    context.fillText(point.label,x,306);
+    context.fillText(point.time || '—',x,330);
+  }
+  context.textAlign = 'left';
+
+  let y = 376;
+  if (goalLines.length) {
+    panel(48,y,624,goalHeight);
+    context.font = '600 20px system-ui, sans-serif';
+    context.fillText('나의 목표',70,y+30);
+    context.font = font;
+    for (const [index,line] of goalLines.entries()) context.fillText(line,70,y+63+index*36);
+    y += goalHeight + 18;
+  }
   context.font = font;
-  context.fillText(date,56,150);
-  let y = 210;
+  y += 34;
   for (const row of rows) {
     context.globalAlpha = .8;
     context.fillText(row.time,56,y,110);

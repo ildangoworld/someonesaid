@@ -8,7 +8,6 @@ const defaultWake = '04:00';
 const defaultReminder = '13:00';
 const dayLabel = new Intl.DateTimeFormat('ko-KR', { month: 'long', day: 'numeric', weekday: 'long' });
 const historyLabel = new Intl.DateTimeFormat('ko-KR', { month: 'long', day: 'numeric', weekday: 'short' });
-const clockLabel = new Intl.DateTimeFormat('ko-KR', { hour: 'numeric', minute: '2-digit' });
 const timePattern = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
 const pad = (number) => String(number).padStart(2, '0');
 
@@ -80,7 +79,7 @@ function button(className, label, action) {
   return element;
 }
 
-function chart(days, today, wake) {
+function briefingSeries(days, today, wake) {
   const keys = Array.from({ length: 7 }, (_, index) => shiftDay(today, index - 6));
   const visitMinutes = keys.map((key) => days[key]?.visit?.time).map((time) => time ? minutes(time) : null);
   const recorded = visitMinutes.filter((value) => value !== null);
@@ -88,7 +87,20 @@ function chart(days, today, wake) {
   const bottom = Math.max(1, Math.floor((Math.min(goal, ...recorded) - 20) / 60)) * 60;
   const top = Math.min(1440, Math.max(bottom + 120, Math.ceil((Math.max(goal, ...recorded) + 20) / 60) * 60));
   const min = Math.min(bottom, goal, ...recorded);
-  const position = (value) => (top - value) / (top - min) * 100;
+  const points = keys.map((key, index) => {
+    const day = civilDate(key);
+    return {
+      key,
+      label: (day.getMonth() + 1) + '/' + day.getDate(),
+      time: days[key]?.visit?.time,
+      position: visitMinutes[index] === null ? null : (top - visitMinutes[index]) / (top - min),
+    };
+  });
+  return { points, top, min, guide: (top - goal) / (top - min) };
+}
+
+function chart(days, today, wake) {
+  const { points, top, min, guide: guidePosition } = briefingSeries(days, today, wake);
 
   const figure = make('figure', 'morning-chart');
   const caption = make('figcaption', 'morning-sr-only', '최근 7일 기상 기록');
@@ -101,23 +113,22 @@ function chart(days, today, wake) {
   axis.append(make('span', '', format(top)), make('span', '', format(min)));
   const plot = make('div', 'morning-plot-grid');
   const guide = make('div', 'morning-plot-goal');
-  guide.style.top = position(goal) + '%';
+  guide.style.top = (guidePosition * 100) + '%';
   plot.append(guide);
-  for (const [index, value] of visitMinutes.entries()) {
-    if (value === null) continue;
+  for (const [index, point] of points.entries()) {
+    if (point.position === null) continue;
     const dot = make('span', 'morning-plot-dot');
     dot.style.left = (index + 0.5) / 7 * 100 + '%';
-    dot.style.top = position(value) + '%';
+    dot.style.top = (point.position * 100) + '%';
     plot.append(dot);
   }
   graph.append(axis, plot);
   figure.append(graph);
   const week = make('ol', 'morning-week');
-  for (const [index, key] of keys.entries()) {
+  for (const {key,label,time = '—'} of points) {
     const day = civilDate(key);
-    const time = visitMinutes[index] === null ? '—' : days[key].visit.time;
     const item = make('li', key === today ? 'morning-week-today' : '');
-    const date = make('time', '', (day.getMonth() + 1) + '/' + day.getDate());
+    const date = make('time', '', label);
     date.dateTime = key;
     date.setAttribute('aria-label', dayLabel.format(day));
     const value = make('span', '', time);
@@ -207,24 +218,24 @@ export function initMorning(container = document.querySelector('#morning'), toas
   settingsPage.innerHTML = `
         <form class="morning-card morning-settings-form" data-morning-settings>
           <label for="morning-wake">기상 기준 시각</label>
-          <p class="morning-note" id="morning-wake-note">매일 이 시각 이후 앱을 처음 열면 자동으로 기록해요.</p>
+          <p class="morning-note" id="morning-wake-note">설정한 시각 이후 앱을 열면 기상 시간으로 기록돼요.</p>
           <div>
             <div class="morning-time">
               ${icon('clock',20)}<span aria-hidden="true" data-time-value></span>
               <input id="morning-wake" name="wake" type="time" aria-describedby="morning-wake-note" required>
             </div>
-            <button class="dialog-link" type="submit">저장</button>
+            <button class="dialog-link" type="button" data-reset-time>재설정</button>
           </div>
         </form>
         <form class="morning-card morning-settings-form" data-morning-notifications>
-          <label class="morning-check"><input name="enabled" type="checkbox" role="switch"> 할 일 완료 확인 알림</label>
+          <label class="morning-check"><input name="enabled" type="checkbox" role="switch"> 오늘 할 일 알림</label>
           <label for="morning-reminder-time">알림 시각</label>
           <div>
             <div class="morning-time">
               ${icon('clock',20)}<span aria-hidden="true" data-time-value></span>
               <input id="morning-reminder-time" name="time" type="time" required>
             </div>
-            <button class="dialog-link">저장</button>
+            <button class="dialog-link" type="button" data-reset-time>재설정</button>
           </div>
           <p class="morning-note" role="status" data-morning-reminder-status></p>
         </form>
@@ -240,12 +251,32 @@ export function initMorning(container = document.querySelector('#morning'), toas
   const timeInputs = [settingsForm.elements.wake, reminderTime];
   function paintTimes() {
     for (const input of timeInputs) {
-      input.previousElementSibling.textContent = input.value;
+      input.previousElementSibling.textContent = input.value || state[input === reminderTime ? 'reminderTime' : 'wake'];
     }
   }
-  for (const input of timeInputs) {
+  for (const [input, key, fallback] of [
+    [timeInputs[0], 'wake', defaultWake], [reminderTime, 'reminderTime', defaultReminder],
+  ]) {
+    function saveTime() {
+      if (!timePattern.test(input.value)) input.value = state[key];
+      paintTimes();
+      if (state[key] === input.value) return;
+      state[key] = input.value;
+      persist();
+      if (key === 'wake') renderHistory();
+      else updateReminderSettings();
+    }
     input.addEventListener('input', paintTimes);
-    input.addEventListener('change', paintTimes);
+    input.addEventListener('change', saveTime);
+    input.addEventListener('blur', saveTime);
+    input.form.addEventListener('submit', event => {
+      event.preventDefault();
+      saveTime();
+    });
+    input.form.querySelector('[data-reset-time]').onclick = () => {
+      input.value = fallback;
+      saveTime();
+    };
   }
   find('settings-link').onclick = () => navigate('morning-settings');
   taskForm.querySelector('[type=submit]').innerHTML = icon('check',19);
@@ -464,15 +495,25 @@ export function initMorning(container = document.querySelector('#morning'), toas
   function deleteTask(task) {
     pendingDelete = null;
     state.todos = state.todos.filter(item => item !== task);
-    log('delete', task.label, task.id);
+    const days = Object.keys(state.days).sort().reverse().map(key => state.days[key]);
+    const isAddition = event => event.kind === 'task' || event.kind === 'routine';
+    const tracked = days.some(day => (day.events ?? []).some(event => isAddition(event) && event.taskId === task.id));
+    let removeLegacy = !tracked && !state.todos.some(item => item.label === task.label);
+    for (const day of days) {
+      day.events = (day.events ?? []).filter(event => {
+        if (!isAddition(event)) return true;
+        if (event.taskId === task.id) return false;
+        if (removeLegacy && !event.taskId && event.label === task.label) {
+          removeLegacy = false;
+          return false;
+        }
+        return true;
+      });
+    }
     persist('할 일을 삭제했어요.');
     renderTask({ reset: editing === task.id });
     renderTimeline();
     reconcileReminder();
-  }
-
-  function effectiveReminder() {
-    return state.reminderEnabled && state.todos.some(task => !task.doneOn) ? state.reminderTime : null;
   }
 
   function syncSettings() {
@@ -488,8 +529,8 @@ export function initMorning(container = document.querySelector('#morning'), toas
   }
 
   function renderTimeline() {
-    const labels = { visit: '기상 시간', routine: '할 일 추가', task: '할 일 추가', edit: '할 일 수정', delete: '할 일 삭제', complete: '완료', undo: '완료 취소' };
-    const sortedEvents = key => (state.days[key]?.events ?? []).filter(event => event.kind !== 'undo')
+    const labels = { visit: '기상 시간', routine: '할 일 추가', task: '할 일 추가', edit: '할 일 수정', complete: '완료' };
+    const sortedEvents = key => (state.days[key]?.events ?? []).filter(event => Object.hasOwn(labels,event.kind))
       .sort((a,b) => b.at.localeCompare(a.at));
     const daysWithEvents = [...new Set([visibleDay,...Object.keys(state.days)])]
       .filter(key => key === visibleDay || sortedEvents(key).length).sort().reverse();
@@ -508,9 +549,14 @@ export function initMorning(container = document.querySelector('#morning'), toas
           save.disabled = true;
           try {
             await saveTimeline(dayLabel.format(day), key, entries.map(event => ({
-              time: event.time || clockLabel.format(new Date(event.at)),
+              time: event.time || localTime(new Date(event.at)),
               text: [labels[event.kind],event.label].filter(Boolean).join(' · '),
-            })));
+            })), {
+              ...briefingSeries(state.days, key, state.wake),
+              streak: currentRun(),
+              weather: widgetWeather?.day === key ? widgetWeather : null,
+              goal: state.goal,
+            });
           } catch {
             toast('타임라인 사진을 저장하지 못했어요.');
           } finally {
@@ -525,7 +571,7 @@ export function initMorning(container = document.querySelector('#morning'), toas
       for (const event of entries) {
         const date = new Date(event.at);
         const entry = make('li', 'morning-event');
-        const time = make('time', '', event.time || clockLabel.format(date));
+        const time = make('time', '', event.time || localTime(date));
         time.dateTime = event.at;
         const copy = make('div', 'morning-event-copy');
         copy.append(make('strong', '', labels[event.kind]));
@@ -573,7 +619,8 @@ export function initMorning(container = document.querySelector('#morning'), toas
   function reconcileReminder({ force = false, report = false } = {}) {
     if (!nativeReminders) return;
     const now = new Date();
-    const time = effectiveReminder();
+    const count = state.todos.filter(task => !task.doneOn).length;
+    const time = state.reminderEnabled && count ? state.reminderTime : null;
     const candidate = time ? civilDate(dayKey(now), time) : null;
     const desired = candidate > now ? candidate.toISOString() : null;
     if (report && time && !desired) {
@@ -583,12 +630,12 @@ export function initMorning(container = document.querySelector('#morning'), toas
       retryReminder ||= force;
       return;
     }
-    if (!force && (state.pendingReminder === desired || (desired && state.deniedReminder === desired))) return;
+    if (!force && ((state.pendingReminder === desired && (!desired || state.pendingReminderCount === count)) || (desired && state.deniedReminder === desired))) return;
     if (!desired && !state.pendingReminder) return;
-    requestedReminder = { date: desired };
+    requestedReminder = { date: desired, count };
     try {
-      if (ios) ios.postMessage({ id: reminderId, date: desired });
-      else window.location.href = 'haru-morning://reminder/' + encodeURIComponent(reminderId) + '?date=' + encodeURIComponent(desired ?? '');
+      if (ios) ios.postMessage({ id: reminderId, date: desired, count });
+      else window.location.href = 'haru-morning://reminder/' + encodeURIComponent(reminderId) + '?date=' + encodeURIComponent(desired ?? '') + '&count=' + count;
     } catch {
       requestedReminder = null;
       statusText = '알림을 설정할 수 없어요.';
@@ -610,16 +657,16 @@ export function initMorning(container = document.querySelector('#morning'), toas
     queueDayRefresh();
   }
 
-  notifications.addEventListener('submit', (event) => {
-    event.preventDefault();
-    if (!timePattern.test(reminderTime.value)) return;
-    state.reminderTime = reminderTime.value;
-    if (nativeReminders) state.reminderEnabled = reminderToggle.checked;
+  function updateReminderSettings() {
     statusText = '';
-    persist();
-    if (!storageError) toast('알림 설정을 저장했어요.');
     reconcileReminder({ force: true, report: true });
-    renderTask();
+    paintReminderStatus();
+  }
+
+  reminderToggle.addEventListener('change', () => {
+    state.reminderEnabled = reminderToggle.checked;
+    persist();
+    updateReminderSettings();
   });
 
   function finishTaskEditor() {
@@ -633,11 +680,11 @@ export function initMorning(container = document.querySelector('#morning'), toas
     }
     if (task) {
       task.label = label;
-      log('edit', label);
+      log('edit', label, task.id);
     } else {
       const id = globalThis.crypto?.randomUUID?.() || Date.now() + '-' + Math.random();
       state.todos.unshift({ id, label, doneOn: null });
-      log('task', label);
+      log('task', label, id);
     }
     persist(task ? '할 일을 수정했어요.' : '할 일을 추가했어요.');
     reconcileReminder();
@@ -654,16 +701,6 @@ export function initMorning(container = document.querySelector('#morning'), toas
     if (event.key === 'Escape') renderTask({ reset: true });
   });
 
-  settingsForm.elements.wake.value = state.wake;
-  settingsForm.addEventListener('submit', (event) => {
-    event.preventDefault();
-    const wake = settingsForm.elements.wake.value;
-    if (!timePattern.test(wake)) return;
-    state.wake = wake;
-    persist();
-    if (!storageError) toast('기상 기준을 저장했어요.');
-    renderHistory();
-  });
   find('more').addEventListener('click', () => {
     historyLimit += 7;
     renderTimeline();
@@ -672,10 +709,11 @@ export function initMorning(container = document.querySelector('#morning'), toas
   window.addEventListener('haru:morning-reminder', (event) => {
     const { id, status } = event.detail || {};
     if (id !== reminderId || !requestedReminder) return;
-    const { date } = requestedReminder;
+    const { date, count } = requestedReminder;
     requestedReminder = null;
     if (status === 'scheduled' || status === 'cancelled') {
       state.pendingReminder = status === 'scheduled' ? date : null;
+      state.pendingReminderCount = status === 'scheduled' ? count : null;
       state.deniedReminder = null;
       persist();
     } else if (status === 'denied') {
@@ -754,11 +792,13 @@ export function initMorning(container = document.querySelector('#morning'), toas
   };
   const goalTextMeasure = document.createElement('canvas').getContext('2d');
   function fitGoalText(event) {
-    if (event.isComposing || !goalTextMeasure) return;
+    if (event?.isComposing || !goalTextMeasure) return;
     const style = getComputedStyle(goalInput);
     goalTextMeasure.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
     const length = goalInput.selectionStart;
-    const characters = [...goalInput.value];
+    const characters = typeof Intl.Segmenter === 'function'
+      ? Array.from(new Intl.Segmenter('ko').segment(goalInput.value), part => part.segment)
+      : [...goalInput.value];
     const width = goalInput.clientWidth - 2;
     while (characters.length && goalTextMeasure.measureText(characters.join('')).width > width) characters.pop();
     const fitted = characters.join('');
@@ -771,11 +811,27 @@ export function initMorning(container = document.querySelector('#morning'), toas
   goalInput.addEventListener('keydown', event => {
     if (event.key === 'Escape') renderGoal();
   });
-  goalForm.onsubmit = (event) => {
+  function saveGoal() {
+    if (goalForm.hidden) return;
+    if (goalInput.value !== (state.goal || '')) {
+      fitGoalText();
+      state.goal = goalInput.value.trim();
+      persist();
+    }
+    renderGoal();
+  }
+
+  goalForm.addEventListener('focusout', event => {
+    if (!goalForm.contains(event.relatedTarget)) setTimeout(() => {
+      if (!goalForm.contains(document.activeElement)) saveGoal();
+    }, 0);
+  });
+  document.addEventListener('click', event => {
+    if (!goalForm.hidden && !goalForm.contains(event.target)) saveGoal();
+  }, true);
+  goalForm.onsubmit = event => {
     event.preventDefault();
-    state.goal = goalInput.value.trim();
-    persist();
-    if (!storageError) renderGoal();
+    saveGoal();
   };
   const tabs = [...container.querySelectorAll('[role="tab"]')];
   const workspace = container.querySelector('.morning-workspace');

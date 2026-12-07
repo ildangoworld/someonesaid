@@ -556,17 +556,28 @@ html:is([data-keyboard-open],[data-native-keyboard-open]) .reader-app #community
   white-space: nowrap;
 }
 #morning .morning-goal { padding-block: .15rem; }
-#morning .todo-delete-confirm { color: light-dark(#a62633,#ff939d);font-size: .8rem; }
+#morning .todo-delete-confirm {
+  color: var(--reader-danger-ink);
+  background: var(--reader-danger-fill);
+  min-height: 30px;
+  padding: 0 .3rem;
+  border-radius: 999px;
+  font-size: .8rem;
+}
 .reader-app #morning-settings {
   width: min(100%,42rem);
   margin-inline: auto;
   padding-inline: 1rem;
+}
+#morning-settings .morning-settings-form {
+  padding-block: 1rem;
 }
 #morning-settings .morning-card + .morning-card { margin-block-start: .75rem; }
 #morning-settings .morning-settings-form > div { width: 100%; align-items: center; }
 #morning-settings .morning-settings-form > div button { margin-inline-start: auto; }
 #morning-settings .morning-time {
   position: relative;
+  isolation: isolate;
   min-height: 44px;
   display: inline-flex;
   align-items: center;
@@ -574,9 +585,16 @@ html:is([data-keyboard-open],[data-native-keyboard-open]) .reader-app #community
   padding-inline: .8rem;
   border-radius: 999px;
   color: var(--green);
-  background: color-mix(in srgb,var(--ink) 6%,var(--surface));
   font-size: 1.1rem;
   font-variant-numeric: tabular-nums;
+}
+#morning-settings .morning-time::before {
+  content: "";
+  position: absolute;
+  inset: 4px 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: color-mix(in srgb,var(--ink) 6%,var(--surface));
 }
 #morning-settings .morning-time:focus-within { outline: 1px solid currentColor; }
 #morning-settings .morning-time input[type="time"] {
@@ -650,7 +668,7 @@ html:is([data-keyboard-open],[data-native-keyboard-open]) .reader-app #community
   margin:0 auto;
   position:static;
 }
-.reader-app :is(#write .weekly-board,#community-dialog.quote-discussion .discussion-scroll) {
+.reader-app #community-dialog.quote-discussion .discussion-scroll {
   --list-fade-mask: linear-gradient(transparent,#000 16px,#000 calc(100% - 24px),transparent);
   -webkit-mask-image:var(--list-fade-mask);
   mask-image:var(--list-fade-mask);
