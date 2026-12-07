@@ -363,8 +363,8 @@ export function initMorning(container = document.querySelector('#morning'), toas
     todayData().events.push({ kind, label, taskId, at: new Date().toISOString() });
   }
 
-  function currentRun() {
-    let key = state.days[visibleDay]?.visit ? visibleDay : shiftDay(visibleDay, -1);
+  function currentRun(day = visibleDay) {
+    let key = state.days[day]?.visit ? day : shiftDay(day, -1);
     let count = 0;
     while (state.days[key]?.visit) {
       count++;
@@ -660,30 +660,28 @@ export function initMorning(container = document.querySelector('#morning'), toas
       const entries = sortedEvents(key);
       const headingRow = make('div','morning-timeline-heading');
       headingRow.append(heading);
-      if (key === visibleDay) {
-        const save = button('round morning-timeline-save', '', async () => {
-          save.disabled = true;
-          try {
-            await saveTimeline(dayLabel.format(day), key, entries.map(event => ({
-              time: event.time || localTime(new Date(event.at)),
-              text: [labels[event.kind],event.label].filter(Boolean).join(' · '),
-            })), {
-              ...briefingSeries(state.days, key, state.wake),
-              streak: currentRun(),
-              weather: widgetWeather?.day === key ? widgetWeather : null,
-              goal: state.goal,
-            });
-          } catch {
-            toast('타임라인 사진을 저장하지 못했어요.');
-          } finally {
-            save.disabled = false;
-          }
-        });
-        save.innerHTML = icon('download',20);
-        save.setAttribute('aria-label','오늘 타임라인 사진으로 저장');
-        headingRow.append(save);
-        if (!entries.length) events.append(make('li','morning-note','아직 오늘의 기록이 없어요.'));
-      }
+      const save = button('round morning-timeline-save', '', async () => {
+        save.disabled = true;
+        try {
+          await saveTimeline(dayLabel.format(day), key, entries.map(event => ({
+            time: event.time || localTime(new Date(event.at)),
+            text: [labels[event.kind],event.label].filter(Boolean).join(' · '),
+          })), {
+            ...briefingSeries(state.days, key, state.wake),
+            streak: currentRun(key),
+            weather: widgetWeather?.day === key ? widgetWeather : null,
+            goal: key === visibleDay ? state.goal : null,
+          });
+        } catch {
+          toast('타임라인 사진을 저장하지 못했어요.');
+        } finally {
+          save.disabled = false;
+        }
+      });
+      save.innerHTML = icon('download',20);
+      save.setAttribute('aria-label', heading.textContent + ' 타임라인 사진으로 저장');
+      headingRow.append(save);
+      if (!entries.length) events.append(make('li','morning-note','아직 오늘의 기록이 없어요.'));
       for (const event of entries) {
         const date = new Date(event.at);
         const entry = make('li');
