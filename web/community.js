@@ -1,3 +1,4 @@
+import { animateTabPanel } from './tab-motion.js?v=2';
 import { icon } from './icons.js';
 
 const categories = fetch('/submission-rules.json').then(response => response.json()).then(rules => rules.categories).catch(() => ['명언']);
@@ -249,21 +250,16 @@ export function initCommunity({ navigate, shareQuote, isSaved, toggleSaved, toas
   let boardListVersion = 0;
   let boardPeriod = 'week';
   let boardOrder = 'latest';
+  let displayedPeriod;
   let boardMotion;
   function setBoardFilter(event) {
     const option = event.target.closest('button');
     if (!option || option.getAttribute('aria-pressed') === 'true') return;
     const options = [...option.parentElement.children];
-    let direction = 0;
-    if (option.dataset.period) {
-      const previous = options.findIndex(item => item.dataset.period === boardPeriod);
-      direction = Math.sign(options.indexOf(option) - previous);
-      boardPeriod = option.dataset.period;
-    } else {
-      boardOrder = option.dataset.order;
-    }
+    if (option.dataset.period) boardPeriod = option.dataset.period;
+    else boardOrder = option.dataset.order;
     for (const item of options) item.setAttribute('aria-pressed',String(item === option));
-    loadBoardQuotes(direction);
+    loadBoardQuotes();
   }
   document.querySelector('#board-period').addEventListener('click',setBoardFilter);
   document.querySelector('#board-order').addEventListener('click',setBoardFilter);
@@ -451,15 +447,15 @@ export function initCommunity({ navigate, shareQuote, isSaved, toggleSaved, toas
     await loading;
   }
 
-  async function loadBoardQuotes(direction = 0) {
+  async function loadBoardQuotes() {
     const version = ++boardListVersion;
     const list = document.querySelector('#weekly-list');
     const panel = list.closest('.weekly-board');
     const active = () => version === boardListVersion && !document.querySelector('#write').hidden;
-    boardMotion?.cancel();
+    const period = boardPeriod;
     if (!list.firstElementChild) list.append(loadingCards('문장 목록 불러오는 중'));
     try {
-      const data = await request('/weekly?' + new URLSearchParams({period:boardPeriod,sort:boardOrder}));
+      const data = await request('/weekly?' + new URLSearchParams({period,sort:boardOrder}));
       if (!active()) return;
       for (const option of document.querySelectorAll('#board-period button')) {
         const count = data.counts?.[option.dataset.period];
@@ -467,31 +463,20 @@ export function initCommunity({ navigate, shareQuote, isSaved, toggleSaved, toas
         label.textContent = option.dataset.label ??= label.textContent;
         if (Number.isInteger(count)) label.textContent += ' (' + count.toLocaleString('ko-KR') + ')';
       }
-      const animate = direction && list.animate && !matchMedia('(prefers-reduced-motion: reduce)').matches;
-      if (animate) {
-        boardMotion = list.animate([
-          { opacity: 1, transform: 'translateX(0)' },
-          { opacity: 0, transform: `translateX(${-direction * 9}px)` },
-        ], { duration: 95, easing: 'ease-in', fill: 'forwards' });
-        await boardMotion.finished.catch(() => {});
-        if (!active()) return;
-        boardMotion.cancel();
-      }
-      list.replaceChildren();
-      if (!data.quotes.length) list.append(element('p','dialog-hint','표시할 문장이 없어요.'));
-      for (const quote of data.quotes) {
-        const item = quoteCard(quote,'weekly');
-        list.append(item);
-      }
+      const periods = [...document.querySelectorAll('#board-period button')].map(option => option.dataset.period);
+      const direction = displayedPeriod ? Math.sign(periods.indexOf(period) - periods.indexOf(displayedPeriod)) : 0;
+      const cards = document.createDocumentFragment();
+      if (!data.quotes.length) cards.append(element('p','dialog-hint','표시할 문장이 없어요.'));
+      for (const quote of data.quotes) cards.append(quoteCard(quote,'weekly'));
+      boardMotion?.cancel();
+      list.replaceChildren(cards);
+      displayedPeriod = period;
       if (direction) {
         panel.scrollTop = 0;
-        if (animate) boardMotion = list.animate([
-          { opacity: 0, transform: `translateX(${direction * 9}px)` },
-          { opacity: 1, transform: 'translateX(0)' },
-        ], { duration: 180, easing: 'cubic-bezier(.2,.65,.3,1)' });
+        boardMotion = animateTabPanel(list, direction, { fade: false });
       }
     } catch (reason) {
-      if (active()) list.replaceChildren(element('p','dialog-error',reason.message),button('다시 시도','dialog-secondary',() => loadBoardQuotes(direction)));
+      if (active()) list.replaceChildren(element('p','dialog-error',reason.message),button('다시 시도','dialog-secondary',() => loadBoardQuotes()));
     }
   }
 
