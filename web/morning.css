@@ -1,6 +1,7 @@
 /* Shared translucent surfaces for the two photo-backed screens. */
 .reader-app #main:is([data-screen="morning"],[data-screen="write"]) {
   --glass-ink: var(--card-ink,var(--ink));
+  --tab-panel-surface: color-mix(in srgb,var(--card-color,var(--paper)) 64%,#ffffff26);
   --glass-fill: color-mix(in srgb,var(--glass-ink) 12%,transparent);
   --glass-edge: color-mix(in srgb,var(--glass-ink) 28%,transparent);
   --glass-shade: color-mix(in srgb,var(--card-color,var(--paper)) 65%,transparent);
@@ -48,7 +49,6 @@
   min-height: 0;
 }
 #morning .morning-shell {
-  --morning-content-surface: color-mix(in srgb,var(--card-color,var(--paper)) 64%,#ffffff26);
   max-inline-size:none;
   gap:0;
 }
@@ -71,7 +71,7 @@
   overflow: hidden auto;
   overscroll-behavior: contain;
   touch-action: pan-y;
-  background: var(--morning-content-surface);
+  background: var(--tab-panel-surface);
   padding-block-end: var(--reader-safe-bottom);
 }
 #morning .morning-pane {
@@ -375,10 +375,20 @@ html:is([data-keyboard-open],[data-native-keyboard-open]) #main[data-screen="mor
 }
 .reader-app #main[data-screen="write"] .weekly-board-header,
 .reader-app #main:is([data-screen="write"],[data-screen="morning"]) .raised-tabs {
+  --tab-selected-surface: var(--tab-panel-surface);
   background: transparent;
   border-color: transparent;
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
+}
+.reader-app #main:is([data-screen="write"],[data-screen="morning"]) .raised-tabs::before {
+  inset-block-end: -1px;
+}
+.reader-app #write .weekly-board-panel {
+  display: grid;
+  grid-template-rows: auto minmax(0,1fr);
+  min-height: 0;
+  background: var(--tab-panel-surface);
 }
 .reader-app #main[data-screen="write"]::after {
   height: calc(var(--reader-safe-top) + 12rem);
@@ -440,6 +450,7 @@ html:is([data-keyboard-open],[data-native-keyboard-open]) .reader-app #community
   background: transparent;
 }
 .reader-app #write .weekly-board {
+  overflow-x: hidden;
   -webkit-mask-image: linear-gradient(#000 calc(100% - 24px),transparent);
   mask-image: linear-gradient(#000 calc(100% - 24px),transparent);
   padding-block-end: max(24px,.75rem);
@@ -487,14 +498,6 @@ html:is([data-keyboard-open],[data-native-keyboard-open]) .reader-app #community
 .morning-weather-cities button:active,.morning-weather-select summary:active { background: transparent; }
 .morning-weather-select summary:focus:not(:focus-visible) { outline: none; }
 
-.reader-app #main[data-screen="morning"] .morning-tabs {
-  --tab-selected-surface: var(--morning-content-surface);
-  background: transparent;
-  border-color: transparent;
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-}
-#morning .morning-tabs::before { inset-block-end: -1px; }
 #morning .morning-task {
   grid-template-columns: 44px minmax(0,1fr) 44px;
   align-items: center;
@@ -640,7 +643,7 @@ html:is([data-keyboard-open],[data-native-keyboard-open]) .reader-app #community
   --surface: var(--glass-fill);
   --line: var(--glass-edge);
 }
-.reader-app #write .weekly-board-header,
+.reader-app #write .weekly-board-filters,
 .reader-app #community-dialog.quote-discussion .comment-header {
   padding-block-end: var(--quote-section-gap);
 }
