@@ -369,7 +369,7 @@ html:is([data-keyboard-open],[data-native-keyboard-open]) #main[data-screen="mor
 }
 .reader-app #community-dialog.quote-discussion .dialog-close { color: inherit; }
 .reader-app #community-dialog.quote-discussion .comment-card { border-color: var(--glass-edge); }
-.reader-app #write .weekly-item :is(.vote-button,.discussion-action) {
+.reader-app :is(#write,#saved,#my-quotes,#my-comments) .weekly-item :is(.vote-button,.discussion-action,.quote-card-link) {
   border: 0;
   background: transparent;
 }
@@ -383,6 +383,11 @@ html:is([data-keyboard-open],[data-native-keyboard-open]) #main[data-screen="mor
 }
 .reader-app #main:is([data-screen="write"],[data-screen="morning"]) .raised-tabs::before {
   inset-block-end: -1px;
+  background: linear-gradient(
+    color-mix(in srgb,var(--glass-ink) 18%,var(--tab-panel-surface)),
+    var(--tab-panel-surface) 88%
+  );
+  box-shadow: inset 0 1px color-mix(in srgb,var(--glass-ink) 28%,transparent);
 }
 .reader-app #write .weekly-board-panel {
   display: grid;
@@ -655,24 +660,66 @@ html:is([data-keyboard-open],[data-native-keyboard-open]) .reader-app #community
 .reader-app #main:is([data-screen="saved"],[data-screen="my-quotes"],[data-screen="my-comments"]) > #screen-heading {
   padding-inline: 1rem;
 }
-.reader-app :is(#saved,#my-quotes,#my-comments) {
+/* Keep the title and sort controls outside the scrolling cards. */
+.reader-app .account-quote-screen {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
   width: 100%;
-  max-width: none;
-  background: var(--tab-panel-surface);
   --ink: var(--glass-ink);
   --muted: color-mix(in srgb,var(--glass-ink) 86%,transparent);
   --green: var(--glass-ink);
   --line: var(--glass-edge);
   --surface: var(--glass-fill);
+  background: linear-gradient(transparent,var(--tab-panel-surface) 1.75rem);
 }
-.reader-app :is(#saved-list,.activity-list) {
+.account-quote-window {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+.account-quote-window::before,
+.account-quote-window::after {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  inset: 0 0 auto;
+  height: .8rem;
+  pointer-events: none;
+  background: linear-gradient(var(--glass-shade),transparent);
+}
+.account-quote-window::after {
+  inset: auto 0 0;
+  height: max(.85rem,var(--reader-safe-bottom));
+  background: linear-gradient(transparent,var(--glass-shade));
+}
+.account-quote-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+.account-quote-list {
+  display: grid;
+  align-content: start;
+  gap: .75rem;
   width: min(100%,52rem);
   margin-inline: auto;
-  padding: .75rem 1rem max(.75rem,var(--reader-safe-bottom));
+  padding: 1rem 1rem max(1rem,var(--reader-safe-bottom));
 }
-.reader-app .activity-order.sort-toggle {
+.account-quote-empty { text-align: center; padding: 2rem 1rem; }
+.account-quote-empty p { color: var(--muted); }
+.reader-app .account-quote-screen .activity-row {
+  position: relative;
+}
+.reader-app .account-quote-screen > .activity-order.sort-toggle {
+  flex: none;
   width: min(calc(100% - 2rem),50rem);
-  margin: .75rem auto 0;
+  margin: .25rem auto .25rem;
 }
 .reader-app #main[data-screen="write"],
 .reader-app #community-dialog.quote-discussion {
@@ -709,7 +756,7 @@ html:is([data-keyboard-open],[data-native-keyboard-open]) .reader-app #community
 .reader-app #community-dialog.quote-discussion .discussion-quote > .delete-menu {
   inset: .2rem .25rem auto auto;
 }
-.reader-app #write .weekly-item .detail-quote,
+.reader-app :is(#write,#saved,#my-quotes,#my-comments) .weekly-item .detail-quote,
 .reader-app #community-dialog.quote-discussion .discussion-quote .detail-quote {
   font-size: 1.05rem;
 }

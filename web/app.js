@@ -1,6 +1,6 @@
 import { initCardTools } from './card-tools.js?v=morning-details-1';
 import { icon } from './icons.js?v=inline-tools-1';
-import { initCommunity } from './community.js?v=daily-rows-1';
+import { initCommunity } from './community.js?v=library-glass-1';
 import { initMorning } from './morning.js?v=daily-rows-1';
 
 const $ = (selector) => document.querySelector(selector);
@@ -123,12 +123,12 @@ async function paintSaved() {
   const ids = [...saved];
   if (page === 'saved') $('#page-title').textContent = `문장 보관함 (${ids.length.toLocaleString('ko-KR')})`;
   if (!ids.length) {
-    const empty = make('div', 'empty');
-    empty.append(glyph('bookmark',28), make('h2','','아직 보관한 문장이 없어요'), make('p','','문장 오른쪽의 책갈피를 눌러 이 기기에 간직하세요.'));
+    const empty = make('div', 'account-quote-empty');
+    empty.append(glyph('bookmark',28), make('h2','','아직 보관한 문장이 없어요'), make('p','','문장의 책갈피를 누르면 여기에 모여요.'));
     list.replaceChildren(empty);
     return;
   }
-  list.replaceChildren(make('p','', '보관한 문장을 펼치고 있어요.'));
+  list.replaceChildren(make('p','dialog-hint', '보관한 문장을 펼치고 있어요.'));
   const results = await Promise.allSettled(ids.map((id) => json('/api/quotes/' + encodeURIComponent(id))));
   if (version !== savedSerial) return;
   list.replaceChildren();
@@ -203,7 +203,7 @@ function navigate(next, focus = true) {
   back.setAttribute('aria-label',fromAccount ? '내 정보로 돌아가기' : '홈으로');
   $('#page-title').textContent = titles[next];
   document.title = next === 'write' ? titles[next] : titles[next] + ' · 누군가의 문장';
-  if (focus) { $('#main').focus({preventScroll:true}); $('#main').scrollTop = 0; if (next === 'saved') $('#saved').scrollTop = 0; }
+  if (focus) { $('#main').focus({preventScroll:true}); $('#main').scrollTop = 0; if (next === 'saved') $('#saved-scroll').scrollTop = 0; }
   if (page === 'morning') morning.open();
   if (page === 'saved') paintSaved();
   if (page === 'write') community.openBoard();
