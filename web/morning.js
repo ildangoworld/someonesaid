@@ -176,20 +176,22 @@ export function initMorning(container = document.querySelector('#morning'), toas
           <button type="button" id="morning-tasks-tab" role="tab" aria-selected="true" aria-controls="morning-tasks">오늘 할 일</button>
           <button type="button" id="morning-timeline-tab" role="tab" aria-selected="false" aria-controls="morning-timeline" tabindex="-1">타임라인</button>
         </div>
-      <div class="morning-workspace">
-        <section class="morning-card morning-pane" id="morning-tasks" role="tabpanel" aria-labelledby="morning-tasks-tab">
-          <form class="morning-add morning-todo-form" data-morning-task-form hidden>
-            <label class="morning-sr-only" for="morning-intention">할 일</label>
-            <input id="morning-intention" name="intention" placeholder="할 일 추가" maxlength="120" required>
-            <button class="round" type="submit" aria-label="할 일 저장"></button>
-          </form>
-          <ul class="morning-routines" aria-label="할 일 목록" data-morning-task></ul>
-          <button class="round morning-todo-add" type="button" aria-label="할 일 추가" data-morning-add></button>
-        </section>
-        <section class="morning-card morning-pane" id="morning-timeline" role="tabpanel" aria-labelledby="morning-timeline-tab" hidden>
-          <div data-morning-timeline></div>
-          <button class="morning-secondary morning-more" type="button" data-morning-more hidden>기록 더 보기</button>
-        </section>
+      <div class="morning-workspace-frame">
+        <div class="morning-workspace">
+          <section class="morning-card morning-pane" id="morning-tasks" role="tabpanel" aria-labelledby="morning-tasks-tab">
+            <form class="morning-add morning-todo-form" data-morning-task-form hidden>
+              <label class="morning-sr-only" for="morning-intention">할 일</label>
+              <input id="morning-intention" name="intention" placeholder="할 일 추가" maxlength="120" required>
+              <button class="round" type="submit" aria-label="할 일 저장"></button>
+            </form>
+            <ul class="morning-routines" aria-label="할 일 목록" data-morning-task></ul>
+          </section>
+          <section class="morning-card morning-pane" id="morning-timeline" role="tabpanel" aria-labelledby="morning-timeline-tab" hidden>
+            <div data-morning-timeline></div>
+            <button class="morning-secondary morning-more" type="button" data-morning-more hidden>기록 더 보기</button>
+          </section>
+        </div>
+        <button class="round morning-todo-add" type="button" aria-label="할 일 추가" data-morning-add></button>
       </div>
     </div>`;
   const profile = document.querySelector('#morning-profile-settings');
