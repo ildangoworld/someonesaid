@@ -133,7 +133,7 @@ struct CommunityWebView: UIViewRepresentable {
                     reportFailure?(true)
                     return
                 }
-                if let http = response.response as? HTTPURLResponse, http.statusCode >= 500 {
+                if let http = response.response as? HTTPURLResponse, http.statusCode >= 400 {
                     decisionHandler(.cancel)
                     reportFailure?(true)
                     return
@@ -377,6 +377,7 @@ struct CommunityWebView: UIViewRepresentable {
 
         private func failure(_ error: Error) {
             guard (error as? URLError)?.code != .cancelled else { return }
+            loaded = false
             reportFailure?(true)
         }
     }

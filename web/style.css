@@ -856,6 +856,22 @@ html:is([data-keyboard-open],[data-native-keyboard-open]) .reader-app #main[data
 }
 #reader-splash img { border-radius: 1.1rem; }
 
+#reader-connection-error:not([hidden]) {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 1.5rem;
+  background: var(--paper);
+  color: var(--ink);
+  text-align: center;
+}
+#reader-connection-error p { color: var(--muted); margin-block: .5rem 1rem; }
+.reader-app #today:has(#reader-connection-error:not([hidden])) .hero,
+.reader-app #main[data-screen="today"]:has(#reader-connection-error:not([hidden])) .reader-links {
+  display: none;
+}
+
 #reader-options:not(.image-sharing) {
   max-height: calc(100dvh - var(--reader-safe-top) - .5rem);
 }

@@ -19,6 +19,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
 import android.webkit.CookieManager;
+import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
@@ -88,6 +89,8 @@ public final class MainActivity extends ComponentActivity {
     private boolean extrasVisible;
     private boolean requestedMorning;
     private boolean pageLoaded;
+    private boolean connectionFailed;
+    private boolean didRetryConnection;
     private long foregroundAt;
     private long deliveredForeground;
     private Long pendingReminderAt;
@@ -139,6 +142,7 @@ public final class MainActivity extends ComponentActivity {
     protected void onStart() {
         super.onStart();
         foregroundAt = System.currentTimeMillis();
+        if (connectionFailed) open();
         syncForeground(web);
     }
 
@@ -146,7 +150,7 @@ public final class MainActivity extends ComponentActivity {
     protected void onResume() {
         super.onResume();
         if (web != null) syncWidgetScraps(web);
-        if (web == null && requestedId == null && readerDate != null && !readerDate.equals(Quotes.today())) {
+        if (!connectionFailed && web == null && requestedId == null && readerDate != null && !readerDate.equals(Quotes.today())) {
             open();
         }
     }
@@ -257,17 +261,24 @@ public final class MainActivity extends ComponentActivity {
         }
     }
 
-    @android.annotation.SuppressLint("SetJavaScriptEnabled") // The configured community site uses JavaScript.
     private void open() {
+        didRetryConnection = false;
+        connect();
+    }
+
+    @android.annotation.SuppressLint("SetJavaScriptEnabled") // The configured community site uses JavaScript.
+    private void connect() {
+        connectionFailed = false;
         String origin = store.server();
         if (origin.isEmpty() || (requestedId != null && !origin.equals(requestedOrigin))) {
-            showReader(false);
+            showReader();
             return;
         }
 
         buildFrame();
         web = new WebView(this);
         WebView browser = web;
+        browser.setVisibility(View.INVISIBLE);
         browser.setBackgroundColor(PAPER);
         browser.setOverScrollMode(View.OVER_SCROLL_NEVER);
         browser.getSettings().setJavaScriptEnabled(true);
@@ -294,6 +305,8 @@ public final class MainActivity extends ComponentActivity {
         CookieManager.getInstance().setAcceptCookie(true);
         CookieManager.getInstance().setAcceptThirdPartyCookies(browser, false);
         browser.setWebViewClient(new WebViewClient() {
+            private boolean mainFrameFailed;
+
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 if (!request.isForMainFrame()) return false;
@@ -351,13 +364,19 @@ public final class MainActivity extends ComponentActivity {
 
             @Override
             public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
-                if (view == web) pageLoaded = false;
+                if (view == web) {
+                    pageLoaded = false;
+                    mainFrameFailed = false;
+                }
             }
 
             @Override
             public void onPageFinished(WebView view, String url) {
-                if (view != web) return;
+                if (view != web || mainFrameFailed) return;
                 pageLoaded = true;
+                didRetryConnection = false;
+                requestedMorning = false;
+                view.setVisibility(View.VISIBLE);
                 deliveredForeground = 0;
                 syncForeground(view);
                 CookieManager.getInstance().flush();
@@ -373,14 +392,27 @@ public final class MainActivity extends ComponentActivity {
 
             @Override
             public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
-                if (request.isForMainFrame()) fallback(view, origin, request.getUrl());
+                if (request.isForMainFrame()) failMainFrame(view, request.getUrl());
             }
 
             @Override
             public void onReceivedHttpError(WebView view, WebResourceRequest request, WebResourceResponse response) {
                 if (request.isForMainFrame() && response.getStatusCode() >= 400) {
-                    fallback(view, origin, request.getUrl());
+                    failMainFrame(view, request.getUrl());
                 }
+            }
+
+            private void failMainFrame(WebView view, Uri url) {
+                if (view != web || mainFrameFailed) return;
+                mainFrameFailed = true;
+                view.setVisibility(View.INVISIBLE);
+                view.post(() -> recoverConnection(view, origin, url));
+            }
+
+            @Override
+            public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+                recoverConnection(view, origin, null);
+                return true;
             }
         });
         root.addView(browser, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
@@ -389,7 +421,6 @@ public final class MainActivity extends ComponentActivity {
         else destination.appendPath("");
         if (requestedMorning) {
             destination.fragment("morning");
-            requestedMorning = false;
         }
         browser.loadUrl(destination.build().toString());
     }
@@ -406,17 +437,21 @@ public final class MainActivity extends ComponentActivity {
         return url.getPort() != -1 ? url.getPort() : ("https".equalsIgnoreCase(url.getScheme()) ? 443 : 80);
     }
 
-    private void fallback(WebView view, String origin, Uri failed) {
-        view.post(() -> {
-            if (view != web) return;
+    private void recoverConnection(WebView view, String origin, Uri failed) {
+        if (view != web) return;
+        if (failed != null && sameOrigin(origin, failed)) {
             List<String> path = failed.getPathSegments();
-            if (sameOrigin(origin, failed) && path.size() == 2 && "q".equals(path.get(0))
-                    && Quotes.validId(path.get(1))) {
+            if (path.size() == 2 && "q".equals(path.get(0)) && Quotes.validId(path.get(1))) {
                 requestedId = path.get(1);
                 requestedOrigin = origin;
             }
-            showReader(true);
-        });
+        }
+        if (!didRetryConnection) {
+            didRetryConnection = true;
+            connect();
+        } else {
+            showConnectionError();
+        }
     }
 
     private void buildFrame() {
@@ -446,7 +481,26 @@ public final class MainActivity extends ComponentActivity {
         toolbar.addView(action("연결 설정", this::showSettings));
     }
 
-    private void showReader(boolean failed) {
+    private void showConnectionError() {
+        connectionFailed = true;
+        buildFrame();
+        toolbar.setVisibility(View.GONE);
+        root.setBackgroundColor(Color.WHITE);
+        root.setGravity(Gravity.CENTER);
+        root.setPaddingRelative(dp(24), root.getPaddingTop(), dp(24), root.getPaddingBottom());
+        TextView title = label("앱에 연결할 수 없어요", 20, INK);
+        title.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        title.setGravity(Gravity.CENTER);
+        if (Build.VERSION.SDK_INT >= 28) title.setAccessibilityHeading(true);
+        root.addView(title);
+        TextView message = label("인터넷 연결을 확인한 뒤 다시 시도해 주세요.", 14, INK);
+        message.setGravity(Gravity.CENTER);
+        message.setPadding(0, dp(8), 0, dp(8));
+        root.addView(message);
+        root.addView(action("새로고침", this::open));
+    }
+
+    private void showReader() {
         buildFrame();
         ScrollView scroll = new ScrollView(this);
         root.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
@@ -454,11 +508,6 @@ public final class MainActivity extends ComponentActivity {
         content.setOrientation(LinearLayout.VERTICAL);
         content.setPadding(dp(20), dp(18), dp(20), dp(28));
         scroll.addView(content);
-
-        if (failed) {
-            content.addView(label("서버에 연결할 수 없어요. 저장된 문장을 보여드려요.", 14, ACCENT));
-            content.addView(action("다시 연결", this::open));
-        }
 
         if (requestedId != null) {
             content.addView(action("오늘의 문장", () -> {
@@ -534,7 +583,7 @@ public final class MainActivity extends ComponentActivity {
             card.addView(action("문장 열기", () -> {
                 requestedId = quote.id();
                 requestedOrigin = store.server();
-                showReader(!requestedOrigin.isEmpty());
+                showReader();
             }));
         } else {
             LinearLayout actions = new LinearLayout(this);
@@ -745,7 +794,7 @@ public final class MainActivity extends ComponentActivity {
                     .putExtra(Intent.EXTRA_STREAM, uri)
                     .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
             if (text != null && text.length() <= 1024) send.putExtra(Intent.EXTRA_TEXT, text);
-            send.setClipData(ClipData.newUri(getContentResolver(), "누군가의 문장", uri));
+            send.setClipData(ClipData.newUri(getContentResolver(), getString(R.string.app_name), uri));
             startActivity(Intent.createChooser(send, "문장 이미지 공유"));
         } catch (IOException | IllegalArgumentException | android.content.ActivityNotFoundException error) {
             android.widget.Toast.makeText(this, "이미지를 공유하지 못했어요.", android.widget.Toast.LENGTH_SHORT).show();

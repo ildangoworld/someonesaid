@@ -506,7 +506,8 @@ export default {
     const asset = Object.hasOwn(assets,route) ? assets[route] : null;
     if (!asset) return new Response('Not found',{status:404});
     const [type, body, binary] = asset;
+    const cache = /\.(?:html|css|js)$/.test(route) ? 'no-cache' : 'public, max-age=300';
     return new Response(request.method === 'HEAD' ? null : binary ? Uint8Array.from(atob(body),c=>c.charCodeAt(0)) : body,
-      {headers:{'Content-Type':type,'Cache-Control':'public, max-age=300','X-Content-Type-Options':'nosniff'}});
+      {headers:{'Content-Type':type,'Cache-Control':cache,'X-Content-Type-Options':'nosniff'}});
   },
 };

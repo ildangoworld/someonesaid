@@ -35,7 +35,8 @@
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/good_morning_widget" />
         </receiver>
-        <receiver android:name=".DailyWidget" android:exported="false">
+        <receiver android:name=".DailyWidget" android:exported="false"
+            android:label="@string/quote_widget_name">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
                 <action android:name="android.intent.action.BOOT_COMPLETED" />

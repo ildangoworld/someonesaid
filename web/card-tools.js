@@ -1,5 +1,7 @@
 import { icon } from './icons.js';
 
+const appName = '누군가의 문장 - 명언, 투두 위젯';
+
 const themes = [
   {id:'paper',label:'종이',color:'#f4f6f8',ink:'#18232c'},
   {id:'sage',label:'연녹색',color:'#dce5d9',ink:'#26362b'},
@@ -76,7 +78,7 @@ async function renderCard(quote,theme) {
   const mark = await loadImage('/assets/mark.svg');
   context.drawImage(mark,512,1204,56,56);
   context.font = '600 30px '+family;
-  context.fillText('누군가의 문장',540,1285);
+  context.fillText(appName,540,1285,920);
   return new Promise((resolve,reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('Image export failed')),'image/jpeg',.9));
 }
 async function saveTimelineImage(theme, date, key, entries, briefing) {
@@ -328,7 +330,7 @@ export function initCardTools(currentQuote) {
     try {
       const [blob, shareInfo] = await Promise.all([renderCard(quote,theme),
         fetch('/api/share-info').then(response => response.json()).catch(() => ({}))]);
-      const shareText = '누군가의 문장\n' + (shareInfo.download || 'https://someonesaid.ildango.chatgpt.site');
+      const shareText = appName + '\n' + (shareInfo.download || 'https://someonesaid.ildango.chatgpt.site');
       if (!dialog.open || request !== presentation) return;
       const file = new File([blob],'누군가의 문장.jpg',{type:'image/jpeg'});
       const url = URL.createObjectURL(blob);
