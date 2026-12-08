@@ -193,7 +193,7 @@ function navigate(next, focus = true) {
   const titles = {today:'오늘의 문장', morning:'좋은 아침', saved:'문장 보관함', widget:'위젯 추가 방법', profile:'내 정보', 'morning-settings':'기상·알림 설정', write:'누군가의 문장', 'my-quotes':'내가 올린 문장', 'my-comments':'내가 쓴 댓글'};
   for (const id of Object.keys(titles)) $('#' + id).hidden = id !== next;
   const nav = $('.reader-links');
-  nav.hidden = next !== 'today' && next !== 'morning';
+  nav.hidden = !['today','morning','profile'].includes(next);
   for (const btn of nav.querySelectorAll('[data-page]')) {
     if (btn.dataset.page === next) btn.setAttribute('aria-current','page');
     else btn.removeAttribute('aria-current');
