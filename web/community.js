@@ -1,4 +1,3 @@
-import { animateTabPanel } from './tab-motion.js?v=2';
 import { icon } from './icons.js';
 
 const categories = fetch('/submission-rules.json').then(response => response.json()).then(rules => rules.categories).catch(() => ['명언']);
@@ -251,7 +250,6 @@ export function initCommunity({ navigate, shareQuote, isSaved, toggleSaved, toas
   let boardPeriod = 'week';
   const boardOrders = { week: 'latest', month: 'popular', all: 'popular' };
   let displayedPeriod;
-  let boardMotion;
   function setBoardFilter(event) {
     const option = event.target.closest('button');
     if (!option || option.getAttribute('aria-pressed') === 'true') return;
@@ -466,18 +464,12 @@ export function initCommunity({ navigate, shareQuote, isSaved, toggleSaved, toas
         label.textContent = option.dataset.label ??= label.textContent;
         if (Number.isInteger(count)) label.textContent += ' (' + count.toLocaleString('ko-KR') + ')';
       }
-      const periods = [...document.querySelectorAll('#board-period button')].map(option => option.dataset.period);
-      const direction = displayedPeriod ? Math.sign(periods.indexOf(period) - periods.indexOf(displayedPeriod)) : 0;
       const cards = document.createDocumentFragment();
       if (!data.quotes.length) cards.append(element('p','dialog-hint','표시할 문장이 없어요.'));
       for (const quote of data.quotes) cards.append(quoteCard(quote,'weekly'));
-      boardMotion?.cancel();
       list.replaceChildren(cards);
+      if (displayedPeriod !== undefined && displayedPeriod !== period) panel.scrollTop = 0;
       displayedPeriod = period;
-      if (direction) {
-        panel.scrollTop = 0;
-        boardMotion = animateTabPanel(list, direction, { fade: false });
-      }
     } catch (reason) {
       if (active()) list.replaceChildren(element('p','dialog-error',reason.message),button('다시 시도','dialog-secondary',() => loadBoardQuotes()));
     }
