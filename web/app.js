@@ -179,13 +179,18 @@ function saveIDs(ids, syncWidget = true) {
   catch { $('#page-status').textContent = '이 기기에 저장할 수 없어요. 브라우저 저장 공간을 확인해 주세요.'; return false; }
 }
 const screens = ['today','morning','saved','widget','profile','write','my-quotes','my-comments','morning-settings'];
+const primaryScreens = new Set(['today','morning','profile']);
 function currentScreen() {
   const key = location.hash.slice(1);
   return screens.includes(key) ? key : 'today';
 }
 function go(next) {
   const hash = next === 'today' ? '' : '#' + next;
-  if (location.hash !== hash) history.pushState({ readerPrevious: page },'',location.pathname + location.search + hash);
+  if (location.hash !== hash) {
+    const url = location.pathname + location.search + hash;
+    if (primaryScreens.has(page) && primaryScreens.has(next)) history.replaceState(history.state,'',url);
+    else history.pushState({ readerPrevious: page },'',url);
+  }
   navigate(next);
 }
 function navigate(next, focus = true) {
@@ -193,7 +198,7 @@ function navigate(next, focus = true) {
   const titles = {today:'오늘의 문장', morning:'좋은 아침', saved:'문장 보관함', widget:'위젯 추가 방법', profile:'내 정보', 'morning-settings':'기상·알림 설정', write:'누군가의 문장', 'my-quotes':'내가 올린 문장', 'my-comments':'내가 쓴 댓글'};
   for (const id of Object.keys(titles)) $('#' + id).hidden = id !== next;
   const nav = $('.reader-links');
-  nav.hidden = !['today','morning','profile'].includes(next);
+  nav.hidden = !primaryScreens.has(next);
   for (const btn of nav.querySelectorAll('[data-page]')) {
     if (btn.dataset.page === next) btn.setAttribute('aria-current','page');
     else btn.removeAttribute('aria-current');
@@ -316,7 +321,7 @@ document.addEventListener('touchend', (event) => {
     return;
   }
   if (start.modal) return;
-  if (dx >= 75 && page !== 'today') {
+  if (dx >= 75 && !primaryScreens.has(page)) {
     if (history.state?.readerPrevious) {
       history.back();
     } else {
