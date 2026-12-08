@@ -114,12 +114,6 @@
   -webkit-backdrop-filter: blur(12px) saturate(130%);
   backdrop-filter: blur(12px) saturate(130%);
 }
-.reader-app #write #weekly-composer {
-  background: var(--glass-shade);
-  -webkit-backdrop-filter: blur(14px);
-  backdrop-filter: blur(14px);
-}
-.reader-app #write #weekly-composer::before {pointer-events:none}
 html:is([data-keyboard-open],[data-native-keyboard-open]) #morning:has(.morning-todo-form:focus-within) :is(.morning-welcome,.morning-goal) {display:none}
 html:is([data-keyboard-open],[data-native-keyboard-open]) #main[data-screen="morning"]:has(.morning-todo-form:focus-within) {
   height: min(var(--visual-composer-height,100dvh),var(--native-composer-height,100dvh));
@@ -399,7 +393,10 @@ html:is([data-keyboard-open],[data-native-keyboard-open]) #main[data-screen="mor
   display: grid;
   grid-template-rows: auto minmax(0,1fr);
   min-height: 0;
-  background: var(--tab-panel-surface);
+  background: linear-gradient(
+    var(--tab-panel-surface) calc(100% - var(--list-fade-end)),
+    transparent
+  );
 }
 .reader-app #main[data-screen="write"]::after {
   height: calc(var(--reader-safe-top) + 12rem);
@@ -407,10 +404,30 @@ html:is([data-keyboard-open],[data-native-keyboard-open]) #main[data-screen="mor
 }
 
 
-/* The composer is the only bounded element in its dock. */
-.reader-app #write #weekly-composer,
+/* Fade both docks into the themed background, with no hard edge at the list. */
+.reader-app :is(#write,#community-dialog.quote-discussion) {
+  --composer-glass-shade: color-mix(in srgb,var(--card-color,var(--paper)) 80%,transparent);
+  --composer-dock-fade: linear-gradient(to top,var(--composer-glass-shade),transparent);
+}
+.reader-app #write .weekly-composer-dock {
+  position: relative;
+  isolation: isolate;
+}
+.reader-app #write .weekly-composer-dock::before {
+  content: "";
+  position: absolute;
+  inset: calc(-1 * var(--list-fade-end)) 0 0;
+  z-index: -1;
+  pointer-events: none;
+  background: var(--composer-dock-fade);
+}
+.reader-app #write #weekly-composer {
+  background: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
 .reader-app #community-dialog.quote-discussion #dialog-content > .dialog-view:has(.discussion-scroll) {
-  background: linear-gradient(to top,var(--glass-shade),transparent) bottom / 100% 7rem no-repeat;
+  background: var(--composer-dock-fade) bottom / 100% 7rem no-repeat;
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
@@ -457,6 +474,7 @@ html:is([data-keyboard-open],[data-native-keyboard-open]) #community-dialog.quot
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
+html:is([data-keyboard-open],[data-native-keyboard-open]) .reader-app #write .weekly-composer-dock::before,
 html:is([data-keyboard-open],[data-native-keyboard-open]) .reader-app #community-dialog.quote-discussion #dialog-content > .dialog-view:has(.discussion-scroll) {
   background: transparent;
 }
@@ -782,10 +800,12 @@ html:is([data-keyboard-open],[data-native-keyboard-open]) .reader-app #community
   position:static;
 }
 /* Fade the scrolling content while keeping the panel surface and controls intact. */
+.reader-app :is(#write,#community-dialog.quote-discussion) {
+  --list-fade-end: 24px;
+}
 .reader-app :is(#write .weekly-board,#community-dialog.quote-discussion .discussion-scroll),
 #morning .morning-workspace {
   --list-fade-start: 16px;
-  --list-fade-end: 24px;
   --list-fade-mask: linear-gradient(
     transparent, #000 var(--list-fade-start), #000 calc(100% - var(--list-fade-end)), transparent
   );
