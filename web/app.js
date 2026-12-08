@@ -1,4 +1,4 @@
-import { initCardTools } from './card-tools.js?v=morning-details-1';
+import { initCardTools } from './card-tools.js?v=store-name-1';
 import { icon } from './icons.js?v=inline-tools-1';
 import { initCommunity } from './community.js?v=static-period-content-1';
 import { initMorning } from './morning.js?v=system-time-picker-1';
@@ -83,38 +83,42 @@ function selectQuote(i, scroll = false) {
   paintQuote();
   if (scroll) { $('#quote').tabIndex = -1; $('#quote').focus({ preventScroll: true }); $('.hero').scrollIntoView({block:'nearest'}); }
 }
-async function json(path) {
-  const response = await fetch(path);
+async function json(path, options) {
+  const response = await fetch(path, options);
   if (!response.ok) throw Object.assign(new Error('불러올 수 없어요.'), {status:response.status});
   return response.json();
 }
 async function loadDaily() {
   const version = ++requestSerial;
   const key = dayKey();
+  const path = '/api/daily?date=' + key;
+  const fetchDaily = () => {
+    const request = new AbortController();
+    const timeout = setTimeout(() => request.abort(),4000);
+    return json(path, { signal: request.signal }).finally(() => clearTimeout(timeout));
+  };
   try {
-    let entries;
+    let result;
     try {
-      entries = (await json('/api/daily?date=' + key)).quotes;
-    } catch {
-      const seeds = await json('/seeds.json');
-      const ordinal = Math.floor(Date.parse(key + 'T00:00:00Z') / 86400000);
-      entries = seeds.slice(0,3).map((_, offset) => seeds[(ordinal + offset) % seeds.length]);
+      result = await fetchDaily();
+    } catch (error) {
+      if (version !== requestSerial) return;
+      if (error.status && error.status < 500 && error.status !== 429) throw error;
+      result = await fetchDaily();
     }
     if (version !== requestSerial) return;
     const prior = loadedDate === key && quotes[index]?.id;
-    quotes = entries;
+    quotes = result.quotes;
     index = Math.max(0, quotes.findIndex((q) => q.id === prior));
     loadedDate = key;
+    $('#reader-connection-error').hidden = true;
     $('#page-status').textContent = '';
     paintQuote();
     finishSplash();
   } catch {
-    if (version !== requestSerial) return;
+    if (version !== requestSerial || loadedDate) return;
     finishSplash();
-    $('#page-status').textContent = '오늘의 문장을 불러올 수 없어요. ';
-    const retry = make('button', 'dialog-link', '다시 시도');
-    retry.onclick = loadDaily;
-    $('#page-status').append(retry);
+    $('#reader-connection-error').hidden = false;
   }
 }
 async function paintSaved() {
@@ -210,7 +214,7 @@ function navigate(next, focus = true) {
   back.dataset.page = fromAccount ? 'profile' : 'today';
   back.setAttribute('aria-label',fromAccount ? '내 정보로 돌아가기' : '홈으로');
   $('#page-title').textContent = titles[next];
-  document.title = next === 'write' ? titles[next] : titles[next] + ' · 누군가의 문장';
+  document.title = next === 'write' ? '누군가의 문장 - 명언, 투두 위젯' : titles[next] + ' · 누군가의 문장 - 명언, 투두 위젯';
   if (focus) { $('#main').focus({preventScroll:true}); $('#main').scrollTop = 0; if (next === 'saved') $('#saved-scroll').scrollTop = 0; }
   if (page === 'morning') morning.open();
   if (page === 'saved') paintSaved();
@@ -218,8 +222,8 @@ function navigate(next, focus = true) {
   if (page === 'my-quotes' || page === 'my-comments') community.loadActivity(page);
 }
 const steps = {
-  ios: ['잠금 화면을 길게 누르고 ‘사용자화’를 선택하세요.', '잠금 화면의 시계 아래 ‘위젯 추가’를 누르세요.', '누군가의 문장을 선택해 직사각형 위젯을 추가하고 ‘완료’를 누르세요.', '홈 화면에서는 위젯 검색에서 ‘좋은 아침’을 선택하면 목표와 할 일을 볼 수 있어요. 큰 크기에는 아침 브리핑도 표시돼요.', '잠금 화면에서는 나의 목표, 오늘 할 일, 오늘 기상 시간 위젯도 선택할 수 있어요.'],
-  android: ['홈 화면 빈 곳을 길게 누르고 ‘위젯’을 선택하세요.', '누군가의 문장 위젯을 길게 눌러 원하는 곳에 놓으세요.', '‘좋은 아침’ 위젯을 추가한 뒤 크기를 키우면 아침 브리핑도 표시돼요.'],
+  ios: ['잠금 화면을 길게 누르고 ‘사용자화’를 선택하세요.', '잠금 화면의 시계 아래 ‘위젯 추가’를 누르세요.', '‘누군가의 문장’ 직사각형 위젯을 추가하고 ‘완료’를 누르세요.', '홈 화면에서는 위젯 검색에서 ‘좋은 아침’을 선택하면 목표와 할 일을 볼 수 있어요. 큰 크기에는 아침 브리핑도 표시돼요.', '잠금 화면에서는 나의 목표, 오늘 할 일, 오늘 기상 시간 위젯도 선택할 수 있어요.'],
+  android: ['홈 화면 빈 곳을 길게 누르고 ‘위젯’을 선택하세요.', '‘누군가의 문장’ 위젯을 길게 눌러 원하는 곳에 놓으세요.', '‘좋은 아침’ 위젯을 추가한 뒤 크기를 키우면 아침 브리핑도 표시돼요.'],
 };
 function platform(name) {
   const android = name === 'android';
@@ -234,6 +238,10 @@ function platform(name) {
 }
 for (const btn of document.querySelectorAll('[data-page]')) btn.onclick = () => go(btn.dataset.page);
 for (const btn of document.querySelectorAll('[data-platform]')) btn.onclick = () => platform(btn.dataset.platform);
+$('#reader-reload').onclick = () => location.reload();
+window.addEventListener('online', () => {
+  if (!$('#reader-connection-error').hidden) loadDaily();
+});
 $('#widget-guide').onclick = () => go('widget');
 $('#prev').onclick = () => selectQuote(index - 1);
 $('#next').onclick = () => selectQuote(index + 1);
@@ -385,9 +393,13 @@ window.addEventListener('haru:open-morning', () => {
   go('morning');
 });
 window.addEventListener('popstate', () => navigate(currentScreen()));
-loadDaily();
+const dailyReady = loadDaily();
 const match = location.pathname.match(/^\/q\/([\w-]+)\/?$/);
 if (match && new URLSearchParams(location.search).get('scrap') === '1') {
   if (window.haruSaveFromWidget(match[1])) showToast('보관함에 담았어요.');
   history.replaceState(null,'','/');
-} else if (match) splashReady.then(() => community.openDetail(match[1]));
+} else if (match) {
+  Promise.all([splashReady, dailyReady]).then(() => {
+    if ($('#reader-connection-error').hidden) community.openDetail(match[1]);
+  });
+}

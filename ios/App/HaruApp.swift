@@ -66,6 +66,7 @@ struct HomeView: View {
     @State private var showSettings = false
     @State private var webFailed = false
     @State private var webLoaded = false
+    @State private var didRetryConnection = false
     @State private var launchElapsed = false
 
     private var address: String { addressOverride ?? DailyQuotes.defaultServer?.absoluteString ?? "" }
@@ -90,17 +91,23 @@ struct HomeView: View {
                         origin: server, page: page, reload: reload,
                         foregroundAt: foregroundAt, morningRoute: morningRoute
                     ) { failed in
-                        webFailed = failed
-                        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.3)) { webLoaded = !failed }
+                        if failed && !didRetryConnection {
+                            didRetryConnection = true
+                            reloadWeb()
+                        } else {
+                            webFailed = failed
+                            if !failed { didRetryConnection = false }
+                            withAnimation(reduceMotion ? nil : .easeOut(duration: 0.3)) { webLoaded = !failed }
+                        }
                     }
                     .ignoresSafeArea(.container, edges: [.top, .bottom])
                     .ignoresSafeArea(.keyboard, edges: .bottom)
                     .id(server)
-                    .accessibilityHidden(webFailed)
-                    .opacity(webFailed ? 0 : 1)
+                    .accessibilityHidden(!webLoaded)
+                    .opacity(webLoaded ? 1 : 0)
                     .overlay {
                         if webFailed && launchElapsed {
-                            offlineView(connectionFailed: true)
+                            connectionView
                         } else if !launchElapsed || !webLoaded {
                             GeometryReader { geometry in
                                 Image("SeaSplash")
@@ -114,7 +121,7 @@ struct HomeView: View {
                                                 .resizable()
                                                 .frame(width: 76, height: 76)
                                                 .clipShape(RoundedRectangle(cornerRadius: 18))
-                                            Text("누군가의 문장, 나를 위한 확언 위젯")
+                                            Text("누군가의 문장 - 명언, 투두 위젯")
                                                 .font(.subheadline.weight(.semibold))
                                                 .multilineTextAlignment(.center)
                                                 .foregroundStyle(.white)
@@ -124,7 +131,7 @@ struct HomeView: View {
                                     }
                             }
                             .ignoresSafeArea()
-                            .accessibilityLabel("누군가의 문장 시작 중")
+                            .accessibilityLabel("누군가의 문장 - 명언, 투두 위젯 시작 중")
                             .transition(.opacity)
                         }
                     }
@@ -139,8 +146,7 @@ struct HomeView: View {
                     addressOverride = newAddress
                     selectedID = nil
                     openMorning = false
-                    webFailed = false
-                    reload = UUID()
+                    retryConnection()
                 }
             }
 
@@ -163,8 +169,7 @@ struct HomeView: View {
             showSettings = false
             selectedID = id
             openMorning = false
-            webFailed = false
-            reload = UUID()
+            retryConnection()
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .background { enteringForeground = true }
@@ -172,6 +177,7 @@ struct HomeView: View {
                 if enteringForeground {
                     foregroundAt = Date()
                     enteringForeground = false
+                    if webFailed { retryConnection() }
                 }
                 clockRevision += 1
             }
@@ -197,12 +203,39 @@ struct HomeView: View {
         } else {
             selectedID = nil
             openMorning = true
-            webFailed = false
-            reload = UUID()
+            retryConnection()
         }
     }
 
-    private func offlineView(connectionFailed: Bool = false) -> some View {
+    private func reloadWeb() {
+        webFailed = false
+        webLoaded = false
+        reload = UUID()
+    }
+
+    private func retryConnection() {
+        didRetryConnection = false
+        reloadWeb()
+    }
+
+    private var connectionView: some View {
+        VStack(spacing: 12) {
+            Text("앱에 연결할 수 없어요")
+                .font(.headline)
+                .accessibilityAddTraits(.isHeader)
+            Text("인터넷 연결을 확인한 뒤 다시 시도해 주세요.")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+            Button("새로고침", action: retryConnection)
+                .buttonStyle(.bordered)
+        }
+        .multilineTextAlignment(.center)
+        .padding(24)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color(uiColor: .systemBackground).ignoresSafeArea())
+    }
+
+    private func offlineView() -> some View {
         TodayView(
             date: date,
             quotes: daily,
@@ -210,16 +243,10 @@ struct HomeView: View {
                 daily.first { $0.id == id } ?? DailyQuotes.knownQuote(id: id, server: server)
             },
             missingQuote: selectedID != nil,
-            notice: connectionFailed ? "서버에 연결할 수 없어 저장된 문장을 보여 드려요." : "커뮤니티에 참여하려면 서버 주소를 설정해 주세요.",
-            actionLabel: connectionFailed ? "다시 연결" : "서버 주소 설정"
+            notice: "커뮤니티에 참여하려면 서버 주소를 설정해 주세요.",
+            actionLabel: "서버 주소 설정"
         ) {
-            if connectionFailed {
-                webFailed = false
-                reload = UUID()
-                clockRevision += 1
-            } else {
-                showSettings = true
-            }
+            showSettings = true
         }
     }
 
