@@ -249,7 +249,7 @@ export function initCommunity({ navigate, shareQuote, isSaved, toggleSaved, toas
   let boardVersion = 0;
   let boardListVersion = 0;
   let boardPeriod = 'week';
-  let boardOrder = 'latest';
+  const boardOrders = { week: 'latest', month: 'popular', all: 'popular' };
   let displayedPeriod;
   let boardMotion;
   function setBoardFilter(event) {
@@ -257,8 +257,11 @@ export function initCommunity({ navigate, shareQuote, isSaved, toggleSaved, toas
     if (!option || option.getAttribute('aria-pressed') === 'true') return;
     const options = [...option.parentElement.children];
     if (option.dataset.period) boardPeriod = option.dataset.period;
-    else boardOrder = option.dataset.order;
+    else boardOrders[boardPeriod] = option.dataset.order;
     for (const item of options) item.setAttribute('aria-pressed',String(item === option));
+    for (const item of document.querySelectorAll('#board-order button')) {
+      item.setAttribute('aria-pressed',String(item.dataset.order === boardOrders[boardPeriod]));
+    }
     loadBoardQuotes();
   }
   document.querySelector('#board-period').addEventListener('click',setBoardFilter);
@@ -455,7 +458,7 @@ export function initCommunity({ navigate, shareQuote, isSaved, toggleSaved, toas
     const period = boardPeriod;
     if (!list.firstElementChild) list.append(loadingCards('문장 목록 불러오는 중'));
     try {
-      const data = await request('/weekly?' + new URLSearchParams({period,sort:boardOrder}));
+      const data = await request('/weekly?' + new URLSearchParams({period,sort:boardOrders[period]}));
       if (!active()) return;
       for (const option of document.querySelectorAll('#board-period button')) {
         const count = data.counts?.[option.dataset.period];
