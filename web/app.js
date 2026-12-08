@@ -192,11 +192,14 @@ function navigate(next, focus = true) {
   page = next;
   const titles = {today:'오늘의 문장', morning:'좋은 아침', saved:'문장 보관함', widget:'위젯 추가 방법', profile:'내 정보', 'morning-settings':'기상·알림 설정', write:'누군가의 문장', 'my-quotes':'내가 올린 문장', 'my-comments':'내가 쓴 댓글'};
   for (const id of Object.keys(titles)) $('#' + id).hidden = id !== next;
-  for (const btn of document.querySelectorAll('[data-page]')) {
-    if (btn.closest('nav') && (btn.dataset.page === next || (next === 'widget' && btn.dataset.page === 'profile'))) btn.setAttribute('aria-current','page'); else btn.removeAttribute('aria-current');
+  const nav = $('.reader-links');
+  nav.hidden = next !== 'today' && next !== 'morning';
+  for (const btn of nav.querySelectorAll('[data-page]')) {
+    if (btn.dataset.page === next) btn.setAttribute('aria-current','page');
+    else btn.removeAttribute('aria-current');
   }
   $('#main').dataset.screen = next;
-  $('#screen-heading').hidden = next === 'today';
+  $('#screen-heading').hidden = !nav.hidden;
   const back = $('#screen-heading button');
   const fromAccount = ['saved','my-quotes','my-comments','widget','morning-settings'].includes(next);
   back.dataset.page = fromAccount ? 'profile' : 'today';

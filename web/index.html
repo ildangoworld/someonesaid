@@ -5,9 +5,9 @@
   <meta name="theme-color" content="#f8f8f3">
   <title>오늘의 문장 · 누군가의 문장</title>
   <link rel="icon" href="/assets/mark.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/style.css?v=library-glass-1">
-  <link rel="stylesheet" href="/morning.css?v=system-time-picker-1">
-  <script type="module" src="/app.js?v=static-period-content-1"></script>
+  <link rel="stylesheet" href="/style.css?v=shared-main-nav-1">
+  <link rel="stylesheet" href="/morning.css?v=shared-main-nav-1">
+  <script type="module" src="/app.js?v=shared-main-nav-1"></script>
 </head>
 <body class="reader-app">
   <a class="skip" href="#main">본문으로 이동</a>
@@ -28,11 +28,7 @@
             <button class="round" id="discuss" aria-label="댓글과 반응"><i data-icon="message"></i></button>
           </div>
           <div class="pager"><button id="prev" aria-label="이전 문장"><i data-icon="chevron-left"></i></button><span id="position" aria-live="polite"></span><button id="next" aria-label="다음 문장"><i data-icon="chevron-right"></i></button></div>
-          <nav class="reader-links" aria-label="다른 기능">
-            <button class="round" data-page="morning" aria-label="좋은 아침"><i data-icon="sunrise"></i></button>
-            <button class="round" data-page="write" aria-label="누군가의 문장"><i data-icon="feather"></i></button>
-            <button class="round" data-page="profile" aria-label="내 정보"><i data-icon="user"></i></button>
-          </nav>
+          <button class="reader-community-link" type="button" data-page="write"><i data-icon="book"></i>누군가의 문장</button>
         </div>
       </article>
     </section>
@@ -89,6 +85,11 @@
       </div>
       </div>
     </section>
+    <nav class="reader-links" aria-label="주요 메뉴">
+      <button class="round" type="button" data-page="today" aria-label="오늘의 문장" aria-current="page"><i data-icon="feather"></i></button>
+      <button class="round" type="button" data-page="morning" aria-label="좋은 아침"><i data-icon="sunrise"></i></button>
+      <button class="round" type="button" data-page="profile" aria-label="내 정보"><i data-icon="user"></i></button>
+    </nav>
     <p id="page-status" role="status"></p>
   </main>
   <p id="reader-toast" popover="manual" role="status"></p>

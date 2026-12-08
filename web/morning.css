@@ -37,10 +37,6 @@
   padding-block-end: 0;
   height: min(100dvh,var(--native-composer-height,var(--visual-composer-height,100dvh)));
 }
-.reader-app #main[data-screen="morning"] #screen-heading {
-  flex: none;
-  padding-inline: 1rem;
-}
 #morning,#morning .morning-shell {
   display: flex;
   flex-direction: column;
@@ -543,7 +539,7 @@ html:is([data-keyboard-open],[data-native-keyboard-open]) .reader-app #community
 .morning-todo-add {
   position: fixed;
   z-index: 3;
-  inset: auto 1rem max(1rem,var(--reader-safe-bottom)) auto;
+  inset: auto 1rem var(--reader-nav-space) auto;
   width: 52px;
   height: 52px;
   border: 1px solid var(--glass-edge);
@@ -556,7 +552,10 @@ html:is([data-keyboard-open],[data-native-keyboard-open]) .reader-app #community
 #morning .morning-workspace:has(#morning-tasks[hidden]) + .morning-todo-add {
   display: none;
 }
-#morning .morning-workspace {padding-block-end: max(5rem,var(--reader-safe-bottom))}
+#morning .morning-workspace {padding-block-end: calc(var(--reader-nav-space) + 4rem)}
+html:is([data-keyboard-open],[data-native-keyboard-open]) #morning .morning-workspace {
+  padding-block-end: var(--reader-safe-bottom);
+}
 #morning .morning-task > .morning-todo-form,
 #morning .morning-goal form {
   display: flex;

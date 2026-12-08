@@ -330,7 +330,6 @@ h1, h2, h3, strong, .brand { letter-spacing: -.035em; }
 }
 .immersive .reader-tools .save[aria-pressed="true"] svg { fill: currentColor; stroke: currentColor; }
 .immersive .pager { color: inherit; font-variant-numeric: tabular-nums; }
-.reader-links { padding-top: .25rem; }
 .reader-app #screen-heading { display: flex; flex-direction: row; align-items: center; justify-content: flex-start; gap: .75rem; }
 .reader-app #write { max-inline-size: 52rem; margin-inline: auto; }
 .reader-app #main[data-screen="today"] > #page-status:not(:empty) {
@@ -397,11 +396,34 @@ html:has(.reader-app), .reader-app {
 .reader-app .immersive #quote { touch-action: pan-y pinch-zoom; }
 .reader-app .immersive .hero-foot { gap: 0; }
 .reader-links {
-  margin-block-start: .25rem;
-  padding: .125rem .5rem;
+  position: fixed;
+  z-index: 2;
+  inset: auto auto var(--reader-nav-bottom) 50%;
+  translate: -50% 0;
+  height: var(--reader-nav-height);
+  align-items: center;
+  padding-inline: .5rem;
   border: 1px solid color-mix(in srgb,currentColor 42%,transparent);
   border-radius: 999px;
-  background: color-mix(in srgb,currentColor 10%,transparent);
+  color: var(--card-ink,var(--ink));
+  background: color-mix(in srgb,var(--card-color,var(--paper)) 72%,transparent);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+.reader-links button[aria-current="page"] {
+  background: color-mix(in srgb,currentColor 20%,transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb,currentColor 40%,transparent);
+}
+.reader-app #main[data-screen="today"]:has(#reader-splash:not([hidden])) .reader-links,
+html:is([data-keyboard-open],[data-native-keyboard-open]) .reader-app #main[data-screen="morning"] .reader-links {
+  display: none;
+}
+.reader-community-link {
+  display: inline-flex;
+  align-items: center;
+  gap: .4rem;
+  padding-inline: .65rem;
+  font-size: .85rem;
 }
 .reader-app .dialog-close { background: transparent; }
 .reader-app .quote-discussion .vote-button,
@@ -418,8 +440,11 @@ html:has(.reader-app), .reader-app {
 :root {
   --reader-safe-top: max(env(safe-area-inset-top), var(--native-safe-top, 0px));
   --reader-safe-bottom: max(env(safe-area-inset-bottom), var(--native-safe-bottom, 0px));
+  --reader-nav-bottom: max(.5rem,var(--reader-safe-bottom));
+  --reader-nav-height: 50px;
+  --reader-nav-space: calc(var(--reader-nav-bottom) + var(--reader-nav-height) + .5rem);
 }
-.reader-app .immersive { padding-block: max(.75rem,var(--reader-safe-top)) max(.5rem,var(--reader-safe-bottom)); }
+.reader-app .immersive { padding-block: max(.75rem,var(--reader-safe-top)) var(--reader-nav-space); }
 #community-dialog.quote-discussion { padding-block: var(--reader-safe-top) var(--reader-safe-bottom); }
 .reader-app .immersive #quote-author {
   margin-top: .75rem;
