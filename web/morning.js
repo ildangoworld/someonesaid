@@ -218,36 +218,30 @@ export function initMorning(container = document.querySelector('#morning'), toas
       </details>
       `;
   const settingsPage = document.querySelector('#morning-settings');
-  function timePicker(id, name, label) {
-    const options = length => Array.from({length}, (_, index) => `<option>${pad(index)}</option>`).join('');
+  const nativeTimePicker = window.webkit?.messageHandlers?.haruTimePicker;
+  function timePicker(id, name, description = '') {
+    const describedBy = description ? `aria-describedby="${description}"` : '';
     return `
-      <button id="${id}" type="button" class="morning-time" aria-haspopup="dialog">
-        ${icon('clock',20)}<span data-time-value></span>
-      </button>
-      <input type="hidden" name="${name}">
-      <dialog class="morning-time-dialog centered-account-dialog" aria-label="${label}">
-        <h2>${label}</h2>
-        <div class="morning-time-options">
-          <label>시 <select data-hour aria-label="시">${options(24)}</select></label>
-          <label>분 <select data-minute aria-label="분">${options(60)}</select></label>
-        </div>
-        <button class="dialog-link" type="button" data-time-close>완료</button>
-      </dialog>`;
+      <div class="morning-time">
+        ${icon('clock',20)}<span aria-hidden="true" data-time-value></span>
+        <input id="${id}" name="${name}" type="time" ${describedBy} required ${nativeTimePicker ? 'hidden' : ''}>
+        <button type="button" data-native-time aria-haspopup="dialog" ${describedBy} ${nativeTimePicker ? '' : 'hidden'}></button>
+      </div>`;
   }
   settingsPage.innerHTML = `
         <form class="morning-card morning-settings-form" data-morning-settings>
-          <label id="morning-wake-label">기상 기준 시각</label>
+          <label id="morning-wake-label" for="morning-wake">기상 기준 시각</label>
           <p class="morning-note" id="morning-wake-note">설정한 시각 이후 앱을 열면 기상 시간으로 기록돼요.</p>
           <div>
-            ${timePicker('morning-wake', 'wake', '기상 기준 시각')}
+            ${timePicker('morning-wake', 'wake', 'morning-wake-note')}
             <button class="dialog-link" type="button" data-reset-time>재설정</button>
           </div>
         </form>
         <form class="morning-card morning-settings-form" data-morning-notifications>
           <label class="morning-check"><input name="enabled" type="checkbox" role="switch"> 오늘 할 일 알림</label>
-          <label id="morning-reminder-time-label">알림 시각</label>
+          <label id="morning-reminder-time-label" for="morning-reminder-time">알림 시각</label>
           <div>
-            ${timePicker('morning-reminder-time', 'time', '알림 시각')}
+            ${timePicker('morning-reminder-time', 'time')}
             <button class="dialog-link" type="button" data-reset-time>재설정</button>
           </div>
           <p class="morning-note" role="status" data-morning-reminder-status></p>
@@ -264,36 +258,34 @@ export function initMorning(container = document.querySelector('#morning'), toas
   const timeInputs = [settingsForm.elements.wake, reminderTime];
   function paintTimes() {
     for (const input of timeInputs) {
-      const trigger = input.previousElementSibling;
-      trigger.querySelector('[data-time-value]').textContent = input.value;
-      trigger.setAttribute('aria-label', document.getElementById(trigger.id + '-label').textContent + ' ' + input.value);
+      const time = input.value || state[input === reminderTime ? 'reminderTime' : 'wake'];
+      input.previousElementSibling.textContent = time;
+      input.nextElementSibling.setAttribute('aria-label', input.labels[0].textContent + ' ' + time);
     }
   }
   for (const [input, key, fallback] of [
     [timeInputs[0], 'wake', defaultWake], [reminderTime, 'reminderTime', defaultReminder],
   ]) {
-    const trigger = input.previousElementSibling;
-    const picker = input.nextElementSibling;
-    const hour = picker.querySelector('[data-hour]');
-    const minute = picker.querySelector('[data-minute]');
     function saveTime(value) {
-      if (!timePattern.test(value) || state[key] === value) return;
-      input.value = state[key] = value;
+      input.value = timePattern.test(value) ? value : state[key];
       paintTimes();
+      if (state[key] === input.value) return;
+      state[key] = input.value;
       persist();
       if (key === 'wake') renderHistory();
       else updateReminderSettings();
     }
-    trigger.onclick = () => {
-      [hour.value,minute.value] = input.value.split(':');
-      picker.showModal();
-    };
-    picker.querySelector('[data-time-close]').onclick = () => picker.close();
-    picker.addEventListener('click', event => {
-      if (event.target === picker) picker.close();
+    input.addEventListener('input', paintTimes);
+    input.addEventListener('change', () => saveTime(input.value));
+    input.addEventListener('blur', () => saveTime(input.value));
+    input.nextElementSibling.onclick = () => nativeTimePicker?.postMessage({ id: input.id, time: input.value });
+    window.addEventListener('haru:time-picker', event => {
+      if (nativeTimePicker && event.detail?.id === input.id) saveTime(event.detail.time);
     });
-    picker.addEventListener('close', () => saveTime(hour.value + ':' + minute.value));
-    input.form.addEventListener('submit', event => event.preventDefault());
+    input.form.addEventListener('submit', event => {
+      event.preventDefault();
+      saveTime(input.value);
+    });
     input.form.querySelector('[data-reset-time]').onclick = () => saveTime(fallback);
   }
   find('settings-link').onclick = () => navigate('morning-settings');

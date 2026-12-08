@@ -25,6 +25,7 @@ struct CommunityWebView: UIViewRepresentable {
         configuration.userContentController.add(context.coordinator, name: "haruMorningReminder")
         configuration.userContentController.add(context.coordinator, name: "haruMorningBackup")
         configuration.userContentController.add(context.coordinator, name: "haruMorningWidget")
+        configuration.userContentController.add(context.coordinator, name: "haruTimePicker")
         configuration.ignoresViewportScaleLimits = false
         configuration.userContentController.addUserScript(WKUserScript(
             source: "window.haruLaunchStarted = \(Int(Date().timeIntervalSince1970 * 1000));",
@@ -76,6 +77,7 @@ struct CommunityWebView: UIViewRepresentable {
         browser.configuration.userContentController.removeScriptMessageHandler(forName: "haruMorningReminder")
         browser.configuration.userContentController.removeScriptMessageHandler(forName: "haruMorningBackup")
         browser.configuration.userContentController.removeScriptMessageHandler(forName: "haruMorningWidget")
+        browser.configuration.userContentController.removeScriptMessageHandler(forName: "haruTimePicker")
     }
 
     @MainActor
@@ -173,6 +175,26 @@ struct CommunityWebView: UIViewRepresentable {
             guard message.frameInfo.isMainFrame,
                   let sender = message.frameInfo.request.url,
                   ServerAddress.contains(sender, origin: origin) else { return }
+            if message.name == "haruTimePicker" {
+                guard let selection = message.body as? [String: String],
+                      let id = selection["id"], ["morning-wake", "morning-reminder-time"].contains(id),
+                      let time = selection["time"], time.range(of: #"^(?:[01][0-9]|2[0-3]):[0-5][0-9]$"#, options: .regularExpression) != nil,
+                      let browser = message.webView,
+                      let presenter = browser.window?.rootViewController,
+                      presenter.presentedViewController == nil else { return }
+                let digits = time.split(separator: ":").compactMap { Int($0) }
+                guard digits.count == 2 else { return }
+                let picker = HaruTimePicker(hour: digits[0], minute: digits[1]) { [weak self, weak browser] value in
+                    guard let self, let browser, let url = browser.url,
+                          ServerAddress.contains(url, origin: self.origin) else { return }
+                    browser.evaluateJavaScript(
+                        "window.dispatchEvent(new CustomEvent('haru:time-picker',{detail:{id:'\(id)',time:'\(value)'}}))",
+                        completionHandler: nil
+                    )
+                }
+                presenter.present(picker, animated: true)
+                return
+            }
             if message.name == "haruMorningWidget" {
                 guard let payload = message.body as? String,
                       let data = payload.data(using: .utf8),
@@ -427,6 +449,65 @@ private final class MorningReminder {
                 if !Task.isCancelled { report("error") }
             }
         }
+    }
+}
+
+@MainActor
+private final class HaruTimePicker: UIViewController, UIAdaptivePresentationControllerDelegate {
+    private let picker = UIDatePicker()
+    private var onSelection: ((String) -> Void)?
+
+    init(hour: Int, minute: Int, onSelection: @escaping (String) -> Void) {
+        self.onSelection = onSelection
+        super.init(nibName: nil, bundle: nil)
+        modalPresentationStyle = .pageSheet
+        picker.datePickerMode = .time
+        picker.preferredDatePickerStyle = .wheels
+        picker.date = Calendar.current.date(bySettingHour: hour, minute: minute, second: 0, of: Date()) ?? Date()
+        if let sheet = sheetPresentationController {
+            sheet.detents = [.custom { _ in 270 }]
+            sheet.prefersGrabberVisible = true
+        }
+        presentationController?.delegate = self
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) is unavailable") }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        view.backgroundColor = .systemBackground
+        let toolbar = UIToolbar()
+        toolbar.setItems([
+            UIBarButtonItem(systemItem: .flexibleSpace),
+            UIBarButtonItem(title: "완료", style: .done, target: self, action: #selector(done))
+        ], animated: false)
+        let stack = UIStackView(arrangedSubviews: [toolbar, picker])
+        stack.axis = .vertical
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(stack)
+        NSLayoutConstraint.activate([
+            stack.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
+            stack.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
+            stack.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor),
+            toolbar.heightAnchor.constraint(equalToConstant: 44)
+        ])
+    }
+
+    @objc private func done() {
+        saveSelection()
+        dismiss(animated: true)
+    }
+
+    func presentationControllerDidDismiss(_ presentationController: UIPresentationController) {
+        saveSelection()
+    }
+
+    private func saveSelection() {
+        let time = Calendar.current.dateComponents([.hour,.minute], from: picker.date)
+        guard let hour = time.hour, let minute = time.minute else { return }
+        onSelection?(String(format: "%02d:%02d", hour, minute))
+        onSelection = nil
     }
 }
 
