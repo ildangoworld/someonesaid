@@ -657,27 +657,23 @@ html:is([data-keyboard-open],[data-native-keyboard-open]) .reader-app #community
   background: color-mix(in srgb,var(--ink) 6%,var(--surface));
 }
 #morning-settings .morning-time:focus-within { outline: 1px solid currentColor; }
-#morning-settings .morning-time-dialog {
-  padding: 1.25rem;
-  max-width: min(calc(100% - 2rem),20rem);
-  text-align: center;
+#morning-settings .morning-time :is(input[type="time"],[data-native-time]) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
 }
-.morning-time-options {
-  display: flex;
-  justify-content: center;
-  gap: 1rem;
-  margin-block: 1rem .5rem;
+#morning-settings .morning-time input[type="time"]::-webkit-calendar-picker-indicator {
+  position: absolute;
+  inset: 0;
+  width: auto;
+  height: auto;
+  padding: 0;
 }
-.morning-time-options select {
-  min-height: 44px;
-  margin-inline-start: .25rem;
-  padding-inline: .4rem;
-  border: 1px solid var(--line);
-  border-radius: .5rem;
-  color: var(--ink);
-  background: var(--surface);
-  font-size: 1rem;
-}
+#morning-settings .morning-time input[type="time"]::-webkit-clear-button { display: none; }
 .reader-app #main:is([data-screen="saved"],[data-screen="my-quotes"],[data-screen="my-comments"]) {
   padding-inline: 0;
 }
