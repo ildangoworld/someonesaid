@@ -5,8 +5,13 @@
   <meta name="theme-color" content="#f8f8f3">
   <title>오늘의 문장 · 누군가의 문장 - 명언, 투두 위젯</title>
   <link rel="icon" href="/assets/mark.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/style.css?v=launch-policy-1">
-  <link rel="stylesheet" href="/morning.css?v=shared-main-nav-1">
+  <script>
+    if (window.webkit?.messageHandlers?.haruBookmark || /HaruAndroid\b/.test(navigator.userAgent)) {
+      document.documentElement.setAttribute('data-haru-native', '');
+    }
+  </script>
+  <link rel="stylesheet" href="/style.css?v=mobile-width-1">
+  <link rel="stylesheet" href="/morning.css?v=mobile-width-1">
   <script type="module" src="/app.js?v=launch-policy-1"></script>
 </head>
 <body class="reader-app">
