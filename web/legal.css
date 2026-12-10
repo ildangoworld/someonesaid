@@ -1,15 +1,16 @@
 :root {
   color-scheme: light dark;
   font: 16px/1.65 system-ui, sans-serif;
-  --paper: #fff;
+  --legal-gutter: 18px;
+  --paper: #f4f6f8;
   --surface: #f3f6f6;
-  --ink: #19282b;
+  --ink: #18232c;
   --muted: #4c6265;
   --accent: #17615b;
   --line: #c6d1d1;
 }
 @media (prefers-color-scheme: dark) {
-  :root { --paper: #121b1d; --surface: #172527; --ink: #edf5f5; --muted: #becdcd; --accent: #9ce0d6; --line: #4e6565; }
+  :root { --paper: #11171d; --surface: #172527; --ink: #f0f5f9; --muted: #becdcd; --accent: #9ce0d6; --line: #4e6565; }
 }
 body { margin: 0; color: var(--ink); background: var(--paper); }
 main, footer {
@@ -23,24 +24,16 @@ main, footer {
   z-index: 1;
   top: 0;
   box-sizing: border-box;
-  display: flex;
-  align-items: center;
-  gap: .35rem;
-  min-height: 3.5rem;
-  padding: env(safe-area-inset-top) max(1rem, calc((100% - 43.5rem) / 2)) 0;
+  padding: max(1.25rem, env(safe-area-inset-top))
+    max(var(--legal-gutter), calc((100% - 46rem) / 2 + var(--legal-gutter))) 1rem;
   background: var(--paper);
-  border-bottom: 1px solid var(--line);
 }
-.legal-header h1 { margin: 0; font-size: 1.05rem; }
-.legal-header button {
-  flex: 0 0 44px;
-  padding: 0;
-  background: none;
-  border: 0;
-  font-size: 1.35rem;
+html[data-legal-embedded] .legal-header { padding-block-start: 0; }
+@media (max-width: 420px) {
+  :root { --legal-gutter: 14px; }
 }
-html { scroll-padding-top: 4rem; }
-main { padding-block: 1.75rem 2.5rem; }
+html { scroll-padding-top: 5rem; }
+main { padding-block: .25rem 2.5rem; }
 footer { padding-bottom: max(1.5rem, env(safe-area-inset-bottom)); }
 a { color: var(--accent); text-underline-offset: .18em; overflow-wrap: anywhere; }
 h1, h2 { line-height: 1.35; }
