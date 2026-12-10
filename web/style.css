@@ -1369,6 +1369,7 @@ html:is([data-keyboard-open],[data-native-keyboard-open]) .reader-app :is(.threa
 .reader-app .centered-account-dialog .dialog-close { background: none; }
 .reader-app .centered-account-dialog .dialog-field input { background: transparent; border-color: var(--line); }
 .centered-account-dialog .dialog-actions { justify-content: flex-end; gap: .35rem; }
+.centered-account-dialog .login-create-account { margin-inline-end: auto; }
 .reader-app .centered-account-dialog :is(.dialog-primary,.dialog-secondary,.dialog-link) {
   justify-self: end;
   width: auto;
