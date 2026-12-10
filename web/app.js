@@ -1,6 +1,6 @@
 import { initCardTools } from './card-tools.js?v=policy-onboarding-1';
 import { icon } from './icons.js?v=inline-tools-1';
-import { initCommunity } from './community.js?v=policy-onboarding-1';
+import { initCommunity } from './community.js?v=login-actions-1';
 import { initMorning } from './morning.js?v=system-time-picker-1';
 
 const $ = (selector) => document.querySelector(selector);

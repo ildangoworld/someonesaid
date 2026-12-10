@@ -245,10 +245,16 @@ export function initCommunity({ navigate, shareQuote, isSaved, toggleSaved, toas
       }
     });
     const actions = element('div', 'dialog-actions');
-    actions.append(submit, button(signup ? '이미 계정이 있어요' : '새 계정 만들기', 'dialog-secondary', () => {
+    const switchMode = button(signup ? '이미 계정이 있어요' : '새 계정 만들기', 'dialog-secondary', () => {
       openAuth({ after, back, host, signup: !signup, name: username.value || undefined });
-    }));
-    if (back) actions.append(button('돌아가기', 'dialog-link', back, 'arrow-left'));
+    });
+    if (signup) {
+      actions.append(submit, switchMode);
+    } else {
+      switchMode.classList.add('login-create-account');
+      actions.append(switchMode, submit);
+    }
+    if (back) actions.insertBefore(button('돌아가기', 'dialog-link', back, 'arrow-left'), signup ? null : submit);
     const passwordHint = signup ? element('span', 'dialog-hint', '6~128자로 입력해 주세요.') : null;
     form.append(field(signup ? '아이디 (영문·숫자)' : '아이디', username));
     if (nickname) form.append(field('닉네임',nickname));
