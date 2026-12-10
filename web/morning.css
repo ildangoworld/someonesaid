@@ -12,7 +12,7 @@
 .reader-app #main:is([data-screen="morning"],[data-screen="write"],[data-screen="saved"],[data-screen="my-quotes"],[data-screen="my-comments"])::before {
   content: "";
   position: fixed;
-  inset: 0;
+  inset: 0 var(--reader-gutter);
   z-index: -1;
   pointer-events: none;
   background: var(--card-photo,none) center / cover;
@@ -20,7 +20,7 @@
 .reader-app #main:is([data-screen="morning"],[data-screen="write"],[data-screen="saved"],[data-screen="my-quotes"],[data-screen="my-comments"])::after {
   content: "";
   position: fixed;
-  inset: 0 0 auto;
+  inset: 0 var(--reader-gutter) auto;
   height: calc(var(--reader-safe-top) + 5.5rem);
   z-index: -1;
   pointer-events: none;
@@ -539,7 +539,7 @@ html:is([data-keyboard-open],[data-native-keyboard-open]) .reader-app #community
 .morning-todo-add {
   position: fixed;
   z-index: 3;
-  inset: auto 1rem var(--reader-nav-space) auto;
+  inset: auto calc(var(--reader-gutter) + 1rem) var(--reader-nav-space) auto;
   width: 52px;
   height: 52px;
   border: 1px solid var(--glass-edge);
