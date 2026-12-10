@@ -1,10 +1,32 @@
-import { initCardTools } from './card-tools.js?v=store-name-1';
+import { initCardTools } from './card-tools.js?v=policy-onboarding-1';
 import { icon } from './icons.js?v=inline-tools-1';
-import { initCommunity } from './community.js?v=launch-policy-1';
+import { initCommunity } from './community.js?v=policy-onboarding-1';
 import { initMorning } from './morning.js?v=system-time-picker-1';
 
 const $ = (selector) => document.querySelector(selector);
 document.querySelectorAll('[data-icon]').forEach((node) => { node.innerHTML = icon(node.dataset.icon); });
+const legalDialog = $('#legal-dialog');
+
+document.addEventListener('click', (event) => {
+  const link = event.target.closest?.('a[href]');
+  if (!link || event.defaultPrevented || event.button !== 0 ||
+      event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  const url = new URL(link.href);
+  if (url.origin !== location.origin || !/^\/(privacy|terms|support|delete-account)\/?$/.test(url.pathname)) return;
+  event.preventDefault();
+  const frame = document.createElement('iframe');
+  frame.title = link.textContent.trim() || '서비스 안내';
+  frame.src = url.href;
+  legalDialog.replaceChildren(frame);
+  legalDialog.showModal();
+});
+window.addEventListener('message', (event) => {
+  if (event.origin === location.origin && event.source === legalDialog.querySelector('iframe')?.contentWindow &&
+      event.data === 'haru:close-legal') legalDialog.close();
+});
+legalDialog.addEventListener('close', () => {
+  if (!legalDialog.open) legalDialog.replaceChildren();
+});
 const splash = $('#reader-splash');
 const splashStarted = window.haruLaunchStarted || performance.timeOrigin;
 const splashReady = new Promise(resolve => setTimeout(resolve, Math.max(0, 1700 - (Date.now() - splashStarted))));

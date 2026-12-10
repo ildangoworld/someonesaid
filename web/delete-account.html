@@ -4,14 +4,17 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <title>계정 삭제 · 누군가의 문장</title>
-  <link rel="stylesheet" href="/legal.css">
+  <link rel="stylesheet" href="/legal.css?v=policy-back-1">
+  <script type="module" src="/legal.js"></script>
   <link rel="icon" href="/assets/mark.svg" type="image/svg+xml">
   <script type="module" src="/delete-account.js"></script>
 </head>
 <body>
-  <header><a href="/#profile"><img src="/assets/mark.svg" width="32" height="32" alt="">누군가의 문장</a></header>
-  <main>
+  <header class="legal-header">
+    <button type="button" id="legal-back" aria-label="이전 화면" hidden><span aria-hidden="true">←</span></button>
     <h1>계정 삭제</h1>
+  </header>
+  <main>
 
     <p>누군가의 문장에 가입할 때 사용한 아이디와 비밀번호로 계정을 삭제할 수 있어요.</p>
     <p>계정, 작성한 문장과 댓글, 반응, 신고, 차단 및 동의 기록이 서버에서 삭제되며 복구할 수 없어요. 이미 공유한 이미지와 직접 만든 백업은 저장한 위치에서 관리해 주세요.</p>

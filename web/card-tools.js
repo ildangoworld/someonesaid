@@ -330,7 +330,7 @@ export function initCardTools(currentQuote) {
     try {
       const [blob, shareInfo] = await Promise.all([renderCard(quote,theme),
         fetch('/api/share-info').then(response => response.json()).catch(() => ({}))]);
-      const shareText = appName + '\n' + (shareInfo.download || 'https://someonesaid.ildango.chatgpt.site');
+      const shareText = shareInfo.download ? appName + '\n' + shareInfo.download : appName;
       if (!dialog.open || request !== presentation) return;
       const file = new File([blob],'누군가의 문장.jpg',{type:'image/jpeg'});
       const url = URL.createObjectURL(blob);
@@ -384,8 +384,8 @@ export function initCardTools(currentQuote) {
           try { await navigator.share({files:[file],text:shareText}); }
           catch (error) { if (error.name !== 'AbortError') status.textContent = '공유하지 못했어요. 사진으로 저장을 이용해 주세요.'; }
         }));
-        else actions.append(iconAction('링크 복사','share',async () => {
-          try { await navigator.clipboard.writeText(shareText); status.textContent = '공유 링크를 복사했어요.'; }
+        else actions.append(iconAction(shareInfo.download ? '링크 복사' : '앱 이름 복사','share',async () => {
+          try { await navigator.clipboard.writeText(shareText); status.textContent = shareInfo.download ? '공유 링크를 복사했어요.' : '앱 이름을 복사했어요.'; }
           catch { status.textContent = shareText; }
         }));
         actions.append(save);

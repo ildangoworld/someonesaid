@@ -246,14 +246,14 @@ class Handler(BaseHTTPRequestHandler):
             raise APIError(400, '요청 내용을 확인해 주세요.')
         return body
 
-    def respond(self, status, body, content_type, cache='no-store'):
+    def respond(self, status, body, content_type, cache='no-store', frame_options='DENY'):
         self.send_response(status)
         self.send_header('Content-Type', content_type)
         self.send_header('Content-Length', str(len(body)))
         self.send_header('Cache-Control', cache)
         self.send_header('X-Content-Type-Options', 'nosniff')
         self.send_header('Referrer-Policy', 'same-origin')
-        self.send_header('X-Frame-Options', 'DENY')
+        self.send_header('X-Frame-Options', frame_options)
         if self.cookie:
             self.send_header('Set-Cookie', self.cookie)
         self.end_headers()
@@ -282,7 +282,8 @@ class Handler(BaseHTTPRequestHandler):
             raise APIError(404, '페이지를 찾을 수 없어요.')
         guessed = mimetypes.guess_type(file)[0] or 'application/octet-stream'
         content_type = f'{guessed}; charset=utf-8' if guessed.startswith('text/') else guessed
-        self.respond(200, file.read_bytes(), content_type, 'no-cache')
+        self.respond(200, file.read_bytes(), content_type, 'no-cache',
+                     'SAMEORIGIN' if path in {'/privacy.html','/terms.html','/support.html','/delete-account.html'} else 'DENY')
 
     def session(self, token='', age=0):
         secure = '; Secure' if self.server.secure_cookie else ''
@@ -385,7 +386,7 @@ class Handler(BaseHTTPRequestHandler):
                 if type(target) is not int or not 0 < target < 2**53:
                     raise APIError(400, '사용자를 확인해 주세요.')
                 db.execute('DELETE FROM user_blocks WHERE blocker_id=? AND blocked_id=?', (user['id'],target))
-                return {}
+                return {'user': self.public_user(db,user)}
             if path == '/api/quotes':
                 self.require_consent(db,user)
                 return self.submit_quote(db, user, body)
@@ -447,14 +448,14 @@ class Handler(BaseHTTPRequestHandler):
     def require_consent(cls, db, user):
         cls.require_user(user)
         if not cls.public_user(db,user)['communityConsent']:
-            raise APIError(403, '게시하기 전에 이용약관과 커뮤니티 운영정책에 동의해 주세요.')
+            raise APIError(403, '내 정보에서 커뮤니티 운영정책에 동의해 주세요.')
 
     @staticmethod
     def block(db, user, target):
         if target is None or target == user['id']:
             raise APIError(400, '차단할 수 없는 사용자예요.')
         db.execute('INSERT OR IGNORE INTO user_blocks VALUES(?,?)', (user['id'],target))
-        return {}
+        return {'user': Handler.public_user(db,user)}
 
     @classmethod
     def require_admin(cls, user):
@@ -466,8 +467,11 @@ class Handler(BaseHTTPRequestHandler):
     def public_user(db,user):
         if not user:
             return None
-        consent = db.execute('SELECT version FROM community_consents WHERE user_id=?', (user['id'],)).fetchone()
-        return {'communityConsent': bool(consent and consent['version'] == TERMS_VERSION), 'name': user['name'], 'loginId': user['login_id'] or user['name'], 'admin': bool(user['admin'])}
+        state = db.execute('''SELECT
+            EXISTS(SELECT 1 FROM community_consents WHERE user_id=?1 AND version=?2) AS consent,
+            EXISTS(SELECT 1 FROM user_blocks WHERE blocker_id=?1) AS blocks''',(user['id'],TERMS_VERSION)).fetchone()
+        return {'communityConsent': bool(state['consent']), 'hasBlocks': bool(state['blocks']),
+                'name': user['name'], 'loginId': user['login_id'] or user['name'], 'admin': bool(user['admin'])}
 
     def authenticate(self, db, path, body, token):
         signup = path == '/api/signup'
@@ -477,6 +481,8 @@ class Handler(BaseHTTPRequestHandler):
             if 'loginId' not in body or not re.fullmatch(r'[A-Za-z0-9]{1,24}', login_id):
                 raise APIError(400, '아이디는 영문 또는 숫자 1~24자로 입력해 주세요.')
             nickname = normalized(body.get('nickname'), 24, '닉네임을 1~24자로 입력해 주세요.', single_line=True)
+            if body.get('communityConsent') != TERMS_VERSION:
+                raise APIError(400, '이용약관 및 커뮤니티 운영정책에 동의해 주세요.')
             try:
                 inserted = db.execute('''INSERT INTO users(name,password,login_id) SELECT ?,?,?
                     WHERE NOT EXISTS(SELECT 1 FROM users WHERE login_id IS NULL AND name=? COLLATE NOCASE)''',
@@ -487,7 +493,10 @@ class Handler(BaseHTTPRequestHandler):
                 raise APIError(409, '이미 사용 중인 아이디 또는 닉네임이에요.') from None
         user = db.execute('SELECT * FROM users WHERE login_id=? OR (login_id IS NULL AND name=?) ORDER BY login_id IS NULL LIMIT 1',
                           (login_id,login_id)).fetchone()
-        if not signup:
+        if signup:
+            db.execute('INSERT INTO community_consents VALUES(?,?,?)',
+                       (user['id'],TERMS_VERSION,datetime.now(timezone.utc).isoformat()))
+        else:
             stored = user['password'] if user else '0' * 32 + ':' + '0' * 128
             if not password_matches(password, stored) or not user or user['suspended']:
                 raise APIError(401, '아이디 또는 비밀번호를 확인해 주세요.')

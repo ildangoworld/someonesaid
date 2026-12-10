@@ -72,16 +72,19 @@ class Community {
     await this.db.batch(seeds.map(q => this.statement('INSERT OR IGNORE INTO quotes(id,text,author,category) VALUES(?,?,?,?)',q.id,q.text,q.author,q.category)));
   }
   async account(user) {
-    const consent = user && await this.first('SELECT version FROM community_consents WHERE user_id=?',user.id);
-    return user ? {...publicUser(user),communityConsent:consent?.version === termsVersion} : null;
+    if (!user) return null;
+    const state = await this.first(`SELECT
+      EXISTS(SELECT 1 FROM community_consents WHERE user_id=?1 AND version=?2) AS consent,
+      EXISTS(SELECT 1 FROM user_blocks WHERE blocker_id=?1) AS blocks`,user.id,termsVersion);
+    return {...publicUser(user),communityConsent:!!state.consent,hasBlocks:!!state.blocks};
   }
   async requireConsent(user) {
-    if (!(await this.account(user)).communityConsent) fail(403,'게시하기 전에 이용약관과 커뮤니티 운영정책에 동의해 주세요.');
+    if (!(await this.account(user)).communityConsent) fail(403,'내 정보에서 커뮤니티 운영정책에 동의해 주세요.');
   }
   async block(user, target) {
     if (target == null || target === user.id) fail(400,'차단할 수 없는 사용자예요.');
     await this.run('INSERT OR IGNORE INTO user_blocks VALUES(?,?)',user.id,target);
-    return {};
+    return {user:await this.account(user)};
   }
   async weeklyBoard(user,period,sort) {
     const today = kst();
@@ -408,10 +411,16 @@ async function handle(request, env, url) {
       if (signup) {
         if (!/^[A-Za-z0-9]{1,24}$/.test(loginId) || typeof body.loginId !== 'string') fail(400,'아이디는 영문 또는 숫자 1~24자로 입력해 주세요.');
         const name = clean(body.nickname,24,'닉네임을 1~24자로 입력해 주세요.',true);
+        if (body.communityConsent !== termsVersion) fail(400,'이용약관 및 커뮤니티 운영정책에 동의해 주세요.');
         const salt = random();
-        const inserted = await db.run(`INSERT OR IGNORE INTO users(name,password,login_id)
-          SELECT ?,?,? WHERE NOT EXISTS (SELECT 1 FROM users WHERE login_id IS NULL AND name=? COLLATE NOCASE)`,
-          name,salt+':'+await passwordHash(password,salt),loginId,loginId);
+        const storedPassword = salt+':'+await passwordHash(password,salt);
+        const [inserted] = await db.db.batch([
+          db.statement(`INSERT OR IGNORE INTO users(name,password,login_id)
+            SELECT ?,?,? WHERE NOT EXISTS (SELECT 1 FROM users WHERE login_id IS NULL AND name=? COLLATE NOCASE)`,
+          name,storedPassword,loginId,loginId),
+          db.statement(`INSERT INTO community_consents SELECT id,?,? FROM users WHERE login_id=? AND password=?`,
+          termsVersion,new Date().toISOString(),loginId,storedPassword),
+        ]);
         if (!inserted.meta.changes) fail(409,'이미 사용 중인 아이디 또는 닉네임이에요.');
       }
       const account = await db.first('SELECT * FROM users WHERE login_id=? OR (login_id IS NULL AND name=?) ORDER BY login_id IS NULL LIMIT 1',loginId,loginId);
@@ -490,7 +499,7 @@ async function handle(request, env, url) {
     if (path === '/api/me/blocks') {
       if (!Number.isSafeInteger(body.userId)) fail(400,'사용자를 확인해 주세요.');
       await db.run('DELETE FROM user_blocks WHERE blocker_id=? AND blocked_id=?',user.id,body.userId);
-      return json({});
+      return json({user:await db.account(user)});
     }
     if (path === '/api/quotes') {
       await db.requireConsent(user);
@@ -561,6 +570,7 @@ export default {
     const [type, body, binary] = asset;
     const cache = /\.(?:html|css|js)$/.test(route) ? 'no-cache' : 'public, max-age=300';
     return new Response(request.method === 'HEAD' ? null : binary ? Uint8Array.from(atob(body),c=>c.charCodeAt(0)) : body,
-      {headers:{'Content-Type':type,'Cache-Control':cache,'X-Content-Type-Options':'nosniff'}});
+      {headers:{'Content-Type':type,'Cache-Control':cache,'X-Content-Type-Options':'nosniff',
+        ...(publicPage ? {'Content-Security-Policy':"frame-ancestors 'self'"} : {})}});
   },
 };
