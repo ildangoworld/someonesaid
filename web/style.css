@@ -1575,3 +1575,19 @@ html:not([data-keyboard-open],[data-native-keyboard-open]) .reader-app .quote-di
   color: var(--reader-danger-ink);
   background: var(--reader-danger-fill);
 }
+
+.profile-policy-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .25rem 1rem;
+  padding: .65rem var(--card-gutter, 1rem);
+  font-size: .85rem;
+}
+.profile-policy-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: inherit;
+  text-underline-offset: .2em;
+}
+.blocked-user-row { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }

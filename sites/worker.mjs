@@ -8,6 +8,10 @@ function validateQuoteText(text) {
   }
 }
 const encoder = new TextEncoder();
+const termsVersion = '2026-12-10';
+const visibleAuthor = (column) => `NOT EXISTS(SELECT 1 FROM user_blocks b
+  WHERE (b.blocker_id=?1 AND b.blocked_id=${column}) OR (b.blocked_id=?1 AND b.blocker_id=${column}))`;
+const visibleComment = 'NOT EXISTS(SELECT 1 FROM hidden_comments h WHERE h.comment_id=c.id)';
 const sessionAge = 30 * 86400;
 const quoteFields = ({id,text,author,category}) => ({id,text,author,category});
 const hex = (bytes) => Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2,'0')).join('');
@@ -67,6 +71,18 @@ class Community {
     if (seeded) return;
     await this.db.batch(seeds.map(q => this.statement('INSERT OR IGNORE INTO quotes(id,text,author,category) VALUES(?,?,?,?)',q.id,q.text,q.author,q.category)));
   }
+  async account(user) {
+    const consent = user && await this.first('SELECT version FROM community_consents WHERE user_id=?',user.id);
+    return user ? {...publicUser(user),communityConsent:consent?.version === termsVersion} : null;
+  }
+  async requireConsent(user) {
+    if (!(await this.account(user)).communityConsent) fail(403,'게시하기 전에 이용약관과 커뮤니티 운영정책에 동의해 주세요.');
+  }
+  async block(user, target) {
+    if (target == null || target === user.id) fail(400,'차단할 수 없는 사용자예요.');
+    await this.run('INSERT OR IGNORE INTO user_blocks VALUES(?,?)',user.id,target);
+    return {};
+  }
   async weeklyBoard(user,period,sort) {
     const today = kst();
     const monday = dateAt(weekStart(dayNumber(today)));
@@ -75,18 +91,18 @@ class Community {
     const quotes = await this.all(`SELECT q.id,q.text,q.author,q.category,q.day,
       COUNT(CASE WHEN v.value=1 THEN 1 END) AS up,
       COUNT(CASE WHEN v.value=-1 THEN 1 END) AS down,
-      COALESCE(MAX(CASE WHEN v.user_id=? THEN v.value END),0) AS vote,
-      (SELECT COUNT(*) FROM comments WHERE quote_id=q.id) AS comments
+      COALESCE(MAX(CASE WHEN v.user_id=?1 THEN v.value END),0) AS vote,
+      (SELECT COUNT(*) FROM comments c WHERE c.quote_id=q.id AND ${visibleComment} AND ${visibleAuthor('c.user_id')}) AS comments
       FROM quotes q LEFT JOIN quote_votes v ON v.quote_id=q.id
-      WHERE q.user_id IS NOT NULL AND q.hidden=0 AND q.day BETWEEN ? AND ?
+      WHERE q.user_id IS NOT NULL AND q.hidden=0 AND q.day BETWEEN ?2 AND ?3 AND ${visibleAuthor('q.user_id')}
       GROUP BY q.id ORDER BY ${order} LIMIT 100`,
       user?.id ?? null,start,today);
     const counts = await this.first(`SELECT
-      COUNT(CASE WHEN day>=? THEN 1 END) AS week,
-      COUNT(CASE WHEN day>=? THEN 1 END) AS month,
+      COUNT(CASE WHEN day>=?2 THEN 1 END) AS week,
+      COUNT(CASE WHEN day>=?3 THEN 1 END) AS month,
       COUNT(*) AS "all"
-      FROM quotes WHERE user_id IS NOT NULL AND hidden=0 AND day<=?`,
-      monday,today.slice(0,7)+'-01',today);
+      FROM quotes q WHERE user_id IS NOT NULL AND hidden=0 AND day<=?4 AND ${visibleAuthor('q.user_id')}`,
+      user?.id ?? null,monday,today.slice(0,7)+'-01',today);
     return {quotes,counts};
   }
   async weeklySlate(day) {
@@ -112,7 +128,7 @@ class Community {
       )`,dateAt(start),dateAt(start),key,dateAt(start-28));
     return JSON.parse((await this.first('SELECT ids FROM daily WHERE day=?',key)).ids);
   }
-  async daily(date) {
+  async daily(date,user=null) {
     const ordinal = Math.floor(Date.parse(date+'T00:00:00Z') / 86400000);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(ordinal) ||
         new Date(ordinal*86400000).toISOString().slice(0,10) !== date) fail(400,'날짜를 확인해 주세요.');
@@ -133,14 +149,14 @@ class Community {
     }
     const quotes = [];
     for (const id of new Set([...JSON.parse(frozen.ids),...rotated])) {
-      const q = await this.first('SELECT id,text,author,category FROM quotes WHERE id=? AND hidden=0',id);
+      const q = await this.first(`SELECT id,text,author,category FROM quotes q WHERE id=?2 AND hidden=0 AND ${visibleAuthor('q.user_id')}`,user?.id ?? null,id);
       if (q) quotes.push(q);
       if (quotes.length === 3) break;
     }
     return {quotes};
   }
-  async quote(id) {
-    const q = await this.first('SELECT * FROM quotes WHERE id=? AND hidden=0',id);
+  async quote(id,user=null) {
+    const q = await this.first(`SELECT * FROM quotes q WHERE id=?2 AND hidden=0 AND ${visibleAuthor('q.user_id')}`,user?.id ?? null,id);
     if (!q) fail(404,'문장을 찾을 수 없어요.');
     return q;
   }
@@ -149,13 +165,14 @@ class Community {
       COUNT(CASE WHEN value=-1 THEN 1 END) AS down,
       COALESCE(MAX(CASE WHEN user_id=? THEN value END),0) AS vote FROM ${table} WHERE ${column}=?`,user?.id ?? null,id);
   }
-  async detail(q,user) {
-    const comments = await this.all(`SELECT c.id,c.text,u.name AS author,c.created_at AS createdAt,COALESCE(c.user_id=?,0) AS owned,
+  async detail(q,user,moderating=false) {
+    const comments = await this.all(`SELECT c.id,c.text,u.name AS author,c.created_at AS createdAt,COALESCE(c.user_id=?1,0) AS owned,
       (SELECT COUNT(*) FROM comment_votes WHERE comment_id=c.id AND value=1) AS up,
       (SELECT COUNT(*) FROM comment_votes WHERE comment_id=c.id AND value=-1) AS down,
-      COALESCE((SELECT value FROM comment_votes WHERE comment_id=c.id AND user_id=?),0) AS vote
-      FROM comments c JOIN users u ON u.id=c.user_id WHERE c.quote_id=? ORDER BY c.created_at,c.id`,user?.id ?? null,user?.id ?? null,q.id);
-    return {...quoteFields(q),owned:!!user && q.user_id===user.id,...await this.tally('quote_votes','quote_id',q.id,user),comments};
+      COALESCE((SELECT value FROM comment_votes WHERE comment_id=c.id AND user_id=?1),0) AS vote
+      FROM comments c JOIN users u ON u.id=c.user_id WHERE c.quote_id=?2 AND (?3 OR (${visibleComment} AND ${visibleAuthor('c.user_id')})) ORDER BY c.created_at,c.id`,
+      user?.id ?? null,q.id,Number(moderating));
+    return {...quoteFields(q),blockable:q.user_id != null && q.user_id !== user?.id,owned:!!user && q.user_id===user.id,...await this.tally('quote_votes','quote_id',q.id,user),comments};
   }
   async queue() {
     const rows = await this.all(`WITH review AS (SELECT q.*,
@@ -178,7 +195,7 @@ class Community {
     const reports = await this.all(`SELECT r.quote_id,r.user_id,r.reason,r.reviewed,u.name AS reporter,q.text,q.hidden,NULL AS comment_id
       FROM reports r JOIN users u ON u.id=r.user_id JOIN quotes q ON q.id=r.quote_id
       UNION ALL
-      SELECT q.id,r.user_id,r.reason,r.reviewed,u.name,c.text,q.hidden,c.id
+      SELECT q.id,r.user_id,r.reason,r.reviewed,u.name,c.text,(q.hidden OR EXISTS(SELECT 1 FROM hidden_comments h WHERE h.comment_id=c.id)),c.id
       FROM comment_reports r JOIN users u ON u.id=r.user_id
       JOIN comments c ON c.id=r.comment_id JOIN quotes q ON q.id=c.quote_id
       ORDER BY 4,1,2`);
@@ -199,6 +216,11 @@ class Community {
       await this.run('UPDATE quotes SET hidden=? WHERE id=?',Number(body.hidden),id);
     } else if (action === 'review' && typeof id === 'string' && Number.isInteger(body.reporter)) {
       await this.run('UPDATE reports SET reviewed=1 WHERE quote_id=? AND user_id=?',id,body.reporter);
+    } else if (action === 'hide-comment' && typeof id === 'string') {
+      await this.db.batch([
+        this.statement('INSERT OR IGNORE INTO hidden_comments SELECT id FROM comments WHERE id=?',id),
+        this.statement('UPDATE comment_reports SET reviewed=1 WHERE comment_id=?',id),
+      ]);
     } else if (action === 'review-comment' && typeof id === 'string' && Number.isInteger(body.reporter)) {
       await this.run('UPDATE comment_reports SET reviewed=1 WHERE comment_id=? AND user_id=?',id,body.reporter);
     } else if (action === 'seed') {
@@ -233,6 +255,8 @@ async function ensureInitialSchema(db) {
     try { await db.prepare('ALTER TABLE users ADD COLUMN login_id TEXT COLLATE NOCASE').bind().run(); }
     catch (error) { if (!(await columns()).some(column => column.name === 'login_id')) throw error; }
   }
+  const safety = await db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='hidden_comments'").bind().first();
+  if (!safety) await db.batch(communitySafetySchema.map(sql => db.prepare(sql).bind()));
   const index = await db.prepare("SELECT name FROM sqlite_master WHERE type='index' AND name='users_login_id'").bind().first();
   if (!index) await db.prepare('CREATE UNIQUE INDEX IF NOT EXISTS users_login_id ON users(login_id)').bind().run();
 }
@@ -316,9 +340,8 @@ async function handle(request, env, url) {
       AND NOT EXISTS (SELECT 1 FROM users WHERE login_id=? OR (id<>1 AND login_id IS NULL AND name=? COLLATE NOCASE))`,
       'ildango',legacy.id,'일단고','ildango','ildango');
   }
-  if (method === 'GET' && (path === '/api/daily' || path === '/seeds.json')) {
+  if (method === 'GET' && path === '/seeds.json') {
     await db.seed();
-    if (path === '/api/daily') return json(await db.daily(url.searchParams.get('date') ?? kst()));
     return json(await db.all('SELECT id,text,author,category FROM quotes WHERE hidden=0 AND user_id IS NULL ORDER BY id'));
   }
   const token = request.headers.get('Cookie')?.match(/(?:^|;\s*)__Host-haru=([a-f0-9]{48})(?:;|$)/)?.[1];
@@ -328,17 +351,22 @@ async function handle(request, env, url) {
     WHERE s.token=? AND s.expires>? AND u.suspended=0`,digest,now) : null;
   const requireUser = () => { if (!user) fail(401,'로그인 후 이용해 주세요.'); };
   const requireAdmin = () => { requireUser(); if (!user.admin) fail(403,'관리자만 이용할 수 있어요.'); };
-  const match = path.match(/^\/api\/(quotes|comments)\/([a-zA-Z0-9_-]+)(?:\/(vote|comments|report|hide))?$/);
+  const match = path.match(/^\/api\/(quotes|comments)\/([a-zA-Z0-9_-]+)(?:\/(vote|comments|report|hide|block))?$/);
   const [, kind, id, action] = match || [];
 
   if (method === 'GET') {
+    if (path === '/api/daily') { await db.seed(); return json(await db.daily(url.searchParams.get('date') ?? kst(),user)); }
+    if (path === '/api/me/blocks') {
+      requireUser();
+      return json({users:await db.all('SELECT u.id,u.name FROM user_blocks b JOIN users u ON u.id=b.blocked_id WHERE b.blocker_id=? ORDER BY u.name',user.id)});
+    }
     if (path === '/api/me') {
       if (user && user.sessionExpires <= now + 7 * 86400) {
         const renewed = await db.run('UPDATE sessions SET expires=? WHERE token=? AND expires>? AND expires<=?',
           now + sessionAge,digest,now,now + 7 * 86400);
-        if (renewed.meta.changes) return json({user:publicUser(user)},200,cookie(token,sessionAge));
+        if (renewed.meta.changes) return json({user:await db.account(user)},200,cookie(token,sessionAge));
       }
-      return json({user:publicUser(user)});
+      return json({user:await db.account(user)});
     }
     if (path === '/api/weekly') return json(await db.weeklyBoard(user,url.searchParams.get('period'),url.searchParams.get('sort')));
     if (path === '/api/me/comments') {
@@ -347,7 +375,7 @@ async function handle(request, env, url) {
         (SELECT COUNT(*) FROM comment_votes WHERE comment_id=c.id AND value=1) AS up,
         (SELECT COUNT(*) FROM comment_votes WHERE comment_id=c.id AND value=-1) AS down
         FROM comments c JOIN quotes q ON q.id=c.quote_id
-        WHERE c.user_id=? AND q.hidden=0 ORDER BY c.created_at DESC,c.id`,user.id);
+        WHERE c.user_id=?1 AND q.hidden=0 AND ${visibleComment} AND ${visibleAuthor('q.user_id')} ORDER BY c.created_at DESC,c.id`,user.id);
       return json({comments});
     }
     if (path === '/api/me/submissions') {
@@ -358,13 +386,13 @@ async function handle(request, env, url) {
     const adminQuote = path.match(/^\/api\/admin\/quotes\/([\w-]+)$/);
     if (adminQuote) {
       requireAdmin();
-      const q = await db.first('SELECT * FROM quotes WHERE id=? AND user_id IS NOT NULL',adminQuote[1]);
+      const q = await db.first('SELECT * FROM quotes WHERE id=?',adminQuote[1]);
       if (!q) fail(404,'제출 문장을 찾을 수 없어요.');
-      return json({...await db.detail(q,user),hidden:!!q.hidden});
+      return json({...await db.detail(q,user,true),hidden:!!q.hidden});
     }
     if (path === '/api/admin/dashboard') { requireAdmin(); await db.seed(); return json(await db.dashboard()); }
     if (path === '/api/admin') { requireAdmin(); return json({quotes:await db.queue()}); }
-    if (kind === 'quotes' && !action) { await db.seed(); return json(await db.detail(await db.quote(id),user)); }
+    if (kind === 'quotes' && !action) { await db.seed(); return json(await db.detail(await db.quote(id,user),user)); }
   } else if (method === 'POST' || method === 'DELETE') {
     const source = request.headers.get('Origin');
     if (source !== url.origin || request.headers.get('Sec-Fetch-Site') === 'cross-site') fail(403,'이 사이트에서 다시 시도해 주세요.');
@@ -393,17 +421,23 @@ async function handle(request, env, url) {
         db.statement('DELETE FROM sessions WHERE expires<=? OR token=?',now,digest),
         db.statement('INSERT INTO sessions VALUES(?,?,?)',await hash(next),account.id,now+sessionAge),
       ]);
-      return json({user:publicUser(account)},200,cookie(next,sessionAge));
+      return json({user:await db.account(account)},200,cookie(next,sessionAge));
     }
     if (method === 'POST' && path === '/api/logout') {
       if (token) await db.run('DELETE FROM sessions WHERE token=?',digest);
       return json({},200,cookie('',0));
     }
     if ((method === 'DELETE' && path === '/api/me') || (method === 'POST' && path === '/api/delete-account')) {
-      requireUser();
-      if (!await verify(validatePassword(body.password,1),user.password)) fail(403,'비밀번호를 확인해 주세요.');
-      await db.run('DELETE FROM users WHERE id=?',user.id);
-      return json({},200,cookie('',0));
+      const external = method === 'POST' && typeof body.loginId === 'string';
+      let account = user;
+      if (external) {
+        const loginId = clean(body.loginId,24,'아이디를 입력해 주세요.',true);
+        account = await db.first('SELECT * FROM users WHERE login_id=? OR (login_id IS NULL AND name=?) ORDER BY login_id IS NULL LIMIT 1',loginId,loginId);
+      } else requireUser();
+      if (!await verify(validatePassword(body.password,1),account?.password)) fail(403,'아이디 또는 비밀번호를 확인해 주세요.');
+      const removed = await db.run('DELETE FROM users WHERE id=? AND password=?',account.id,account.password);
+      if (!removed.meta.changes) fail(409,'계정 정보가 변경됐어요. 다시 시도해 주세요.');
+      return !external || user?.id === account.id ? json({},200,cookie('',0)) : json({});
     }
     if (method === 'DELETE' && kind && !action) {
       requireUser();
@@ -420,7 +454,7 @@ async function handle(request, env, url) {
         db.statement('UPDATE quotes SET author=(SELECT name FROM users WHERE id=?) WHERE user_id=?',user.id,user.id),
       ]);
       if (!updated[0].meta.changes) fail(409,'이미 사용 중인 닉네임이에요.');
-      return json({user:publicUser({...user,name,login_id:user.login_id ?? user.name})});
+      return json({user:await db.account({...user,name,login_id:user.login_id ?? user.name})});
     }
     if (method === 'POST' && path === '/api/me/password') {
       requireUser();
@@ -446,7 +480,20 @@ async function handle(request, env, url) {
       return json({});
     }
     if (path === '/api/admin/manage') { requireAdmin(); return json(await db.manage(body)); }
+    if (path === '/api/me/community-consent') {
+      if (body.version !== termsVersion) fail(400,'최신 운영정책을 확인해 주세요.');
+      await db.run(`INSERT INTO community_consents VALUES(?,?,?) ON CONFLICT(user_id)
+        DO UPDATE SET version=excluded.version,accepted_at=excluded.accepted_at WHERE version<>excluded.version`,
+      user.id,termsVersion,new Date().toISOString());
+      return json({user:await db.account(user)});
+    }
+    if (path === '/api/me/blocks') {
+      if (!Number.isSafeInteger(body.userId)) fail(400,'사용자를 확인해 주세요.');
+      await db.run('DELETE FROM user_blocks WHERE blocker_id=? AND blocked_id=?',user.id,body.userId);
+      return json({});
+    }
     if (path === '/api/quotes') {
+      await db.requireConsent(user);
       const text = clean(body.text,48,'문장을 1~48자로 입력해 주세요.');
       if (text.split('\n').length > 3) fail(400,'문장은 세 줄까지 입력할 수 있어요.');
       validateQuoteText(text);
@@ -455,10 +502,12 @@ async function handle(request, env, url) {
       if (!result.meta.changes) fail(409,'문장은 하루에 한 번 올릴 수 있어요.');
       return json({id});
     }
-    if (kind === 'comments' && ['vote','report'].includes(action)) {
-      const comment = await db.first('SELECT quote_id FROM comments WHERE id=?',id);
+    if (kind === 'comments' && ['vote','report','block'].includes(action)) {
+      const comment = await db.first(`SELECT quote_id,user_id FROM comments c WHERE id=? AND ${visibleComment}`,id);
       if (!comment) fail(404,'댓글을 찾을 수 없어요.');
-      await db.quote(comment.quote_id);
+      await db.quote(comment.quote_id,user);
+      if (action === 'block') return json(await db.block(user,comment.user_id));
+      if (!await db.first(`SELECT id FROM comments c WHERE id=?2 AND ${visibleAuthor('c.user_id')}`,user.id,id)) fail(404,'댓글을 찾을 수 없어요.');
       if (action === 'vote') return json(await db.vote('comment_votes','comment_id',id,user,body.value));
       const reason = clean(body.reason,400,'신고 이유를 1~400자로 입력해 주세요.');
       await db.run(`INSERT INTO comment_reports(comment_id,user_id,reason) VALUES(?,?,?)
@@ -468,14 +517,17 @@ async function handle(request, env, url) {
     if (kind === 'quotes' && action) {
       await db.seed();
       if (action === 'hide') { requireAdmin(); await db.quote(id); return json(await db.manage({action:'visibility',id,hidden:true})); }
-      await db.quote(id);
+      if (action === 'block') return json(await db.block(user,(await db.quote(id)).user_id));
+      await db.quote(id,user);
       if (action === 'vote') {
         await db.weeklySlate(dayNumber(kst()));
         return json(await db.vote('quote_votes','quote_id',id,user,body.value));
       }
       if (action === 'comments') {
+        await db.requireConsent(user);
         const commentID = random();
         const text = clean(body.text,400,'댓글을 1~400자로 입력해 주세요.');
+        validateQuoteText(text);
         await db.run('INSERT INTO comments VALUES(?,?,?,?,?)',commentID,id,user.id,text,new Date().toISOString());
         return json({id:commentID});
       }
@@ -501,7 +553,8 @@ export default {
       }
     }
     if (path === '/admin/setup') return this.fetch(new Request(new URL('/admin-setup.html',url),request),env);
-    const route = path === '/' || /^\/q\/[\w-]+\/?$/.test(path) ? '/index.html' :
+    const publicPage = path.match(/^\/(privacy|support|terms|delete-account)\/?$/);
+    const route = publicPage ? '/' + publicPage[1] + '.html' : path === '/' || /^\/q\/[\w-]+\/?$/.test(path) ? '/index.html' :
       path === '/admin' || path === '/admin/' ? '/admin.html' : path;
     const asset = Object.hasOwn(assets,route) ? assets[route] : null;
     if (!asset) return new Response('Not found',{status:404});

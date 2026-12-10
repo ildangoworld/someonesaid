@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>계정 삭제 · 누군가의 문장</title>
+  <link rel="stylesheet" href="/legal.css">
+  <link rel="icon" href="/assets/mark.svg" type="image/svg+xml">
+  <script type="module" src="/delete-account.js"></script>
+</head>
+<body>
+  <header><a href="/#profile"><img src="/assets/mark.svg" width="32" height="32" alt="">누군가의 문장</a></header>
+  <main>
+    <h1>계정 삭제</h1>
+
+    <p>누군가의 문장에 가입할 때 사용한 아이디와 비밀번호로 계정을 삭제할 수 있어요.</p>
+    <p>계정, 작성한 문장과 댓글, 반응, 신고, 차단 및 동의 기록이 서버에서 삭제되며 복구할 수 없어요. 이미 공유한 이미지와 직접 만든 백업은 저장한 위치에서 관리해 주세요.</p>
+    <form id="delete-account-form" method="post">
+      <label>아이디 <input name="loginId" autocomplete="username" maxlength="24" required></label>
+      <label>비밀번호 <input name="password" type="password" autocomplete="current-password" maxlength="128" required></label>
+      <label class="check"><input type="checkbox" required> 계정과 게시물이 삭제되는 것을 확인했어요.</label>
+      <button type="submit" disabled>계정 삭제</button>
+    </form>
+    <p id="delete-account-status" role="status"></p>
+    <p>로그인 정보를 잊었거나 도움이 필요하면 <a href="mailto:planndoit@gmail.com">planndoit@gmail.com</a>로 문의해 주세요. 비밀번호는 이메일에 적지 마세요.</p>
+    <noscript><p>이 양식을 사용하려면 JavaScript를 켜거나 위 이메일로 문의해 주세요.</p></noscript>
+  </main>
+  <footer><nav aria-label="서비스 안내"><a href="/privacy">개인정보처리방침</a> <a href="/terms">이용약관</a> <a href="/support">고객 지원</a></nav></footer>
+</body>
+</html>

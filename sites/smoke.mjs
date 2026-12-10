@@ -28,10 +28,24 @@ async function call(path,{method='GET',body,session}={}) {
   return {status:response.status,data:await response.json(),session:response.headers.get('set-cookie')?.split(';')[0]};
 }
 const submit = (path,body,session)=>call(path,{method:'POST',body,session});
-const signup = (nickname,password) => submit('/api/signup',{
-  loginId:'user'+Buffer.from(nickname).toString('hex').slice(0,20),nickname,password,
-});
-assert.equal((await worker.fetch(new Request(root+'/admin'),env)).status,200);
+const accept = (session) => submit('/api/me/community-consent',{version:'2026-12-10'},session);
+const signup = async (nickname,password) => {
+  const result = await submit('/api/signup',{loginId:'user'+Buffer.from(nickname).toString('hex').slice(0,20),nickname,password});
+  if (result.status === 200) assert.equal((await accept(result.session)).data.user.communityConsent,true);
+  return result;
+};
+for (const path of ['/admin','/privacy','/terms','/support','/delete-account']) {
+  assert.equal((await worker.fetch(new Request(root+path),env)).status,200);
+}
+const newMember = await submit('/api/signup',{loginId:'newmember',nickname:'새 가입자',password:'testpassword'});
+assert.equal(newMember.data.user.communityConsent,false);
+assert.equal((await submit('/api/quotes',{text:'첫 문장'},newMember.session)).status,403);
+assert.equal((await submit('/api/me/community-consent',{version:'old'},newMember.session)).status,400);
+assert.equal((await accept(newMember.session)).data.user.communityConsent,true);
+assert.equal((await submit('/api/delete-account',{loginId:'newmember',password:'incorrect'})).status,403);
+sqlite.prepare('UPDATE users SET suspended=1 WHERE login_id=?').run('newmember');
+assert.equal((await submit('/api/delete-account',{loginId:'newmember',password:'testpassword'})).status,200);
+assert.equal(sqlite.prepare('SELECT COUNT(*) AS count FROM community_consents').get().count,0);
 assert.equal((await call('/api/daily')).data.quotes.length,3);
 sqlite.prepare('UPDATE quotes SET author=? WHERE user_id IS NULL').run('하루한문장 편집부');
 assert.ok((await call('/api/daily')).data.quotes.every(quote => quote.author === '누군가의 문장 편집부'));
@@ -67,6 +81,21 @@ assert.equal((await call(adminDetail,{session:reader.session})).status,403);
 const hiddenDetail = await call(adminDetail,{session:operator.session});
 assert.equal(hiddenDetail.data.hidden,true);
 assert.equal(hiddenDetail.data.comments[0].text,'좋아요');
+const seedPath = '/api/quotes/' + (await call('/api/daily')).data.quotes[0].id;
+const seedComment = await submit(seedPath+'/comments',{text:'다른 사람의 댓글'},operator.session);
+assert.equal((await submit(seedPath+'/comments',{text:'씨. 발'},operator.session)).status,400);
+const seedCommentPath = '/api/comments/' + seedComment.data.id;
+assert.equal((await submit(seedCommentPath+'/block',{},reader.session)).status,200);
+assert.equal((await call(seedPath,{session:reader.session})).data.comments.length,0);
+assert.equal((await call(seedPath)).data.comments.length,1);
+assert.equal((await call('/api/weekly',{session:operator.session})).data.counts.all,0);
+const blocked = (await call('/api/me/blocks',{session:reader.session})).data.users[0];
+assert.equal(blocked.name,'운영자');
+assert.equal((await submit('/api/me/blocks',{userId:blocked.id},reader.session)).status,200);
+assert.equal((await call(seedPath,{session:reader.session})).data.comments.length,1);
+assert.equal((await submit('/api/admin/manage',{action:'hide-comment',id:seedComment.data.id},reader.session)).status,403);
+assert.equal((await submit('/api/admin/manage',{action:'hide-comment',id:seedComment.data.id},operator.session)).status,200);
+assert.equal((await call(seedPath)).data.comments.length,0);
 const history = await call('/api/me/submissions',{session:reader.session});
 assert.equal(history.data.quotes[0].comments[0].text,'좋아요');
 assert.equal(history.data.quotes[0].hidden,true);
@@ -79,6 +108,7 @@ assert.equal((await submit('/api/me/profile',{nickname:'새별빛'},account.sess
 assert.equal((await submit('/api/me/password',{currentPassword:'wrong',password:'better6'},account.session)).status,403);
 assert.equal((await submit('/api/me/password',{currentPassword:'secret6',password:'better6'},account.session)).status,200);
 assert.equal((await submit('/api/login',{loginId:'travel2',password:'better6'})).data.user.loginId,'Travel2');
+assert.equal((await accept(account.session)).status,200);
 const authored = await submit('/api/quotes',{text:'작은 길을 걸어요',category:'명언'},account.session);
 const authoredPath = '/api/quotes/'+authored.data.id;
 const ownedComment = await submit(authoredPath+'/comments',{text:'오늘도 꾸준히'},account.session);
