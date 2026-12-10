@@ -97,12 +97,15 @@ async function request(path, method = 'GET', body) {
   return result;
 }
 
+const termsVersion = '2026-12-10';
+
 export function initCommunity({ navigate, shareQuote, isSaved, toggleSaved, toast, onChange, onVisibilityChange }) {
   const dialog = document.getElementById('community-dialog');
   const content = document.getElementById('dialog-content');
   let user = null;
   let viewVersion = 0;
   let userVersion = 0;
+  const offeredConsent = new Set();
 
   dialog.setAttribute('aria-labelledby', 'community-dialog-title');
   dialog.querySelector('[data-close]').addEventListener('click', () => dialog.close());
@@ -121,7 +124,12 @@ export function initCommunity({ navigate, shareQuote, isSaved, toggleSaved, toas
   async function refreshUser() {
     const version = ++userVersion;
     const result = await request('/me');
-    return version === userVersion ? setUser(result.user ?? null) : user;
+    if (version !== userVersion) return user;
+    setUser(result.user ?? null);
+    if (user && !user.communityConsent && !offeredConsent.has(user.loginId) && !dialog.open && !reportDialog.open) {
+      openCommunityConsent();
+    }
+    return user;
   }
 
   const reportDialog = document.querySelector('#report-dialog');
@@ -190,21 +198,22 @@ export function initCommunity({ navigate, shareQuote, isSaved, toggleSaved, toas
   }
 
   function openCommunityConsent(after, host = dialog) {
-    const screen = view('', '게시하기 전에 확인해 주세요', null, false, host, true);
+    offeredConsent.add(user.loginId);
+    const screen = view('', '커뮤니티 운영정책 확인', null, false, host, true);
     screen.node.append(element('p','dialog-copy','괴롭힘, 혐오 표현, 개인정보 공개 등 운영정책을 위반하는 내용은 게시할 수 없어요.'));
     const rules = element('a','dialog-link','이용약관 및 커뮤니티 운영정책 보기');
     rules.href = '/terms#community';
     screen.node.append(rules);
     const {form,submit} = formFor(screen,'동의하고 계속하기',async () => {
-      const result = await request('/me/community-consent','POST',{version:'2026-12-10'});
+      const result = await request('/me/community-consent','POST',{version:termsVersion});
       setUser(result.user);
       if (screen.active()) {
-        host.close();
-        after();
+        if (after) await after(screen.active);
+        else host.close();
       }
     });
     const actions = element('div','dialog-actions');
-    actions.append(button('취소','dialog-link',() => host.close()),submit);
+    actions.append(button('나중에','dialog-link',() => host.close()),submit);
     form.append(actions);
     screen.node.append(form);
   }
@@ -215,19 +224,23 @@ export function initCommunity({ navigate, shareQuote, isSaved, toggleSaved, toas
     const password = control('input', 'community-password', { type: 'password', autocomplete: signup ? 'new-password' : 'current-password' });
     limitText(username, 24, '아이디를 24자 이내로 입력해 주세요.');
     if (signup) username.pattern = '[A-Za-z0-9]{1,24}';
+    const consent = signup ? control('input','community-consent',{type:'checkbox',required:true}) : null;
     const nickname = signup ? control('input','community-nickname',{autocomplete:'nickname'}) : null;
     if (nickname) limitText(nickname,24,'닉네임을 24자 이내로 입력해 주세요.');
     const { form, submit } = formFor(screen, signup ? '가입하기' : '로그인', async () => {
       if (signup && [...password.value].length < 6) throw new Error('비밀번호는 6자 이상으로 입력해 주세요.');
+      if (consent && !consent.checked) throw new Error('이용약관 및 커뮤니티 운영정책에 동의해 주세요.');
       const result = await request(signup ? '/signup' : '/login', 'POST', {
         loginId: username.value.normalize('NFC').trim(),
-        ...(nickname ? {nickname:nickname.value.trim()} : {}),
+        ...(nickname ? {nickname:nickname.value.trim(),communityConsent:termsVersion} : {}),
         password: password.value,
       });
       if (result?.user) setUser(result.user);
       else await refreshUser();
       if (screen.active()) {
-        if (after) await after(screen.active);
+        if (user && !user.communityConsent && !offeredConsent.has(user.loginId)) {
+          openCommunityConsent(after,host);
+        } else if (after) await after(screen.active);
         else host.close();
       }
     });
@@ -241,9 +254,16 @@ export function initCommunity({ navigate, shareQuote, isSaved, toggleSaved, toas
     if (nickname) form.append(field('닉네임',nickname));
     form.append(field('비밀번호', password, passwordHint));
     if (signup) {
-      const privacy = element('a','dialog-link','개인정보처리방침');
+      const agreement = element('div','signup-agreement');
+      const label = element('label');
+      label.htmlFor = consent.id;
+      label.append(consent,document.createTextNode('이용약관 및 커뮤니티 운영정책에 동의합니다.'));
+      const rules = element('a','','이용약관 및 운영정책');
+      rules.href = '/terms';
+      const privacy = element('a','','개인정보처리방침');
       privacy.href = '/privacy';
-      form.append(privacy);
+      agreement.append(label,rules,privacy);
+      form.append(agreement);
     }
     form.append(actions);
     screen.node.append(form);
@@ -303,9 +323,6 @@ export function initCommunity({ navigate, shareQuote, isSaved, toggleSaved, toas
     if (!user) {
       composer.append(button('로그인하고 문장 쓰기','dialog-secondary',() =>
         openAuth({ after: () => { dialog.close(); openBoard(); } }),'feather'));
-    } else if (!user.communityConsent) {
-      composer.append(button('커뮤니티 정책 확인하고 문장 쓰기','dialog-secondary',
-        () => openCommunityConsent(openBoard),'feather'));
     } else {
       const choices = await categories;
       if (!active()) return;
@@ -642,7 +659,8 @@ export function initCommunity({ navigate, shareQuote, isSaved, toggleSaved, toas
     const screen = view('', '이 사용자를 차단할까요?', null, false, reportDialog, true);
     screen.node.append(element('p','dialog-copy', `${subject.author} 님과 서로의 문장과 댓글이 보이지 않아요.`));
     const {form,submit} = formFor(screen,'차단',async () => {
-      await request(`/${kind}/${encodeURIComponent(subject.id)}/block`,'POST',{});
+      const result = await request(`/${kind}/${encodeURIComponent(subject.id)}/block`,'POST',{});
+      if (result.user) setUser(result.user);
       if (screen.active()) {
         reportDialog.close();
         after();
@@ -666,7 +684,8 @@ export function initCommunity({ navigate, shareQuote, isSaved, toggleSaved, toas
       if (!result.users.length) list.append(element('p','dialog-copy','차단한 사용자가 없어요.'));
       for (const blocked of result.users) {
         const {form,submit} = formFor(screen,'차단 해제',async () => {
-          await request('/me/blocks','POST',{userId:blocked.id});
+          const result = await request('/me/blocks','POST',{userId:blocked.id});
+          if (result.user) setUser(result.user);
           onVisibilityChange();
           if (screen.active()) {
             toast('차단을 해제했어요.');
@@ -853,7 +872,7 @@ export function initCommunity({ navigate, shareQuote, isSaved, toggleSaved, toas
     renderComments();
     fixed.append(commentHeader);
     scroll.append(list);
-    if (user?.communityConsent) {
+    if (user) {
       const comment = control('textarea', 'community-comment', { rows: 1, value: draft });
       const counter = element('span', 'dialog-hint');
       limitText(comment, 400, '댓글을 400자 이내로 입력해 주세요.', counter);
@@ -877,9 +896,6 @@ export function initCommunity({ navigate, shareQuote, isSaved, toggleSaved, toas
         if (!submit.disabled) form.requestSubmit(submit);
       });
       screen.node.append(form);
-    } else if (user) {
-      screen.node.append(button('커뮤니티 정책 확인하고 댓글 쓰기','comment-login',
-        () => openCommunityConsent(() => back({focus:'community-comment'}),reportDialog),'message'));
     } else {
       const returnToComment = () => back({ focus: 'community-comment' });
       const login = button('댓글을 남겨 주세요', 'comment-login', () => openAuth({
@@ -1051,8 +1067,9 @@ export function initCommunity({ navigate, shareQuote, isSaved, toggleSaved, toas
     menu.append(row('내가 올린 문장',() => navigate('my-quotes')),
       row('내가 쓴 댓글',() => navigate('my-comments')),
       row('닉네임 변경',() => editAccount(false)),
-      row('비밀번호 변경',() => editAccount(true)),
-      row('차단한 사용자',openBlockedUsers));
+      row('비밀번호 변경',() => editAccount(true)));
+    if (user.hasBlocks) menu.append(row('차단한 사용자',openBlockedUsers));
+    if (!user.communityConsent) menu.append(row('커뮤니티 운영정책 동의',() => openCommunityConsent()));
     if (user.admin) {
       const admin = element('a','profile-row');
       admin.href = '/admin';

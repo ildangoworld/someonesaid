@@ -61,19 +61,19 @@ class CommunityTest(unittest.TestCase):
         finally:
             connection.close()
 
-    def signup(self, name, accept=True):
-        status, body, cookie = self.request('POST', '/api/signup', {'name': name, 'password': 'password123', 'admin': True})
+    def signup(self, name):
+        status, body, cookie = self.request('POST', '/api/signup', {'name': name, 'password': 'password123', 'admin': True, 'communityConsent':'2026-12-10'})
         self.assertEqual(status, 200)
-        self.assertEqual(body, {'user': {'name': name, 'loginId': login_id(name), 'admin': False, 'communityConsent': False}})
+        self.assertEqual(body, {'user': {'name': name, 'loginId': login_id(name), 'admin': False, 'communityConsent': True, 'hasBlocks': False}})
         self.assertIn('HttpOnly', cookie)
         self.assertIn('SameSite=Lax', cookie)
-        cookie = cookie.split(';')[0]
-        if accept:
-            self.assertEqual(self.request('POST','/api/me/community-consent',{'version':'2026-12-10'},cookie)[0],200)
-        return cookie
+        return cookie.split(';')[0]
 
     def test_consent_block_and_external_deletion(self):
-        author = self.signup('첫회원', accept=False)
+        self.assertEqual(self.request('POST','/api/signup',{'name':'첫회원','password':'password123'})[0],400)
+        author = self.signup('첫회원')
+        with closing(connect(self.database)) as db, db:
+            db.execute('DELETE FROM community_consents WHERE user_id=(SELECT id FROM users WHERE login_id=?)',(login_id('첫회원'),))
         reader = self.signup('둘회원')
         self.assertEqual(self.request('POST','/api/quotes',{'text':'문장'},author)[0],403)
         self.assertEqual(self.request('POST','/api/me/community-consent',{'version':'old'},author)[0],400)
@@ -81,12 +81,12 @@ class CommunityTest(unittest.TestCase):
         status, quote, _ = self.request('POST','/api/quotes',{'text':'문장'},author)
         self.assertEqual(status,200)
         path = '/api/quotes/' + quote['id']
-        self.assertEqual(self.request('POST',path+'/block',{},reader)[0],200)
+        self.assertTrue(self.request('POST',path+'/block',{},reader)[1]['user']['hasBlocks'])
         self.assertEqual(self.request('GET',path,cookie=reader)[0],404)
         self.assertEqual(self.request('GET',path)[0],200)
         blocked = self.request('GET','/api/me/blocks',cookie=reader)[1]['users'][0]
         self.assertEqual(blocked['name'],'첫회원')
-        self.assertEqual(self.request('POST','/api/me/blocks',{'userId':blocked['id']},reader)[0],200)
+        self.assertFalse(self.request('POST','/api/me/blocks',{'userId':blocked['id']},reader)[1]['user']['hasBlocks'])
         self.assertEqual(self.request('GET',path,cookie=reader)[0],200)
         credentials = {'loginId':login_id('첫회원'),'password':'wrong'}
         self.assertEqual(self.request('POST','/api/delete-account',credentials)[0],403)

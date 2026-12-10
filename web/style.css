@@ -1611,3 +1611,39 @@ html:not([data-keyboard-open],[data-native-keyboard-open]) .reader-app .quote-di
   }
   html:not([data-haru-native]) .reader-app .widget-layout { grid-template-columns: minmax(0,1fr); }
 }
+
+#legal-dialog {
+  position: fixed;
+  inset: 0 var(--reader-gutter);
+  width: var(--reader-width);
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding-block: var(--reader-safe-top) var(--reader-safe-bottom);
+  border: 0;
+  border-radius: 0;
+  background: var(--paper);
+}
+#legal-dialog iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: var(--paper);
+}
+.signup-agreement {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .2rem .85rem;
+  font-size: .85rem;
+  color: var(--muted);
+}
+.signup-agreement label {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  width: 100%;
+  gap: .55rem;
+}
+.signup-agreement input { inline-size: 1.1rem; block-size: 1.1rem; accent-color: var(--green); }
