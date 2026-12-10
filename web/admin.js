@@ -162,11 +162,14 @@ function render() {
   } else if (section === 'reports') {
     if (!data.reports.length) panel.append(el('p','신고 내역이 없어요.'));
     for (const report of data.reports) {
-      const item = row(report.text,`${report.comment_id ? '댓글' : '문장'} · ${report.reporter} · ${report.hidden ? '문장 숨김' : report.reviewed ? '검토 완료' : '검토 대기'}`);
+      const item = row(report.text,`${report.comment_id ? '댓글' : '문장'} · ${report.reporter} · ${report.hidden ? '숨김' : report.reviewed ? '검토 완료' : '검토 대기'}`);
       item.append(el('p',report.reason,'comment-text'));
       const actions = el('div','','admin-row-actions');
       if (!report.reviewed) actions.append(button('검토 완료',() => mutate({action:report.comment_id ? 'review-comment' : 'review',id:report.comment_id ?? report.quote_id,reporter:report.user_id})));
-      if (report.comment_id && !report.hidden) actions.append(button('문장과 댓글 보기',() => openSubmission(report.quote_id)));
+      if (report.comment_id && !report.hidden) {
+        actions.append(button('문장과 댓글 보기',() => openSubmission(report.quote_id)));
+        actions.append(button('댓글 숨기기',() => mutate({action:'hide-comment',id:report.comment_id},'이 댓글을 숨길까요?')));
+      }
       if (!report.comment_id && !report.hidden) actions.append(visibility({id:report.quote_id,hidden:false}));
       item.append(actions);
       panel.append(item);

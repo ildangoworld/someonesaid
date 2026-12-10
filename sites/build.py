@@ -27,6 +27,7 @@ worker = (root / 'sites' / 'worker.mjs').read_text().split('\n', 1)[1]
     'const weatherCities=' + (root / 'web' / 'korea-weather.json').read_text().strip() + ';\n' +
     'const seeds=' + json.dumps(seeds, ensure_ascii=False) + ';\n' +
     'const commentReportSchema=' + json.dumps((root / 'sites/migrations/0001_comment_reports.sql').read_text()) + ';\n' +
+    'const communitySafetySchema=' + json.dumps([statement.strip() for statement in (root / 'sites/migrations/0003_community_safety.sql').read_text().split(';') if statement.strip()]) + ';\n' +
     'const initialSchema=' + json.dumps(statements) + ';\n' + worker)
 shutil.copytree(root / 'sites' / 'migrations', out / 'migrations', dirs_exist_ok=True)
 

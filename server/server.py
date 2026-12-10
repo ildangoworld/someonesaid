@@ -55,6 +55,14 @@ def validate_quote_text(text):
 
 EPOCH = date(1970, 1, 1)
 SESSION_AGE = 30 * 24 * 3600
+TERMS_VERSION = '2026-12-10'
+COMMUNITY_SAFETY_SCHEMA = (ROOT / 'sites/migrations/0003_community_safety.sql').read_text(encoding='utf-8')
+VISIBLE_COMMENT = 'NOT EXISTS(SELECT 1 FROM hidden_comments h WHERE h.comment_id=c.id)'
+
+
+def visible_author(column):
+    return f"""NOT EXISTS(SELECT 1 FROM user_blocks b
+        WHERE (b.blocker_id=?1 AND b.blocked_id={column}) OR (b.blocked_id=?1 AND b.blocker_id={column}))"""
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS users (
@@ -164,7 +172,7 @@ class CommunityServer(ThreadingHTTPServer):
             raise ValueError('At least three seeds with unique IDs are required.')
         with closing(connect(database)) as db, db:
             db.execute('PRAGMA journal_mode = WAL')
-            db.executescript(SCHEMA)
+            db.executescript(SCHEMA + COMMUNITY_SAFETY_SCHEMA)
             db.execute("UPDATE quotes SET author=? WHERE user_id IS NULL AND author IN (?,?)",
                        ('누군가의 문장 편집부', '하루한문장 편집부','누군가의 한 문장 편집부'))
             for table, column in [('users', 'suspended'), ('reports', 'reviewed')]:
@@ -262,6 +270,9 @@ class Handler(BaseHTTPRequestHandler):
                 )]
             self.json_response(200, seeds)
             return
+        public = re.fullmatch(r'/(privacy|support|terms|delete-account)/?', path)
+        if public:
+            path = '/' + public[1] + '.html'
         if path in {'/admin', '/admin/'}:
             path = '/admin.html'
         if path == '/' or re.fullmatch(r'/q/[^/]+/?', path):
@@ -297,7 +308,7 @@ class Handler(BaseHTTPRequestHandler):
             ).fetchone()
         if method == 'GET':
             if path == '/api/daily':
-                return self.daily(db, params)
+                return self.daily(db, params, user)
             if path == '/api/share-info':
                 value = os.environ.get('HARU_APP_DOWNLOAD_URL', '')
                 link = urlsplit(value)
@@ -305,6 +316,10 @@ class Handler(BaseHTTPRequestHandler):
                 return {'download': value if link.scheme == 'https' and link.hostname in allowed else None}
             if path == '/api/weekly':
                 return self.weekly_board(db, user, params)
+            if path == '/api/me/blocks':
+                self.require_user(user)
+                rows = db.execute('SELECT u.id,u.name FROM user_blocks b JOIN users u ON u.id=b.blocked_id WHERE b.blocker_id=? ORDER BY u.name', (user['id'],))
+                return {'users': [dict(row) for row in rows]}
             if path == '/api/me':
                 if user and user['session_expires'] <= now + 7 * 86400:
                     renewed = db.execute(
@@ -313,18 +328,18 @@ class Handler(BaseHTTPRequestHandler):
                     )
                     if renewed.rowcount:
                         self.session(token, SESSION_AGE)
-                return {'user': self.public_user(user)}
+                return {'user': self.public_user(db,user)}
             match = re.fullmatch(r'/api/quotes/([A-Za-z0-9_-]+)', path)
             if match:
-                return self.quote_detail(db, self.quote(db, match[1]), user)
+                return self.quote_detail(db, self.quote(db, match[1], user), user)
             if path == '/api/me/comments':
                 self.require_user(user)
                 comments = db.execute(
-                    """SELECT c.id,c.text,c.created_at AS createdAt,c.quote_id AS quoteId,q.text AS quote,
+                    f"""SELECT c.id,c.text,c.created_at AS createdAt,c.quote_id AS quoteId,q.text AS quote,
                        (SELECT COUNT(*) FROM comment_votes WHERE comment_id=c.id AND value=1) AS up,
                        (SELECT COUNT(*) FROM comment_votes WHERE comment_id=c.id AND value=-1) AS down
                        FROM comments c JOIN quotes q ON q.id=c.quote_id
-                       WHERE c.user_id=? AND q.hidden=0 ORDER BY c.created_at DESC,c.id""",
+                       WHERE c.user_id=?1 AND q.hidden=0 AND {VISIBLE_COMMENT} AND {visible_author("q.user_id")} ORDER BY c.created_at DESC,c.id""",
                     (user['id'],),
                 )
                 return {'comments': [dict(row) for row in comments]}
@@ -335,11 +350,11 @@ class Handler(BaseHTTPRequestHandler):
             admin_quote = re.fullmatch(r'/api/admin/quotes/([A-Za-z0-9_-]+)', path)
             if admin_quote:
                 self.require_admin(user)
-                quote = db.execute('SELECT * FROM quotes WHERE id=? AND user_id IS NOT NULL',
+                quote = db.execute('SELECT * FROM quotes WHERE id=?',
                                    (admin_quote[1],)).fetchone()
                 if quote is None:
                     raise APIError(404, '제출 문장을 찾을 수 없어요.')
-                return self.quote_detail(db, quote, user) | {'hidden': bool(quote['hidden'])}
+                return self.quote_detail(db, quote, user, moderating=True) | {'hidden': bool(quote['hidden'])}
             if path == '/api/admin/dashboard':
                 self.require_admin(user)
                 return self.dashboard(db)
@@ -356,10 +371,25 @@ class Handler(BaseHTTPRequestHandler):
                 db.execute('DELETE FROM sessions WHERE token=?', (token_digest(token),))
                 self.session()
                 return {}
-            if path == '/api/quotes':
+            if path == '/api/me/community-consent':
                 self.require_user(user)
+                if body.get('version') != TERMS_VERSION:
+                    raise APIError(400, '최신 운영정책을 확인해 주세요.')
+                db.execute('''INSERT INTO community_consents VALUES(?,?,?) ON CONFLICT(user_id)
+                    DO UPDATE SET version=excluded.version,accepted_at=excluded.accepted_at WHERE version<>excluded.version''',
+                    (user['id'],TERMS_VERSION,datetime.now(timezone.utc).isoformat()))
+                return {'user': self.public_user(db,user)}
+            if path == '/api/me/blocks':
+                self.require_user(user)
+                target = body.get('userId')
+                if type(target) is not int or not 0 < target < 2**53:
+                    raise APIError(400, '사용자를 확인해 주세요.')
+                db.execute('DELETE FROM user_blocks WHERE blocker_id=? AND blocked_id=?', (user['id'],target))
+                return {}
+            if path == '/api/quotes':
+                self.require_consent(db,user)
                 return self.submit_quote(db, user, body)
-            match = re.fullmatch(r'/api/(quotes|comments)/([A-Za-z0-9_-]+)/(vote|comments|report|hide)', path)
+            match = re.fullmatch(r'/api/(quotes|comments)/([A-Za-z0-9_-]+)/(vote|comments|report|hide|block)', path)
             if match:
                 self.require_user(user)
                 return self.interact(db, user, match.groups(), body)
@@ -379,7 +409,7 @@ class Handler(BaseHTTPRequestHandler):
             except sqlite3.IntegrityError:
                 raise APIError(409, '이미 사용 중인 닉네임이에요.') from None
             db.execute('UPDATE quotes SET author=? WHERE user_id=?', (name,user['id']))
-            return {'user': self.public_user(db.execute('SELECT * FROM users WHERE id=?', (user['id'],)).fetchone())}
+            return {'user': self.public_user(db,db.execute('SELECT * FROM users WHERE id=?', (user['id'],)).fetchone())}
         if method == 'POST' and path == '/api/me/password':
             self.require_user(user)
             if not password_matches(validated_password(body.get('currentPassword'),1),user['password']):
@@ -391,12 +421,20 @@ class Handler(BaseHTTPRequestHandler):
             db.execute('DELETE FROM sessions WHERE user_id=? AND token<>?',(user['id'],token_digest(token)))
             return {}
         if (method, path) in {('DELETE', '/api/me'), ('POST', '/api/delete-account')}:
-            self.require_user(user)
-            password = body.get('password')
-            if not isinstance(password, str) or not 1 <= len(password) <= 128 or not password_matches(password, user['password']):
-                raise APIError(403, '비밀번호를 확인해 주세요.')
-            db.execute('DELETE FROM users WHERE id=?', (user['id'],))
-            self.session()
+            external = method == 'POST' and isinstance(body.get('loginId'), str)
+            account = user
+            if external:
+                login_id = normalized(body['loginId'], 24, '아이디를 입력해 주세요.', single_line=True)
+                account = db.execute('SELECT * FROM users WHERE login_id=? OR (login_id IS NULL AND name=?) ORDER BY login_id IS NULL LIMIT 1',
+                                     (login_id,login_id)).fetchone()
+            else:
+                self.require_user(user)
+            password = validated_password(body.get('password'),1)
+            if not password_matches(password, account['password'] if account else '00' * 16 + ':' + '0' * 128) or not account:
+                raise APIError(403, '아이디 또는 비밀번호를 확인해 주세요.')
+            db.execute('DELETE FROM users WHERE id=?', (account['id'],))
+            if not external or (user and user['id'] == account['id']):
+                self.session()
             return {}
         raise APIError(404, '요청하신 주소를 찾을 수 없어요.')
 
@@ -406,14 +444,30 @@ class Handler(BaseHTTPRequestHandler):
             raise APIError(401, '로그인 후 이용해 주세요.')
 
     @classmethod
+    def require_consent(cls, db, user):
+        cls.require_user(user)
+        if not cls.public_user(db,user)['communityConsent']:
+            raise APIError(403, '게시하기 전에 이용약관과 커뮤니티 운영정책에 동의해 주세요.')
+
+    @staticmethod
+    def block(db, user, target):
+        if target is None or target == user['id']:
+            raise APIError(400, '차단할 수 없는 사용자예요.')
+        db.execute('INSERT OR IGNORE INTO user_blocks VALUES(?,?)', (user['id'],target))
+        return {}
+
+    @classmethod
     def require_admin(cls, user):
         cls.require_user(user)
         if not user['admin']:
             raise APIError(403, '관리자만 이용할 수 있어요.')
 
     @staticmethod
-    def public_user(user):
-        return {'name': user['name'], 'loginId': user['login_id'] or user['name'], 'admin': bool(user['admin'])} if user else None
+    def public_user(db,user):
+        if not user:
+            return None
+        consent = db.execute('SELECT version FROM community_consents WHERE user_id=?', (user['id'],)).fetchone()
+        return {'communityConsent': bool(consent and consent['version'] == TERMS_VERSION), 'name': user['name'], 'loginId': user['login_id'] or user['name'], 'admin': bool(user['admin'])}
 
     def authenticate(self, db, path, body, token):
         signup = path == '/api/signup'
@@ -442,11 +496,12 @@ class Handler(BaseHTTPRequestHandler):
         db.execute('DELETE FROM sessions WHERE expires<=? OR token=?', (now, token_digest(token)))
         db.execute('INSERT INTO sessions VALUES(?,?,?)', (token_digest(new_token), user['id'], now + SESSION_AGE))
         self.session(new_token, SESSION_AGE)
-        return {'user': self.public_user(user)}
+        return {'user': self.public_user(db,user)}
 
     @staticmethod
-    def quote(db, quote_id):
-        row = db.execute('SELECT * FROM quotes WHERE id=? AND hidden=0', (quote_id,)).fetchone()
+    def quote(db, quote_id, user=None):
+        row = db.execute(f"SELECT * FROM quotes q WHERE id=?2 AND hidden=0 AND {visible_author('q.user_id')}",
+                         (user['id'] if user else None,quote_id)).fetchone()
         if not row:
             raise APIError(404, '문장을 찾을 수 없어요.')
         return row
@@ -469,18 +524,18 @@ class Handler(BaseHTTPRequestHandler):
             f"""SELECT q.id,q.text,q.author,q.category,q.day,
                COUNT(CASE WHEN v.value=1 THEN 1 END) AS up,
                COUNT(CASE WHEN v.value=-1 THEN 1 END) AS down,
-               COALESCE(MAX(CASE WHEN v.user_id=? THEN v.value END),0) AS vote,
-               (SELECT COUNT(*) FROM comments WHERE quote_id=q.id) AS comments
+               COALESCE(MAX(CASE WHEN v.user_id=?1 THEN v.value END),0) AS vote,
+               (SELECT COUNT(*) FROM comments c WHERE c.quote_id=q.id AND {VISIBLE_COMMENT} AND {visible_author('c.user_id')}) AS comments
                FROM quotes q LEFT JOIN quote_votes v ON v.quote_id=q.id
-               WHERE q.user_id IS NOT NULL AND q.hidden=0 AND q.day BETWEEN ? AND ?
+               WHERE q.user_id IS NOT NULL AND q.hidden=0 AND q.day BETWEEN ?2 AND ?3 AND {visible_author('q.user_id')}
                GROUP BY q.id ORDER BY {order} LIMIT 100""",
             (user['id'] if user else None, start.isoformat(), now.isoformat()),
         )
         counts = db.execute(
-            """SELECT COUNT(CASE WHEN day>=? THEN 1 END) AS week,
-               COUNT(CASE WHEN day>=? THEN 1 END) AS month,COUNT(*) AS "all"
-               FROM quotes WHERE user_id IS NOT NULL AND hidden=0 AND day<=?""",
-            ((now - timedelta(days=now.weekday())).isoformat(), now.replace(day=1).isoformat(), now.isoformat()),
+            f"""SELECT COUNT(CASE WHEN day>=?2 THEN 1 END) AS week,
+               COUNT(CASE WHEN day>=?3 THEN 1 END) AS month,COUNT(*) AS "all"
+               FROM quotes q WHERE user_id IS NOT NULL AND hidden=0 AND day<=?4 AND {visible_author('q.user_id')}""",
+            (user['id'] if user else None,(now - timedelta(days=now.weekday())).isoformat(), now.replace(day=1).isoformat(), now.isoformat()),
         ).fetchone()
         return {'quotes': [dict(row) for row in rows], 'counts': dict(counts)}
 
@@ -514,7 +569,7 @@ class Handler(BaseHTTPRequestHandler):
         )
         return json.loads(db.execute('SELECT ids FROM daily WHERE day=?', (key,)).fetchone()['ids'])
 
-    def daily(self, db, params):
+    def daily(self, db, params, user=None):
         current = today()
         value = params.get('date', [current.isoformat()])[0]
         if not re.fullmatch(r'\d{4}-\d{2}-\d{2}', value, re.ASCII):
@@ -554,7 +609,7 @@ class Handler(BaseHTTPRequestHandler):
                 db.execute('INSERT INTO daily(day, ids) VALUES(?,?)', (value, json.dumps(ids)))
         quotes = []
         for quote_id in dict.fromkeys(ids + seed_ids):
-            row = db.execute('SELECT * FROM quotes WHERE id=? AND hidden=0', (quote_id,)).fetchone()
+            row = db.execute(f"SELECT * FROM quotes q WHERE id=?2 AND hidden=0 AND {visible_author('q.user_id')}", (user['id'] if user else None,quote_id)).fetchone()
             if row:
                 quotes.append(self.public_quote(row))
                 if len(quotes) == 3:
@@ -591,14 +646,15 @@ class Handler(BaseHTTPRequestHandler):
         ).fetchone()
         return {'up': row['up'], 'down': row['down'], 'vote': row['vote'] or 0}
 
-    def quote_detail(self, db, quote, user):
+    def quote_detail(self, db, quote, user, moderating=False):
         detail = self.public_quote(quote)
+        detail['blockable'] = quote['user_id'] is not None and (not user or quote['user_id'] != user['id'])
         detail['owned'] = bool(user and quote['user_id'] == user['id'])
         detail.update(self.tally(db, 'quote_votes', 'quote_id', quote['id'], user))
         rows = db.execute(
-            '''SELECT c.id,c.text,u.name AS author,c.created_at AS createdAt,c.user_id
+            f'''SELECT c.id,c.text,u.name AS author,c.created_at AS createdAt,c.user_id
                FROM comments c JOIN users u ON u.id=c.user_id
-               WHERE c.quote_id=? ORDER BY c.created_at,c.id''', (quote['id'],)
+               WHERE c.quote_id=?2 AND (?3 OR ({VISIBLE_COMMENT} AND {visible_author('c.user_id')})) ORDER BY c.created_at,c.id''', (user['id'] if user else None,quote['id'],int(moderating))
         )
         detail['comments'] = [
             {key:row[key] for key in row.keys() if key != 'user_id'}
@@ -611,12 +667,16 @@ class Handler(BaseHTTPRequestHandler):
     def interact(self, db, user, parts, body):
         kind, target, action = parts
         if kind == 'comments':
-            if action not in {'vote', 'report'}:
+            if action not in {'vote', 'report', 'block'}:
                 raise APIError(404, '요청하신 주소를 찾을 수 없어요.')
-            comment = db.execute('SELECT quote_id FROM comments WHERE id=?', (target,)).fetchone()
+            comment = db.execute(f'SELECT quote_id,user_id FROM comments c WHERE id=? AND {VISIBLE_COMMENT}', (target,)).fetchone()
             if not comment:
                 raise APIError(404, '댓글을 찾을 수 없어요.')
-            self.quote(db, comment['quote_id'])
+            self.quote(db, comment['quote_id'],user)
+            if action == 'block':
+                return self.block(db,user,comment['user_id'])
+            if not db.execute(f"SELECT id FROM comments c WHERE id=?2 AND {visible_author('c.user_id')}", (user['id'],target)).fetchone():
+                raise APIError(404, '댓글을 찾을 수 없어요.')
             if action == 'vote':
                 return self.vote(db, 'comment_votes', 'comment_id', target, user, body)
             reason = normalized(body.get('reason'), 400, '신고 이유를 1~400자로 입력해 주세요.')
@@ -632,12 +692,16 @@ class Handler(BaseHTTPRequestHandler):
             if db.execute('UPDATE quotes SET hidden=1 WHERE id=?', (target,)).rowcount == 0:
                 raise APIError(404, '문장을 찾을 수 없어요.')
             return {}
-        self.quote(db, target)
+        if action == 'block':
+            return self.block(db,user,self.quote(db,target)['user_id'])
+        self.quote(db, target,user)
         if action == 'vote':
             self.weekly_slate(db, today())
             return self.vote(db, 'quote_votes', 'quote_id', target, user, body)
         if action == 'comments':
+            self.require_consent(db,user)
             text = normalized(body.get('text'), 400, '댓글을 1~400자로 입력해 주세요.')
+            validate_quote_text(text)
             comment_id = secrets.token_hex(12)
             db.execute(
                 'INSERT INTO comments VALUES(?,?,?,?,?)',
@@ -678,7 +742,7 @@ class Handler(BaseHTTPRequestHandler):
             """SELECT r.quote_id,r.user_id,r.reason,r.reviewed,u.name AS reporter,q.text,q.hidden,NULL AS comment_id
                FROM reports r JOIN users u ON r.user_id=u.id JOIN quotes q ON r.quote_id=q.id
                UNION ALL
-               SELECT q.id,r.user_id,r.reason,r.reviewed,u.name,c.text,q.hidden,c.id
+               SELECT q.id,r.user_id,r.reason,r.reviewed,u.name,c.text,(q.hidden OR EXISTS(SELECT 1 FROM hidden_comments h WHERE h.comment_id=c.id)),c.id
                FROM comment_reports r JOIN users u ON r.user_id=u.id
                JOIN comments c ON c.id=r.comment_id JOIN quotes q ON q.id=c.quote_id
                ORDER BY 4,1,2""")]
@@ -705,6 +769,9 @@ class Handler(BaseHTTPRequestHandler):
             db.execute('UPDATE quotes SET hidden=? WHERE id=?', (body['hidden'], target))
         elif action == 'review' and isinstance(target, str) and type(body.get('reporter')) is int:
             db.execute('UPDATE reports SET reviewed=1 WHERE quote_id=? AND user_id=?', (target, body['reporter']))
+        elif action == 'hide-comment' and isinstance(target, str):
+            db.execute('INSERT OR IGNORE INTO hidden_comments SELECT id FROM comments WHERE id=?', (target,))
+            db.execute('UPDATE comment_reports SET reviewed=1 WHERE comment_id=?', (target,))
         elif action == 'review-comment' and isinstance(target, str) and type(body.get('reporter')) is int:
             db.execute('UPDATE comment_reports SET reviewed=1 WHERE comment_id=? AND user_id=?', (target, body['reporter']))
         elif action == 'seed':

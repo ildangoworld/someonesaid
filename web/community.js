@@ -97,7 +97,7 @@ async function request(path, method = 'GET', body) {
   return result;
 }
 
-export function initCommunity({ navigate, shareQuote, isSaved, toggleSaved, toast, onChange }) {
+export function initCommunity({ navigate, shareQuote, isSaved, toggleSaved, toast, onChange, onVisibilityChange }) {
   const dialog = document.getElementById('community-dialog');
   const content = document.getElementById('dialog-content');
   let user = null;
@@ -189,6 +189,26 @@ export function initCommunity({ navigate, shareQuote, isSaved, toggleSaved, toas
     return { form, submit };
   }
 
+  function openCommunityConsent(after, host = dialog) {
+    const screen = view('', '게시하기 전에 확인해 주세요', null, false, host, true);
+    screen.node.append(element('p','dialog-copy','괴롭힘, 혐오 표현, 개인정보 공개 등 운영정책을 위반하는 내용은 게시할 수 없어요.'));
+    const rules = element('a','dialog-link','이용약관 및 커뮤니티 운영정책 보기');
+    rules.href = '/terms#community';
+    screen.node.append(rules);
+    const {form,submit} = formFor(screen,'동의하고 계속하기',async () => {
+      const result = await request('/me/community-consent','POST',{version:'2026-12-10'});
+      setUser(result.user);
+      if (screen.active()) {
+        host.close();
+        after();
+      }
+    });
+    const actions = element('div','dialog-actions');
+    actions.append(button('취소','dialog-link',() => host.close()),submit);
+    form.append(actions);
+    screen.node.append(form);
+  }
+
   function openAuth({ after, back, signup = false, name, host = dialog } = {}) {
     const screen = view('', signup ? '회원가입' : '로그인', null, false, host, true);
     const username = control('input', 'community-name', { type: 'text', autocomplete: 'username', autocapitalize: 'none', spellcheck: false, value: name ?? (signup ? '' : rememberedName()) });
@@ -219,7 +239,13 @@ export function initCommunity({ navigate, shareQuote, isSaved, toggleSaved, toas
     const passwordHint = signup ? element('span', 'dialog-hint', '6~128자로 입력해 주세요.') : null;
     form.append(field(signup ? '아이디 (영문·숫자)' : '아이디', username));
     if (nickname) form.append(field('닉네임',nickname));
-    form.append(field('비밀번호', password, passwordHint), actions);
+    form.append(field('비밀번호', password, passwordHint));
+    if (signup) {
+      const privacy = element('a','dialog-link','개인정보처리방침');
+      privacy.href = '/privacy';
+      form.append(privacy);
+    }
+    form.append(actions);
     screen.node.append(form);
   }
 
@@ -277,6 +303,9 @@ export function initCommunity({ navigate, shareQuote, isSaved, toggleSaved, toas
     if (!user) {
       composer.append(button('로그인하고 문장 쓰기','dialog-secondary',() =>
         openAuth({ after: () => { dialog.close(); openBoard(); } }),'feather'));
+    } else if (!user.communityConsent) {
+      composer.append(button('커뮤니티 정책 확인하고 문장 쓰기','dialog-secondary',
+        () => openCommunityConsent(openBoard),'feather'));
     } else {
       const choices = await categories;
       if (!active()) return;
@@ -608,6 +637,51 @@ export function initCommunity({ navigate, shareQuote, isSaved, toggleSaved, toas
     screen.node.append(form);
   }
 
+  function openBlock(subject, kind, after) {
+    if (!user) return openAuth({host:reportDialog, after:() => openBlock(subject,kind,after)});
+    const screen = view('', '이 사용자를 차단할까요?', null, false, reportDialog, true);
+    screen.node.append(element('p','dialog-copy', `${subject.author} 님과 서로의 문장과 댓글이 보이지 않아요.`));
+    const {form,submit} = formFor(screen,'차단',async () => {
+      await request(`/${kind}/${encodeURIComponent(subject.id)}/block`,'POST',{});
+      if (screen.active()) {
+        reportDialog.close();
+        after();
+        onVisibilityChange();
+        toast('사용자를 차단했어요.');
+      }
+    });
+    const actions = element('div','dialog-actions');
+    actions.append(button('취소','dialog-link',() => reportDialog.close()),submit);
+    form.append(actions);
+    screen.node.append(form);
+  }
+
+  async function openBlockedUsers() {
+    const screen = view('', '차단한 사용자', null, false, dialog, true);
+    const list = element('div','profile-list');
+    screen.node.append(list);
+    try {
+      const result = await request('/me/blocks');
+      if (!screen.active()) return;
+      if (!result.users.length) list.append(element('p','dialog-copy','차단한 사용자가 없어요.'));
+      for (const blocked of result.users) {
+        const {form,submit} = formFor(screen,'차단 해제',async () => {
+          await request('/me/blocks','POST',{userId:blocked.id});
+          onVisibilityChange();
+          if (screen.active()) {
+            toast('차단을 해제했어요.');
+            await openBlockedUsers();
+          }
+        });
+        form.classList.add('blocked-user-row');
+        form.append(element('span','',blocked.name),submit);
+        list.append(form);
+      }
+    } catch (error) {
+      if (screen.active()) errorTo(screen.error,error);
+    }
+  }
+
   async function openDetail(id, { sort = 'best', notice = '', focus = '', fromAdmin = false, failure = '', draft = '', activity } = {}) {
     const path = `/quotes/${encodeURIComponent(id)}`;
     const screen = view('', activity?.title ?? '댓글', null, true);
@@ -682,7 +756,7 @@ export function initCommunity({ navigate, shareQuote, isSaved, toggleSaved, toas
       dialog.close();
       refreshActivityIfOpen();
       toast('문장을 삭제했어요.');
-    } : null,() => openReport(quote,screen));
+    } : null,() => openReport(quote,screen),quote.blockable ? () => openBlock(quote,'quotes',() => dialog.close()) : null);
     if (fromAdmin) quoteActions.append(button('신고 관리로 돌아가기', 'dialog-link', openAdmin, 'arrow-left'));
     const card = element('div', 'discussion-quote weekly-item');
     card.append(menu,element('blockquote', 'detail-quote', quote.text));
@@ -769,7 +843,8 @@ export function initCommunity({ navigate, shareQuote, isSaved, toggleSaved, toas
           renderComments();
           toast('댓글을 삭제했어요.');
           refreshActivityIfOpen();
-        } : null,() => openReport(comment,screen,'comments')));
+        } : null,() => openReport(comment,screen,'comments'),comment.owned ? null :
+          () => openBlock(comment,'comments',() => back())));
         card.append(byline, element('p', 'comment-text', comment.text), actions);
         commentCards.set(comment.id, card);
         list.insertBefore(card, position);
@@ -778,7 +853,7 @@ export function initCommunity({ navigate, shareQuote, isSaved, toggleSaved, toas
     renderComments();
     fixed.append(commentHeader);
     scroll.append(list);
-    if (user) {
+    if (user?.communityConsent) {
       const comment = control('textarea', 'community-comment', { rows: 1, value: draft });
       const counter = element('span', 'dialog-hint');
       limitText(comment, 400, '댓글을 400자 이내로 입력해 주세요.', counter);
@@ -802,6 +877,9 @@ export function initCommunity({ navigate, shareQuote, isSaved, toggleSaved, toas
         if (!submit.disabled) form.requestSubmit(submit);
       });
       screen.node.append(form);
+    } else if (user) {
+      screen.node.append(button('커뮤니티 정책 확인하고 댓글 쓰기','comment-login',
+        () => openCommunityConsent(() => back({focus:'community-comment'}),reportDialog),'message'));
     } else {
       const returnToComment = () => back({ focus: 'community-comment' });
       const login = button('댓글을 남겨 주세요', 'comment-login', () => openAuth({
@@ -814,7 +892,7 @@ export function initCommunity({ navigate, shareQuote, isSaved, toggleSaved, toas
     else if (activity?.commentId) document.getElementById('comment-' + activity.commentId)?.scrollIntoView({block:'nearest'});
   }
 
-  function deletionMenu(kind, id, after, report) {
+  function deletionMenu(kind, id, after, report, block) {
     const menu = element('details','delete-menu');
     const trigger = element('summary');
     trigger.setAttribute('aria-label','글 관리');
@@ -840,6 +918,10 @@ export function initCommunity({ navigate, shareQuote, isSaved, toggleSaved, toas
     if (report) options.append(button('신고하기','post-report-option',() => {
       menu.open = false;
       report();
+    }));
+    if (block) options.append(button('사용자 차단','post-report-option',() => {
+      menu.open = false;
+      block();
     }));
     if (after) options.append(remove);
     menu.append(trigger,options);
@@ -969,7 +1051,8 @@ export function initCommunity({ navigate, shareQuote, isSaved, toggleSaved, toas
     menu.append(row('내가 올린 문장',() => navigate('my-quotes')),
       row('내가 쓴 댓글',() => navigate('my-comments')),
       row('닉네임 변경',() => editAccount(false)),
-      row('비밀번호 변경',() => editAccount(true)));
+      row('비밀번호 변경',() => editAccount(true)),
+      row('차단한 사용자',openBlockedUsers));
     if (user.admin) {
       const admin = element('a','profile-row');
       admin.href = '/admin';

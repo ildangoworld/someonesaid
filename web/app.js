@@ -1,6 +1,6 @@
 import { initCardTools } from './card-tools.js?v=store-name-1';
 import { icon } from './icons.js?v=inline-tools-1';
-import { initCommunity } from './community.js?v=static-period-content-1';
+import { initCommunity } from './community.js?v=launch-policy-1';
 import { initMorning } from './morning.js?v=system-time-picker-1';
 
 const $ = (selector) => document.querySelector(selector);
@@ -26,12 +26,23 @@ try {
 } catch {}
 let page, index = 0, quotes = [], loadedDate = '', currentUser = null;
 let requestSerial = 0, savedSerial = 0;
-const community = initCommunity({ navigate:go, shareQuote:(quote) => shareCard(quote), isSaved:id => saved.includes(id), toggleSaved, toast:showToast, onChange(user) {
+function refreshVisibleContent() {
+  loadDaily();
+  if (page === 'saved') paintSaved();
+  if (page === 'my-comments') community.loadActivity(page);
+}
+const community = initCommunity({ navigate:go, shareQuote:(quote) => shareCard(quote), isSaved:id => saved.includes(id), toggleSaved, toast:showToast,
+  onVisibilityChange() {
+    refreshVisibleContent();
+    if (page === 'write') community.openBoard();
+  },
+  onChange(user) {
   const changed = currentUser?.name !== user?.name;
   currentUser = user;
   if (changed && page === 'write' && !$('#community-dialog').open) community.openBoard();
   community.renderAccount();
-  if (changed && (page === 'my-quotes' || page === 'my-comments')) community.loadActivity(page);
+  if (changed) refreshVisibleContent();
+  if (changed && page === 'my-quotes') community.loadActivity(page);
 } });
 
 function make(tag, className, text) {

@@ -61,13 +61,37 @@ class CommunityTest(unittest.TestCase):
         finally:
             connection.close()
 
-    def signup(self, name):
+    def signup(self, name, accept=True):
         status, body, cookie = self.request('POST', '/api/signup', {'name': name, 'password': 'password123', 'admin': True})
         self.assertEqual(status, 200)
-        self.assertEqual(body, {'user': {'name': name, 'loginId': login_id(name), 'admin': False}})
+        self.assertEqual(body, {'user': {'name': name, 'loginId': login_id(name), 'admin': False, 'communityConsent': False}})
         self.assertIn('HttpOnly', cookie)
         self.assertIn('SameSite=Lax', cookie)
-        return cookie.split(';')[0]
+        cookie = cookie.split(';')[0]
+        if accept:
+            self.assertEqual(self.request('POST','/api/me/community-consent',{'version':'2026-12-10'},cookie)[0],200)
+        return cookie
+
+    def test_consent_block_and_external_deletion(self):
+        author = self.signup('첫회원', accept=False)
+        reader = self.signup('둘회원')
+        self.assertEqual(self.request('POST','/api/quotes',{'text':'문장'},author)[0],403)
+        self.assertEqual(self.request('POST','/api/me/community-consent',{'version':'old'},author)[0],400)
+        self.assertEqual(self.request('POST','/api/me/community-consent',{'version':'2026-12-10'},author)[0],200)
+        status, quote, _ = self.request('POST','/api/quotes',{'text':'문장'},author)
+        self.assertEqual(status,200)
+        path = '/api/quotes/' + quote['id']
+        self.assertEqual(self.request('POST',path+'/block',{},reader)[0],200)
+        self.assertEqual(self.request('GET',path,cookie=reader)[0],404)
+        self.assertEqual(self.request('GET',path)[0],200)
+        blocked = self.request('GET','/api/me/blocks',cookie=reader)[1]['users'][0]
+        self.assertEqual(blocked['name'],'첫회원')
+        self.assertEqual(self.request('POST','/api/me/blocks',{'userId':blocked['id']},reader)[0],200)
+        self.assertEqual(self.request('GET',path,cookie=reader)[0],200)
+        credentials = {'loginId':login_id('첫회원'),'password':'wrong'}
+        self.assertEqual(self.request('POST','/api/delete-account',credentials)[0],403)
+        self.assertEqual(self.request('POST','/api/delete-account',credentials | {'password':'password123'})[0],200)
+        self.assertEqual(self.request('GET',path)[0],404)
 
     def test_member_history_and_admin_dashboard(self):
         reader = self.signup('작성자')
