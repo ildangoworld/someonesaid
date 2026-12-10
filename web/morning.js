@@ -840,8 +840,6 @@ export function initMorning(container = document.querySelector('#morning'), toas
       persist();
     }
     statusText = {
-      scheduled: '알림을 설정했어요.',
-      cancelled: '',
       denied: '기기의 알림 설정에서 앱 알림을 허용해 주세요.',
       error: '알림을 설정할 수 없어요.',
     }[status] || '';

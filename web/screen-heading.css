@@ -1,0 +1,36 @@
+:root {
+  --ui-font: "Apple SD Gothic Neo", "Noto Sans KR", "Noto Sans CJK KR", "Malgun Gothic", system-ui, sans-serif;
+}
+
+.screen-heading {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  gap: .35rem;
+  font-family: var(--ui-font);
+}
+.screen-heading > h1 {
+  display: flex;
+  align-items: center;
+  min-block-size: 44px;
+  margin: 0;
+  color: inherit;
+  font-size: clamp(1.3rem, calc(var(--reader-width, 100vw) * .022), 1.65rem);
+  font-weight: 600;
+  letter-spacing: -.035em;
+  line-height: 1.35;
+}
+.screen-heading > .screen-back {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 44px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.screen-heading > .screen-back[hidden] { display: none; }

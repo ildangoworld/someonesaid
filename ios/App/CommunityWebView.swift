@@ -466,7 +466,7 @@ private final class HaruTimePicker: UIViewController, UIAdaptivePresentationCont
         picker.preferredDatePickerStyle = .wheels
         picker.date = Calendar.current.date(bySettingHour: hour, minute: minute, second: 0, of: Date()) ?? Date()
         if let sheet = sheetPresentationController {
-            sheet.detents = [.custom { _ in 270 }]
+            sheet.detents = [.custom { _ in 280 }]
             sheet.prefersGrabberVisible = true
         }
         presentationController?.delegate = self
@@ -478,20 +478,27 @@ private final class HaruTimePicker: UIViewController, UIAdaptivePresentationCont
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .systemBackground
-        let toolbar = UIToolbar()
-        toolbar.setItems([
-            UIBarButtonItem(systemItem: .flexibleSpace),
-            UIBarButtonItem(title: "완료", style: .done, target: self, action: #selector(done))
-        ], animated: false)
-        let stack = UIStackView(arrangedSubviews: [toolbar, picker])
-        stack.axis = .vertical
-        stack.translatesAutoresizingMaskIntoConstraints = false
-        view.addSubview(stack)
+        let doneButton = UIButton(type: .system)
+        doneButton.setTitle("완료", for: .normal)
+        doneButton.titleLabel?.font = .preferredFont(forTextStyle: .headline)
+        doneButton.titleLabel?.adjustsFontForContentSizeCategory = true
+        doneButton.addTarget(self, action: #selector(done), for: .touchUpInside)
+
+        picker.translatesAutoresizingMaskIntoConstraints = false
+        doneButton.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(picker)
+        view.addSubview(doneButton)
+
+        let safeArea = view.safeAreaLayoutGuide
         NSLayoutConstraint.activate([
-            stack.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
-            stack.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
-            stack.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor),
-            toolbar.heightAnchor.constraint(equalToConstant: 44)
+            picker.topAnchor.constraint(equalTo: safeArea.topAnchor, constant: 20),
+            picker.leadingAnchor.constraint(equalTo: safeArea.leadingAnchor, constant: 16),
+            picker.trailingAnchor.constraint(equalTo: safeArea.trailingAnchor, constant: -16),
+            picker.bottomAnchor.constraint(equalTo: doneButton.topAnchor, constant: -4),
+            doneButton.trailingAnchor.constraint(equalTo: safeArea.trailingAnchor, constant: -20),
+            doneButton.bottomAnchor.constraint(equalTo: safeArea.bottomAnchor, constant: -8),
+            doneButton.widthAnchor.constraint(greaterThanOrEqualToConstant: 52),
+            doneButton.heightAnchor.constraint(greaterThanOrEqualToConstant: 44)
         ])
     }
 
