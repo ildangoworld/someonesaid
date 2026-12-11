@@ -436,6 +436,17 @@ html:has(.reader-app), .reader-app {
 html:is([data-keyboard-open],[data-native-keyboard-open]) .reader-app #main[data-screen="morning"] .reader-links {
   display: none;
 }
+.reader-community-actions {
+  display: flex;
+  align-items: center;
+  gap: .2rem;
+}
+.reader-community-divider {
+  width: 1px;
+  height: .9rem;
+  background: currentColor;
+  opacity: .35;
+}
 .reader-community-link {
   display: inline-flex;
   align-items: center;

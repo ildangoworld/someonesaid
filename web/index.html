@@ -11,7 +11,7 @@
       document.documentElement.setAttribute('data-haru-native', '');
     }
   </script>
-  <link rel="stylesheet" href="/style.css?v=custom-image-1">
+  <link rel="stylesheet" href="/style.css?v=home-image-action-1">
   <link rel="stylesheet" href="/screen-heading.css?v=1">
   <link rel="stylesheet" href="/morning.css?v=mobile-width-1">
   <script type="module" src="/app.js?v=custom-image-1"></script>
@@ -32,11 +32,14 @@
             <button class="round" id="themes" aria-label="배경 선택"><i data-icon="widgets"></i></button>
             <button class="round save" id="save" aria-label="문장 보관하기"><i data-icon="bookmark"></i></button>
             <button class="round" id="share-quote" aria-label="문장 이미지 공유"><i data-icon="share"></i></button>
-            <button class="round" id="make-quote-image" type="button" aria-label="직접 이미지 만들기" title="직접 이미지 만들기"><i data-icon="feather"></i></button>
             <button class="round" id="discuss" aria-label="댓글과 반응"><i data-icon="message"></i></button>
           </div>
           <div class="pager"><button id="prev" aria-label="이전 문장"><i data-icon="chevron-left"></i></button><span id="position" aria-live="polite"></span><button id="next" aria-label="다음 문장"><i data-icon="chevron-right"></i></button></div>
-          <button class="reader-community-link" type="button" data-page="write"><i data-icon="book"></i>누군가의 문장</button>
+          <div class="reader-community-actions">
+            <button class="reader-community-link" type="button" data-page="write"><i data-icon="book"></i>누군가의 문장</button>
+            <span class="reader-community-divider" aria-hidden="true"></span>
+            <button class="round" id="make-quote-image" type="button" aria-label="직접 이미지 만들기" title="직접 이미지 만들기"><i data-icon="feather"></i></button>
+          </div>
         </div>
       </article>
       <section id="reader-connection-error" aria-labelledby="reader-connection-title" hidden>
