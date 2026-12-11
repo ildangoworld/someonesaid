@@ -11,10 +11,10 @@
       document.documentElement.setAttribute('data-haru-native', '');
     }
   </script>
-  <link rel="stylesheet" href="/style.css?v=policy-heading-1">
+  <link rel="stylesheet" href="/style.css?v=custom-image-1">
   <link rel="stylesheet" href="/screen-heading.css?v=1">
   <link rel="stylesheet" href="/morning.css?v=mobile-width-1">
-  <script type="module" src="/app.js?v=policy-heading-1"></script>
+  <script type="module" src="/app.js?v=custom-image-1"></script>
 </head>
 <body class="reader-app">
   <a class="skip" href="#main">본문으로 이동</a>
@@ -32,6 +32,7 @@
             <button class="round" id="themes" aria-label="배경 선택"><i data-icon="widgets"></i></button>
             <button class="round save" id="save" aria-label="문장 보관하기"><i data-icon="bookmark"></i></button>
             <button class="round" id="share-quote" aria-label="문장 이미지 공유"><i data-icon="share"></i></button>
+            <button class="round" id="make-quote-image" type="button" aria-label="직접 이미지 만들기" title="직접 이미지 만들기"><i data-icon="feather"></i></button>
             <button class="round" id="discuss" aria-label="댓글과 반응"><i data-icon="message"></i></button>
           </div>
           <div class="pager"><button id="prev" aria-label="이전 문장"><i data-icon="chevron-left"></i></button><span id="position" aria-live="polite"></span><button id="next" aria-label="다음 문장"><i data-icon="chevron-right"></i></button></div>
@@ -127,6 +128,17 @@
     <p id="reader-options-status" role="status"></p>
   </div>
 </dialog>
+<template id="custom-image-form">
+  <form class="dialog-form custom-image-form">
+    <label class="dialog-field"><span>문장</span>
+      <textarea name="text" rows="4" maxlength="240" placeholder="이미지에 넣을 문장을 적어 주세요." required></textarea>
+    </label>
+    <label class="dialog-field"><span>이름 (선택)</span>
+      <input name="author" type="text" maxlength="40" placeholder="이름이나 출처를 적어 주세요.">
+    </label>
+    <div class="dialog-actions"><button type="submit" class="dialog-primary">미리보기</button></div>
+  </form>
+</template>
 <dialog id="legal-dialog" aria-label="서비스 안내"></dialog>
 </body>
 </html>
