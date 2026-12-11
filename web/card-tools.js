@@ -67,14 +67,36 @@ async function renderCard(quote,theme) {
   context.textAlign = 'center';
   context.textBaseline = 'middle';
   const family = getComputedStyle(document.documentElement).getPropertyValue('--reading-font');
-  context.font = '500 68px '+family;
-  const lines = quote.text.split(/\r?\n/).flatMap(line => line.trim() ? linesFor(context,line,840) : ['']);
-  const start = 640-(lines.length-1)*51;
-  lines.forEach((line,i) => context.fillText(line,540,start+i*102));
-  context.font = '500 51px '+family;
-  context.globalAlpha = .76;
-  context.fillText(quote.author,540,start+lines.length*102+10,840);
-  context.globalAlpha = 1;
+  const paragraphs = quote.text.split(/\r?\n/);
+  const textCenter = 640;
+  const textBottom = 1160;
+  const lineSpacing = 1.5;
+  const authorScale = .75;
+  const authorGap = 10;
+  let fontSize = 68;
+  function wrap() {
+    context.font = '500 '+fontSize+'px '+family;
+    return paragraphs.flatMap(line => line.trim() ? linesFor(context,line,840) : ['']);
+  }
+  function bottomOfBlock(lineCount) {
+    const lastLineCenter = textCenter + (lineCount - 1) * fontSize * lineSpacing / 2;
+    const tail = quote.author ? fontSize * (lineSpacing + authorScale / 2) + authorGap : fontSize / 2;
+    return lastLineCenter + tail;
+  }
+  let lines = wrap();
+  while (fontSize > 32 && bottomOfBlock(lines.length) > textBottom) {
+    fontSize -= 2;
+    lines = wrap();
+  }
+  const lineHeight = fontSize * lineSpacing;
+  const start = textCenter - (lines.length - 1) * lineHeight / 2;
+  lines.forEach((line,i) => context.fillText(line,540,start+i*lineHeight));
+  if (quote.author) {
+    context.font = '500 '+(fontSize * authorScale)+'px '+family;
+    context.globalAlpha = .76;
+    context.fillText(quote.author,540,start+lines.length*lineHeight+authorGap,840);
+    context.globalAlpha = 1;
+  }
   const mark = await loadImage('/assets/mark.svg');
   context.drawImage(mark,512,1204,56,56);
   context.font = '600 30px '+family;
@@ -216,6 +238,14 @@ export function initCardTools(currentQuote) {
   const body = document.querySelector('#reader-options-body');
   const status = document.querySelector('#reader-options-status');
   let presentation = 0;
+  let previewUrl;
+  function clearPreview() {
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    previewUrl = null;
+  }
+  dialog.addEventListener('close',() => {
+    if (!dialog.open) clearPreview();
+  });
   const slots = Array.from({length:4}, (_,i) => {
     const id = 'photo-' + (i+1);
     const saved = fromStorage(photoKey + '.' + id) || (i === 0 ? fromStorage(photoKey) : null);
@@ -245,12 +275,14 @@ export function initCardTools(currentQuote) {
   }
   function show(label) {
     presentation++;
+    clearPreview();
     title.textContent = label;
     dialog.classList.toggle('image-sharing',label === '이미지로 공유');
     body.replaceChildren();
     status.textContent = '';
     title.tabIndex = -1;
     dialog.showModal();
+    dialog.scrollTop = 0;
     title.focus({preventScroll:true});
   }
   apply(theme);
@@ -317,7 +349,27 @@ export function initCardTools(currentQuote) {
     }
     body.append(grid,picker);
   };
-  async function shareQuote(quote) {
+  function editImage(draft) {
+    show('직접 이미지 만들기');
+    const form = document.querySelector('#custom-image-form').content.firstElementChild.cloneNode(true);
+    const {text,author} = form.elements;
+    text.value = draft?.text ?? '';
+    author.value = draft?.author ?? '';
+    text.addEventListener('input',() => { status.textContent = ''; });
+    form.addEventListener('submit',event => {
+      event.preventDefault();
+      const quote = {text:text.value.trim(),author:author.value.trim()};
+      if (!quote.text || quote.text.split('\n').length > 10) {
+        status.textContent = quote.text ? '문장을 10줄 이내로 적어 주세요.' : '문장을 입력해 주세요.';
+        text.focus();
+        return;
+      }
+      shareQuote(quote,() => editImage(quote));
+    });
+    body.append(form);
+  }
+
+  async function shareQuote(quote,edit) {
     if (!quote) return;
     show('이미지로 공유');
     const request = presentation;
@@ -327,6 +379,11 @@ export function initCardTools(currentQuote) {
     const actions = document.createElement('div');
     actions.className = 'dialog-actions';
     body.append(previewSlot, actions);
+    if (edit) {
+      const change = action('문장 수정',edit);
+      change.className = 'dialog-link custom-image-edit';
+      body.append(change);
+    }
     try {
       const [blob, shareInfo] = await Promise.all([renderCard(quote,theme),
         fetch('/api/share-info').then(response => response.json()).catch(() => ({}))]);
@@ -334,7 +391,7 @@ export function initCardTools(currentQuote) {
       if (!dialog.open || request !== presentation) return;
       const file = new File([blob],'누군가의 문장.jpg',{type:'image/jpeg'});
       const url = URL.createObjectURL(blob);
-      dialog.addEventListener('close',() => URL.revokeObjectURL(url),{once:true});
+      previewUrl = url;
       const preview = new Image();
       preview.src = url;
       preview.alt = quote.text;
@@ -397,6 +454,7 @@ export function initCardTools(currentQuote) {
       status.textContent = '이미지를 만들지 못했어요.';
     }
   }
+  document.querySelector('#make-quote-image').onclick = () => editImage();
   document.querySelector('#share-quote').onclick = () => shareQuote(currentQuote());
   shareQuote.saveTimeline = (...args) => saveTimelineImage(theme,...args);
   return shareQuote;
