@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {DatabaseSync} from 'node:sqlite';
 import worker from '../dist/server/index.js';
 
@@ -49,9 +50,24 @@ assert.equal((await submit('/api/delete-account',{loginId:'newmember',password:'
 sqlite.prepare('UPDATE users SET suspended=1 WHERE login_id=?').run('newmember');
 assert.equal((await submit('/api/delete-account',{loginId:'newmember',password:'testpassword'})).status,200);
 assert.equal(sqlite.prepare('SELECT COUNT(*) AS count FROM community_consents').get().count,0);
-assert.equal((await call('/api/daily')).data.quotes.length,3);
-sqlite.prepare('UPDATE quotes SET author=? WHERE user_id IS NULL').run('하루한문장 편집부');
-assert.ok((await call('/api/daily')).data.quotes.every(quote => quote.author === '누군가의 문장 편집부'));
+// An existing deployment has only the original collection and may have moderation edits.
+const catalog = JSON.parse(readFileSync(new URL('../shared/seeds.json',import.meta.url),'utf8'));
+const insertSeed = sqlite.prepare('INSERT INTO quotes(id,text,author,category) VALUES(?,?,?,?)');
+for (const quote of catalog.slice(0,31)) insertSeed.run(quote.id,quote.text,'하루한문장 편집부',quote.category);
+sqlite.prepare('UPDATE quotes SET text=? WHERE id=?').run('운영자가 수정한 문장','seed-01');
+sqlite.prepare('UPDATE quotes SET hidden=1 WHERE id=?').run('seed-02');
+const date = new Date(Date.now()+32400000).toISOString().slice(0,10);
+sqlite.prepare('INSERT INTO daily(day,ids) VALUES(?,?)').run(date,JSON.stringify(['seed-01','seed-03','seed-04']));
+const upgraded = (await call('/seeds.json')).data;
+assert.equal(upgraded.length,catalog.length-1);
+assert.equal(upgraded.find(q=>q.id==='seed-01').text,'운영자가 수정한 문장');
+assert.equal(upgraded.find(q=>q.id==='seed-01').author,'누군가의 문장 편집부');
+assert.notEqual(upgraded.find(q=>q.id==='seed-32').author,'누군가의 문장 편집부');
+assert.deepEqual((await call('/api/daily')).data.quotes.map(q=>q.id),['seed-01','seed-03','seed-04']);
+const ordinal = Math.floor(Date.parse(date+'T00:00:00Z') / 86400000);
+const nextCollection = ordinal + 1 + (31 - (ordinal + 1) % catalog.length + catalog.length) % catalog.length;
+const previewDate = new Date(nextCollection * 86400000).toISOString().slice(0,10);
+assert.deepEqual((await call('/api/daily?date='+previewDate)).data.quotes.map(q=>q.id),['seed-32','seed-33','seed-34']);
 const reader = await signup('독자','testpassword');
 const operator = await signup('운영자','testpassword');
 assert.equal(reader.status,200);

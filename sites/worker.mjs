@@ -1,6 +1,8 @@
 import { assets, seeds } from './assets.mjs';
 
 const categories = submissionRules.categories;
+const seedIDs = JSON.stringify(seeds.map(quote => quote.id));
+const seedCatalog = JSON.stringify(seeds);
 function validateQuoteText(text) {
   const compact = text.normalize('NFKC').normalize('NFC').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
   if (submissionRules.blockedTerms.some(term => compact.includes(term.normalize('NFKC').normalize('NFC')))) {
@@ -62,14 +64,18 @@ class Community {
   run(sql,...params) { return this.statement(sql,...params).run(); }
   async seed() {
     const { seeded, legacy } = await this.first(`SELECT
-      EXISTS(SELECT 1 FROM quotes WHERE id=?) AS seeded,
-      EXISTS(SELECT 1 FROM quotes WHERE user_id IS NULL AND author IN (?,?)) AS legacy`,seeds[0].id,'하루한문장 편집부','누군가의 한 문장 편집부');
+      NOT EXISTS(
+        SELECT 1 FROM json_each(?) seed WHERE NOT EXISTS (SELECT 1 FROM quotes WHERE id=seed.value)
+      ) AS seeded,
+      EXISTS(SELECT 1 FROM quotes WHERE user_id IS NULL AND author IN (?,?)) AS legacy`,seedIDs,'하루한문장 편집부','누군가의 한 문장 편집부');
     if (legacy) {
       await this.run('UPDATE quotes SET author=? WHERE user_id IS NULL AND author IN (?,?)',
         '누군가의 문장 편집부','하루한문장 편집부','누군가의 한 문장 편집부');
     }
     if (seeded) return;
-    await this.db.batch(seeds.map(q => this.statement('INSERT OR IGNORE INTO quotes(id,text,author,category) VALUES(?,?,?,?)',q.id,q.text,q.author,q.category)));
+    await this.run(`INSERT OR IGNORE INTO quotes(id,text,author,category)
+      SELECT json_extract(value,'$.id'),json_extract(value,'$.text'),json_extract(value,'$.author'),json_extract(value,'$.category')
+      FROM json_each(?)`,seedCatalog);
   }
   async account(user) {
     if (!user) return null;
