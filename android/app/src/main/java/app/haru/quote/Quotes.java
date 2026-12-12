@@ -86,7 +86,7 @@ final class Quotes {
                 // A cache can always be rebuilt from the service or bundled quotes.
             }
         }
-        List<Quote> seeds = seeds();
+        List<Quote> seeds = seeds(true);
         if (seeds.isEmpty()) return seeds;
         int first = (int) Math.floorMod(date.toEpochDay(), (long) seeds.size());
         List<Quote> today = new ArrayList<>();
@@ -108,7 +108,7 @@ final class Quotes {
                 }
             }
         }
-        for (Quote quote : seeds()) if (quote.id().equals(id)) return quote;
+        for (Quote quote : seeds(false)) if (quote.id().equals(id)) return quote;
         return null;
     }
 
@@ -145,10 +145,16 @@ final class Quotes {
         }
     }
 
-    private List<Quote> seeds() {
+    private List<Quote> seeds(boolean rotationOnly) {
         try (InputStream input = context.getAssets().open("seeds.json")) {
             String json = read(input).trim();
-            return parse(json.startsWith("[") ? new JSONArray(json) : new JSONObject(json).getJSONArray("quotes"));
+            JSONArray entries = json.startsWith("[") ? new JSONArray(json) : new JSONObject(json).getJSONArray("quotes");
+            List<Quote> result = new ArrayList<>();
+            for (int i = 0; i < entries.length(); i++) {
+                JSONObject entry = entries.getJSONObject(i);
+                if (!rotationOnly || entry.optBoolean("inRotation", true)) result.add(Quote.fromJson(entry));
+            }
+            return result;
         } catch (IOException | JSONException exception) {
             return java.util.Collections.emptyList();
         }

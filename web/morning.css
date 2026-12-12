@@ -624,10 +624,13 @@ html:is([data-keyboard-open],[data-native-keyboard-open]) #morning .morning-work
   .morning-swipe > * { transition: none; }
 }
 .reader-app #morning-settings {
-  width: min(100%,42rem);
-  margin-inline: auto;
-  padding-inline: 1rem;
+  width: min(var(--reader-width) - 1.5rem, 28rem);
+  padding: 1.15rem;
 }
+#morning-settings > h2 { margin-block-end: .8rem; }
+#morning-settings .dialog-actions { justify-content: flex-end; margin-block-start: .5rem; }
+#morning-settings .morning-settings-save { font-weight: 700; }
+#morning-settings [data-morning-reminder-status]:empty { margin: 0; }
 #morning-settings .morning-settings-form {
   padding-block: 1rem;
 }

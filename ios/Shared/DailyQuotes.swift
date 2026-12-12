@@ -5,6 +5,7 @@ struct Quote: Codable, Equatable, Identifiable, Sendable {
     let text: String
     let author: String
     let category: String
+    var inRotation: Bool? = nil
 
     static let example = Quote(
         id: "",
@@ -145,10 +146,13 @@ enum DailyQuotes {
         return quotes
     }()
 
+    private static let rotationSeeds = seeds.filter { $0.inRotation != false }
+
     static func local(on date: Date, server: URL?) -> [Quote] {
         if let server, let cache = cached(on: date, server: server), cache.day == KoreanDay.key(date) {
             return cache.quotes
         }
+        let seeds = rotationSeeds
         guard !seeds.isEmpty else { return [] }
         let offset = KoreanDay.elapsedDays(date) % seeds.count
         let start = (offset + seeds.count) % seeds.count
