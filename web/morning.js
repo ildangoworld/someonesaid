@@ -229,7 +229,7 @@ export function initMorning(container = document.querySelector('#morning'), toas
       </div>`;
   }
   settingsDialog.innerHTML = `
-      <h2 id="morning-settings-title" class="dialog-title">기상·알림 설정</h2>
+      <h2 id="morning-settings-title" class="dialog-title" tabindex="-1" autofocus>기상·알림 설정</h2>
       <form class="morning-settings-editor" data-morning-settings>
         <section class="morning-card morning-settings-form">
           <label id="morning-wake-label" for="morning-wake">기상 기준 시각</label>
