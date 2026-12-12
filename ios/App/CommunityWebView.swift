@@ -478,9 +478,11 @@ private final class HaruTimePicker: UIViewController, UIAdaptivePresentationCont
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .systemBackground
-        let doneButton = UIButton(type: .system)
+        let doneButton = UIButton(type: .custom)
         doneButton.setTitle("완료", for: .normal)
-        doneButton.titleLabel?.font = .preferredFont(forTextStyle: .headline)
+        doneButton.setTitleColor(.label, for: .normal)
+        doneButton.setTitleColor(.secondaryLabel, for: .highlighted)
+        doneButton.titleLabel?.font = .preferredFont(forTextStyle: .subheadline)
         doneButton.titleLabel?.adjustsFontForContentSizeCategory = true
         doneButton.addTarget(self, action: #selector(done), for: .touchUpInside)
 
@@ -491,12 +493,12 @@ private final class HaruTimePicker: UIViewController, UIAdaptivePresentationCont
 
         let safeArea = view.safeAreaLayoutGuide
         NSLayoutConstraint.activate([
-            picker.topAnchor.constraint(equalTo: safeArea.topAnchor, constant: 20),
+            picker.topAnchor.constraint(equalTo: doneButton.bottomAnchor),
             picker.leadingAnchor.constraint(equalTo: safeArea.leadingAnchor, constant: 16),
             picker.trailingAnchor.constraint(equalTo: safeArea.trailingAnchor, constant: -16),
-            picker.bottomAnchor.constraint(equalTo: doneButton.topAnchor, constant: -4),
+            picker.bottomAnchor.constraint(equalTo: safeArea.bottomAnchor, constant: -12),
             doneButton.trailingAnchor.constraint(equalTo: safeArea.trailingAnchor, constant: -20),
-            doneButton.bottomAnchor.constraint(equalTo: safeArea.bottomAnchor, constant: -8),
+            doneButton.topAnchor.constraint(equalTo: safeArea.topAnchor, constant: 8),
             doneButton.widthAnchor.constraint(greaterThanOrEqualToConstant: 52),
             doneButton.heightAnchor.constraint(greaterThanOrEqualToConstant: 44)
         ])
