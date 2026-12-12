@@ -1538,14 +1538,14 @@ html:not([data-keyboard-open],[data-native-keyboard-open]) .reader-app .quote-di
 .reader-app dialog:not(.quote-discussion) :is(input,textarea) {
   background: color-mix(in srgb,var(--paper) 85%,transparent);
 }
-.reader-app #main:is([data-screen="profile"],[data-screen="widget"],[data-screen="morning-settings"]) {
+.reader-app #main:is([data-screen="profile"],[data-screen="widget"]) {
   display: flex;
   flex-direction: column;
   overflow: hidden;
   padding-block-end: 0;
 }
-.reader-app #main:is([data-screen="profile"],[data-screen="widget"],[data-screen="morning-settings"]) > #screen-heading { flex: none; }
-.reader-app :is(#profile,#widget,#morning-settings):not([hidden]) {
+.reader-app #main:is([data-screen="profile"],[data-screen="widget"]) > #screen-heading { flex: none; }
+.reader-app :is(#profile,#widget):not([hidden]) {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
@@ -1613,7 +1613,7 @@ html:not([data-keyboard-open],[data-native-keyboard-open]) .reader-app .quote-di
 
 /* Use the same single-column spacing when the browser gives the reader extra room. */
 @media (min-width: 741px) {
-  html:not([data-haru-native]) .reader-app #main:is([data-screen="profile"],[data-screen="widget"],[data-screen="morning-settings"]) {
+  html:not([data-haru-native]) .reader-app #main:is([data-screen="profile"],[data-screen="widget"]) {
     padding-inline: 18px;
   }
   html:not([data-haru-native]) .reader-app .widget-layout { grid-template-columns: minmax(0,1fr); }

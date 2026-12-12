@@ -2,7 +2,11 @@ import { assets, seeds } from './assets.mjs';
 
 const categories = submissionRules.categories;
 const seedIDs = JSON.stringify(seeds.map(quote => quote.id));
-const seedCatalog = JSON.stringify(seeds);
+const archivedSeedIDs = new Set(seeds.filter(quote => quote.inRotation === false).map(quote => quote.id));
+const seedBatches = [];
+for (let start = 0; start < seeds.length; start += 50) {
+  seedBatches.push(JSON.stringify(seeds.slice(start,start+50)));
+}
 function validateQuoteText(text) {
   const compact = text.normalize('NFKC').normalize('NFC').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
   if (submissionRules.blockedTerms.some(term => compact.includes(term.normalize('NFKC').normalize('NFC')))) {
@@ -73,9 +77,9 @@ class Community {
         '누군가의 문장 편집부','하루한문장 편집부','누군가의 한 문장 편집부');
     }
     if (seeded) return;
-    await this.run(`INSERT OR IGNORE INTO quotes(id,text,author,category)
+    await this.db.batch(seedBatches.map(batch => this.statement(`INSERT OR IGNORE INTO quotes(id,text,author,category)
       SELECT json_extract(value,'$.id'),json_extract(value,'$.text'),json_extract(value,'$.author'),json_extract(value,'$.category')
-      FROM json_each(?)`,seedCatalog);
+      FROM json_each(?)`,batch)));
   }
   async account(user) {
     if (!user) return null;
@@ -141,7 +145,7 @@ class Community {
     const ordinal = Math.floor(Date.parse(date+'T00:00:00Z') / 86400000);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(ordinal) ||
         new Date(ordinal*86400000).toISOString().slice(0,10) !== date) fail(400,'날짜를 확인해 주세요.');
-    const base = await this.all('SELECT id FROM quotes WHERE user_id IS NULL ORDER BY id');
+    const base = (await this.all('SELECT id FROM quotes WHERE user_id IS NULL ORDER BY id')).filter(q=>!archivedSeedIDs.has(q.id));
     const offset = ((ordinal % base.length) + base.length) % base.length;
     const rotated = [...base.slice(offset),...base.slice(0,offset)].map(q=>q.id);
     let frozen = await this.first('SELECT ids FROM daily WHERE day=?',date);
@@ -158,6 +162,7 @@ class Community {
     }
     const quotes = [];
     for (const id of new Set([...JSON.parse(frozen.ids),...rotated])) {
+      if (archivedSeedIDs.has(id)) continue;
       const q = await this.first(`SELECT id,text,author,category FROM quotes q WHERE id=?2 AND hidden=0 AND ${visibleAuthor('q.user_id')}`,user?.id ?? null,id);
       if (q) quotes.push(q);
       if (quotes.length === 3) break;
@@ -351,7 +356,8 @@ async function handle(request, env, url) {
   }
   if (method === 'GET' && path === '/seeds.json') {
     await db.seed();
-    return json(await db.all('SELECT id,text,author,category FROM quotes WHERE hidden=0 AND user_id IS NULL ORDER BY id'));
+    const catalog = await db.all('SELECT id,text,author,category FROM quotes WHERE hidden=0 AND user_id IS NULL ORDER BY id');
+    return json(catalog.filter(q=>!archivedSeedIDs.has(q.id)));
   }
   const token = request.headers.get('Cookie')?.match(/(?:^|;\s*)__Host-haru=([a-f0-9]{48})(?:;|$)/)?.[1];
   const digest = token ? await hash(token) : '';

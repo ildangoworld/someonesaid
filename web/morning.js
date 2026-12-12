@@ -141,7 +141,7 @@ function chart(days, today, wake) {
   return figure;
 }
 
-export function initMorning(container = document.querySelector('#morning'), toast = () => {}, saveTimeline = async () => {}, navigate = () => {}) {
+export function initMorning(container = document.querySelector('#morning'), toast = () => {}, saveTimeline = async () => {}) {
   if (!container) return { open() {}, recordVisit() {} };
   let state = readState();
   let visibleDay = dayKey(new Date());
@@ -217,7 +217,7 @@ export function initMorning(container = document.querySelector('#morning'), toas
         </div>
       </details>
       `;
-  const settingsPage = document.querySelector('#morning-settings');
+  const settingsDialog = document.querySelector('#morning-settings');
   const nativeTimePicker = window.webkit?.messageHandlers?.haruTimePicker;
   function timePicker(id, name, description = '') {
     const describedBy = description ? `aria-describedby="${description}"` : '';
@@ -228,16 +228,18 @@ export function initMorning(container = document.querySelector('#morning'), toas
         <button type="button" data-native-time aria-haspopup="dialog" ${describedBy} ${nativeTimePicker ? '' : 'hidden'}></button>
       </div>`;
   }
-  settingsPage.innerHTML = `
-        <form class="morning-card morning-settings-form" data-morning-settings>
+  settingsDialog.innerHTML = `
+      <h2 id="morning-settings-title" class="dialog-title">기상·알림 설정</h2>
+      <form class="morning-settings-editor" data-morning-settings>
+        <section class="morning-card morning-settings-form">
           <label id="morning-wake-label" for="morning-wake">기상 기준 시각</label>
           <p class="morning-note" id="morning-wake-note">설정한 시각 이후 앱을 열면 기상 시간으로 기록돼요.</p>
           <div>
             ${timePicker('morning-wake', 'wake', 'morning-wake-note')}
             <button class="dialog-link" type="button" data-reset-time>재설정</button>
           </div>
-        </form>
-        <form class="morning-card morning-settings-form" data-morning-notifications>
+        </section>
+        <section class="morning-card morning-settings-form">
           <label class="morning-check"><input name="enabled" type="checkbox" role="switch"> 오늘 할 일 알림</label>
           <label id="morning-reminder-time-label" for="morning-reminder-time">알림 시각</label>
           <div>
@@ -245,15 +247,19 @@ export function initMorning(container = document.querySelector('#morning'), toas
             <button class="dialog-link" type="button" data-reset-time>재설정</button>
           </div>
           <p class="morning-note" role="status" data-morning-reminder-status></p>
-        </form>
+        </section>
+        <div class="dialog-actions">
+          <button class="dialog-link" type="button" data-settings-cancel>취소</button>
+          <button class="dialog-link morning-settings-save" type="submit">저장</button>
+        </div>
+      </form>
   `;
-  const find = (name) => container.querySelector('[data-morning-' + name + ']') ?? profile.querySelector('[data-morning-' + name + ']') ?? settingsPage.querySelector('[data-morning-' + name + ']');
+  const find = (name) => container.querySelector('[data-morning-' + name + ']') ?? profile.querySelector('[data-morning-' + name + ']') ?? settingsDialog.querySelector('[data-morning-' + name + ']');
   profile.insertBefore(document.getElementById('widget-guide'), find('backup'));
   const taskForm = find('task-form');
   const settingsForm = find('settings');
-  const notifications = find('notifications');
-  const reminderTime = notifications.elements.time;
-  const reminderToggle = notifications.elements.enabled;
+  const reminderTime = settingsForm.elements.time;
+  const reminderToggle = settingsForm.elements.enabled;
   const taskInput = taskForm.elements.intention;
   const timeInputs = [settingsForm.elements.wake, reminderTime];
   function paintTimes() {
@@ -263,32 +269,46 @@ export function initMorning(container = document.querySelector('#morning'), toas
       input.nextElementSibling.setAttribute('aria-label', input.labels[0].textContent + ' ' + time);
     }
   }
-  for (const [input, key, fallback] of [
-    [timeInputs[0], 'wake', defaultWake], [reminderTime, 'reminderTime', defaultReminder],
-  ]) {
-    function saveTime(value) {
-      input.value = timePattern.test(value) ? value : state[key];
+  for (const [input, fallback] of [[timeInputs[0], defaultWake], [reminderTime, defaultReminder]]) {
+    function setDraftTime(value) {
+      if (!timePattern.test(value)) return;
+      input.value = value;
       paintTimes();
-      if (state[key] === input.value) return;
-      state[key] = input.value;
-      persist();
-      if (key === 'wake') renderHistory();
-      else updateReminderSettings();
     }
     input.addEventListener('input', paintTimes);
-    input.addEventListener('change', () => saveTime(input.value));
-    input.addEventListener('blur', () => saveTime(input.value));
-    input.nextElementSibling.onclick = () => nativeTimePicker?.postMessage({ id: input.id, time: input.value });
+    input.addEventListener('change', paintTimes);
+    input.nextElementSibling.onclick = () => nativeTimePicker?.postMessage({
+      id: input.id, time: input.value || state[input === reminderTime ? 'reminderTime' : 'wake'],
+    });
     window.addEventListener('haru:time-picker', event => {
-      if (nativeTimePicker && event.detail?.id === input.id) saveTime(event.detail.time);
+      if (settingsDialog.open && nativeTimePicker && event.detail?.id === input.id) setDraftTime(event.detail.time);
     });
-    input.form.addEventListener('submit', event => {
-      event.preventDefault();
-      saveTime(input.value);
-    });
-    input.form.querySelector('[data-reset-time]').onclick = () => saveTime(fallback);
+    input.closest('.morning-settings-form').querySelector('[data-reset-time]').onclick = () => setDraftTime(fallback);
   }
-  find('settings-link').onclick = () => navigate('morning-settings');
+  find('settings-link').onclick = () => {
+    syncSettings();
+    paintReminderStatus();
+    settingsDialog.showModal();
+  };
+  settingsDialog.querySelector('[data-settings-cancel]').onclick = () => settingsDialog.close();
+  settingsForm.addEventListener('submit', event => {
+    event.preventDefault();
+    const previous = state;
+    const wake = settingsForm.elements.wake.value;
+    const reminderEnabled = nativeReminders ? reminderToggle.checked : state.reminderEnabled;
+    const reminderChanged = state.reminderTime !== reminderTime.value || Boolean(state.reminderEnabled) !== Boolean(reminderEnabled);
+    if (state.wake !== wake || reminderChanged) {
+      state = { ...state, wake, reminderTime: reminderTime.value, reminderEnabled };
+      persist();
+      if (storageError) {
+        state = previous;
+        return;
+      }
+      renderHistory();
+      if (reminderChanged) updateReminderSettings();
+    }
+    settingsDialog.close();
+  });
   taskForm.querySelector('[type=submit]').innerHTML = icon('check',19);
   let openSwipe;
   let editing = null;
@@ -781,12 +801,6 @@ export function initMorning(container = document.querySelector('#morning'), toas
     paintReminderStatus();
   }
 
-  reminderToggle.addEventListener('change', () => {
-    state.reminderEnabled = reminderToggle.checked;
-    persist();
-    updateReminderSettings();
-  });
-
   function finishTaskEditor() {
     if (!editorOpen) return;
     const label = taskInput.value.trim();
@@ -854,7 +868,7 @@ export function initMorning(container = document.querySelector('#morning'), toas
   window.addEventListener('storage', (event) => {
     if (event.key !== storageKey) return;
     state = readState();
-    syncSettings();
+    if (!settingsDialog.open) syncSettings();
     renderGoal();
     renderTask();
     renderHistory();

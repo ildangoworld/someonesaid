@@ -167,6 +167,7 @@ class CommunityServer(ThreadingHTTPServer):
         self.database = database
         self.seeds = json.loads(Path(seeds).read_text(encoding='utf-8'))
         self.web = Path(web).resolve()
+        self.archived_seed_ids = {q['id'] for q in self.seeds if q.get('inRotation') is False}
         self.secure_cookie = secure_cookie
         if len(self.seeds) < 3 or len({quote['id'] for quote in self.seeds}) != len(self.seeds):
             raise ValueError('At least three seeds with unique IDs are required.')
@@ -267,7 +268,7 @@ class Handler(BaseHTTPRequestHandler):
             with closing(connect(self.server.database)) as db:
                 seeds = [self.public_quote(row) for row in db.execute(
                     'SELECT * FROM quotes WHERE hidden=0 AND user_id IS NULL ORDER BY id'
-                )]
+                ) if row['id'] not in self.server.archived_seed_ids]
             self.json_response(200, seeds)
             return
         public = re.fullmatch(r'/(privacy|support|terms|delete-account)/?', path)
@@ -588,17 +589,11 @@ class Handler(BaseHTTPRequestHandler):
         except ValueError:
             raise APIError(400, '날짜를 확인해 주세요.') from None
         ordinal = (requested - EPOCH).days
-        offset = ordinal % len(self.server.seeds)
-        seeds = self.server.seeds[offset:] + self.server.seeds[:offset]
-        seed_ids = [quote['id'] for quote in seeds]
-        bundled = set(seed_ids)
-        seed_ids.extend(row['id'] for row in db.execute(
+        catalog = [row['id'] for row in db.execute(
             'SELECT id FROM quotes WHERE user_id IS NULL ORDER BY id'
-        ) if row['id'] not in bundled)
-        if len(seed_ids) > len(seeds):
-            catalog = [quote['id'] for quote in self.server.seeds] + seed_ids[len(seeds):]
-            start = ordinal % len(catalog)
-            seed_ids = catalog[start:] + catalog[:start]
+        ) if row['id'] not in self.server.archived_seed_ids]
+        offset = ordinal % len(catalog) if catalog else 0
+        seed_ids = catalog[offset:] + catalog[:offset]
         frozen = db.execute('SELECT ids FROM daily WHERE day=?', (value,)).fetchone()
         if not frozen and requested <= current:
             db.execute('BEGIN IMMEDIATE')
@@ -618,6 +613,8 @@ class Handler(BaseHTTPRequestHandler):
                 db.execute('INSERT INTO daily(day, ids) VALUES(?,?)', (value, json.dumps(ids)))
         quotes = []
         for quote_id in dict.fromkeys(ids + seed_ids):
+            if quote_id in self.server.archived_seed_ids:
+                continue
             row = db.execute(f"SELECT * FROM quotes q WHERE id=?2 AND hidden=0 AND {visible_author('q.user_id')}", (user['id'] if user else None,quote_id)).fetchone()
             if row:
                 quotes.append(self.public_quote(row))

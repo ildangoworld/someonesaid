@@ -11,10 +11,10 @@
       document.documentElement.setAttribute('data-haru-native', '');
     }
   </script>
-  <link rel="stylesheet" href="/style.css?v=home-image-action-1">
+  <link rel="stylesheet" href="/style.css?v=settings-dialog-1">
   <link rel="stylesheet" href="/screen-heading.css?v=1">
-  <link rel="stylesheet" href="/morning.css?v=mobile-width-1">
-  <script type="module" src="/app.js?v=custom-image-1"></script>
+  <link rel="stylesheet" href="/morning.css?v=settings-dialog-1">
+  <script type="module" src="/app.js?v=settings-dialog-1"></script>
 </head>
 <body class="reader-app">
   <a class="skip" href="#main">본문으로 이동</a>
@@ -92,7 +92,6 @@
     </section>
     <section id="my-quotes" class="activity-screen account-quote-screen" hidden aria-labelledby="page-title"></section>
     <section id="my-comments" class="activity-screen account-quote-screen" hidden aria-labelledby="page-title"></section>
-    <section id="morning-settings" hidden aria-label="기상·알림 설정"></section>
     <section id="widget" hidden aria-label="위젯 추가 안내">
       <div class="widget-layout">
           <section class="widget-card"><div class="card-heading"><span class="icon-tile"><i data-icon="widgets"></i></span><h2>위젯 미리보기</h2></div>
@@ -142,6 +141,7 @@
     <div class="dialog-actions"><button type="submit" class="dialog-primary">미리보기</button></div>
   </form>
 </template>
+<dialog id="morning-settings" aria-labelledby="morning-settings-title" data-no-swipe-dismiss></dialog>
 <dialog id="legal-dialog" aria-label="서비스 안내"></dialog>
 </body>
 </html>
