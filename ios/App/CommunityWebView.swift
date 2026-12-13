@@ -1,4 +1,5 @@
 import Photos
+import StoreKit
 import SwiftUI
 import UIKit
 import UserNotifications
@@ -27,6 +28,7 @@ struct CommunityWebView: UIViewRepresentable {
         configuration.userContentController.add(context.coordinator, name: "haruMorningBackup")
         configuration.userContentController.add(context.coordinator, name: "haruMorningWidget")
         configuration.userContentController.add(context.coordinator, name: "haruTimePicker")
+        configuration.userContentController.add(context.coordinator, name: "haruThemePack")
         configuration.ignoresViewportScaleLimits = false
         configuration.userContentController.addUserScript(WKUserScript(
             source: "window.haruLaunchStarted = \(Int(Date().timeIntervalSince1970 * 1000));",
@@ -80,6 +82,8 @@ struct CommunityWebView: UIViewRepresentable {
         browser.configuration.userContentController.removeScriptMessageHandler(forName: "haruMorningBackup")
         browser.configuration.userContentController.removeScriptMessageHandler(forName: "haruMorningWidget")
         browser.configuration.userContentController.removeScriptMessageHandler(forName: "haruTimePicker")
+        browser.configuration.userContentController.removeScriptMessageHandler(forName: "haruThemePack")
+        coordinator.themePackUpdates?.cancel()
     }
 
     @MainActor
@@ -93,6 +97,8 @@ struct CommunityWebView: UIViewRepresentable {
         private var deliveredMorningRoute: UUID?
         var loaded = false
         private var deliveredForeground: Date?
+        var themePackUpdates: Task<Void, Never>?
+        private let themePack = ThemePackStore()
 
         init(origin: URL) { self.origin = origin }
 
@@ -177,6 +183,32 @@ struct CommunityWebView: UIViewRepresentable {
             guard message.frameInfo.isMainFrame,
                   let sender = message.frameInfo.request.url,
                   ServerAddress.contains(sender, origin: origin) else { return }
+            if message.name == "haruThemePack" {
+                guard let browser = message.webView, let action = message.body as? String,
+                      ["refresh", "purchase", "restore"].contains(action) else { return }
+                let report: (Bool, String?, String) -> Void = { [weak self, weak browser] owned, price, status in
+                    guard let self, let browser, let url = browser.url,
+                          ServerAddress.contains(url, origin: self.origin) else { return }
+                    browser.callAsyncJavaScript(
+                        "window.dispatchEvent(new CustomEvent('haru:theme-pack',{detail:{owned,price,status}}));",
+                        arguments: ["owned": owned, "price": price.map { $0 as Any } ?? NSNull(), "status": status],
+                        in: nil, in: .page, completionHandler: nil
+                    )
+                }
+                if themePackUpdates == nil {
+                    themePackUpdates = Task { [weak self] in
+                        for await update in StoreKit.Transaction.updates {
+                            guard let self, !Task.isCancelled else { return }
+                            if case .verified(let transaction) = update, transaction.productID == ThemePackStore.productID {
+                                await transaction.finish()
+                                await self.themePack.handle("refresh", report: report)
+                            }
+                        }
+                    }
+                }
+                Task { await themePack.handle(action, report: report) }
+                return
+            }
             if message.name == "haruTimePicker" {
                 guard let selection = message.body as? [String: String],
                       let id = selection["id"], ["morning-wake", "morning-reminder-time"].contains(id),
@@ -401,6 +433,66 @@ struct CommunityWebView: UIViewRepresentable {
             loaded = false
             reportFailure?(true)
         }
+    }
+}
+
+@MainActor
+private final class ThemePackStore {
+    static let productID = "scenic_background_pack"
+    private var product: Product?
+    private var working = false
+
+    private func ownsPack() async -> Bool {
+        for await result in StoreKit.Transaction.currentEntitlements {
+            if case .verified(let transaction) = result, transaction.productID == Self.productID,
+               transaction.productType == .nonConsumable, transaction.revocationDate == nil {
+                return true
+            }
+        }
+        return false
+    }
+
+    func handle(_ action: String, report: (Bool, String?, String) -> Void) async {
+        if action == "refresh" {
+            if product == nil {
+                let products = try? await Product.products(for: [Self.productID])
+                product = products?.first { $0.type == .nonConsumable }
+            }
+            report(await ownsPack(), product?.displayPrice, working ? "working" : "")
+            return
+        }
+        guard !working else { return }
+        working = true
+        defer { working = false }
+        var status = ""
+        do {
+            if action == "restore" {
+                try await AppStore.sync()
+                status = await ownsPack() ? "restored" : "missing"
+            } else if let product {
+                if await ownsPack() {
+                    status = "restored"
+                } else {
+                    switch try await product.purchase() {
+                    case .success(.verified(let transaction)):
+                        if transaction.productID == Self.productID {
+                            await transaction.finish()
+                            status = "purchased"
+                        }
+                    case .success(.unverified): status = "error"
+                    case .pending: status = "pending"
+                    case .userCancelled: break
+                    @unknown default: status = "error"
+                    }
+                }
+            } else {
+                status = "error"
+            }
+        } catch {
+            status = "error"
+        }
+        let owned = await ownsPack()
+        report(owned, product?.displayPrice, status)
     }
 }
 

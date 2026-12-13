@@ -46,4 +46,5 @@ android {
 
 dependencies {
     implementation("androidx.activity:activity:1.10.1")
+    implementation("com.android.billingclient:billing:8.3.0")
 }

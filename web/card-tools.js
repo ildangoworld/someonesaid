@@ -6,12 +6,14 @@ const themes = [
   {id:'paper',label:'종이',color:'#f4f6f8',ink:'#18232c'},
   {id:'sage',label:'연녹색',color:'#dce5d9',ink:'#26362b'},
   {id:'night',label:'밤',color:'#253b37',ink:'#fffaf0'},
-  {id:'morning',label:'아침 산',color:'#253b37',ink:'#fffaf0',image:'/assets/morning.webp'},
-  {id:'dusk',label:'저녁 숲',color:'#253b37',ink:'#fffaf0',image:'/assets/dusk.webp'},
-  {id:'sea',label:'푸른 바다',color:'#172b47',ink:'#f3f7fa',image:'/assets/sea.webp'},
+  {id:'morning',pack:true,label:'아침 산',color:'#253b37',ink:'#fffaf0',image:'/assets/morning.webp'},
+  {id:'dusk',pack:true,label:'저녁 숲',color:'#253b37',ink:'#fffaf0',image:'/assets/dusk.webp'},
+  {id:'sea',pack:true,label:'푸른 바다',color:'#172b47',ink:'#f3f7fa',image:'/assets/sea.webp'},
 ];
 const preferenceKey = 'haru.theme.v1';
 const photoKey = 'haru.theme.photo.v1';
+const trialKey = 'haru.theme.trial-start.v1';
+const trialLength = 7 * 24 * 60 * 60 * 1000;
 
 function fromStorage(key) {
   try { return localStorage.getItem(key); } catch { return null; }
@@ -252,14 +254,45 @@ export function initCardTools(currentQuote) {
     return {id, label:'내 사진 ' + (i+1), color:'#253b37', ink:'#fffaf0',
       image:saved?.startsWith('data:image/jpeg;base64,') ? saved : null};
   });
+  const iosStore = window.webkit?.messageHandlers?.haruThemePack;
+  const androidStore = /\bHaruThemePack\b/.test(navigator.userAgent);
+  const hasStore = Boolean(iosStore || androidStore);
+  const firstLaunch = Number(fromStorage(trialKey)) || Date.now();
+  const trialEnds = firstLaunch + trialLength;
+  if (hasStore) {
+    try { localStorage.setItem(trialKey, String(firstLaunch)); } catch {}
+  }
+  let owned = null;
+  let price = '';
+  let storeBusy = false;
+  let updateThemePicker;
+  function trialActive() {
+    return hasStore && Date.now() < trialEnds;
+  }
+  function canUse(option) {
+    return !hasStore || !option.pack || owned === true || (option.id === 'sea' && trialActive());
+  }
+  function sendStoreAction(action) {
+    if (iosStore) iosStore.postMessage(action);
+    else if (androidStore) {
+      if (action === 'refresh') fetch('/.well-known/haru-theme-pack', {cache:'no-store'}).catch(() => {});
+      else window.location.href = 'haru-store://theme-pack/' + action;
+    }
+  }
+
   const selected = fromStorage(preferenceKey);
   // Keep a formerly selected fifth photo visible while leaving four editable slots.
   const retired = selected === 'photo-5' ? fromStorage(photoKey + '.photo-5') : null;
   const retained = retired?.startsWith('data:image/jpeg;base64,')
     ? {...slots[0],id:'photo-5',image:retired} : null;
-  let theme = [...themes,...slots.filter(slot => slot.image),...(retained ? [retained] : [])]
+  let preferred = [...themes,...slots.filter(slot => slot.image),...(retained ? [retained] : [])]
     .find(option => option.id === (selected === 'photo' ? 'photo-1' : selected)) || themes.find(t => t.id === 'sea');
-  function apply(next) {
+  let theme;
+  function apply(next, remember = true) {
+    if (remember) {
+      preferred = next;
+      try { localStorage.setItem(preferenceKey,next.id); } catch {}
+    }
     theme = next;
     card.style.setProperty('--card-color',theme.color);
     card.style.setProperty('--card-ink',theme.ink);
@@ -271,7 +304,21 @@ export function initCardTools(currentQuote) {
       main.style.setProperty(key, value);
       document.querySelector('#community-dialog').style.setProperty(key, value);
     }
-    try { localStorage.setItem(preferenceKey,theme.id); } catch {}
+  }
+  function reconcileTheme() {
+    const fallback = themes.find(option => option.id === (trialActive() ? 'sea' : 'sage'));
+    if (canUse(preferred)) {
+      if (theme !== preferred) apply(preferred, false);
+    } else if (owned !== null) {
+      apply(fallback);
+    } else if (theme !== fallback) {
+      apply(fallback, false);
+    }
+    updateThemePicker?.();
+  }
+  function refreshThemeStore() {
+    reconcileTheme();
+    if (hasStore) sendStoreAction('refresh');
   }
   function show(label) {
     presentation++;
@@ -285,10 +332,37 @@ export function initCardTools(currentQuote) {
     dialog.scrollTop = 0;
     title.focus({preventScroll:true});
   }
-  apply(theme);
+  reconcileTheme();
+  if (hasStore) {
+    if (trialActive()) setTimeout(reconcileTheme, trialEnds - Date.now());
+    window.addEventListener('haru:theme-pack', event => {
+      const result = event.detail;
+      if (!result) return;
+      if (typeof result.owned === 'boolean') owned = result.owned;
+      price = typeof result.price === 'string' ? result.price : '';
+      storeBusy = result.status === 'working';
+      reconcileTheme();
+      if (dialog.open && title.textContent === '배경') {
+        status.textContent = {
+          purchased: '배경 3개를 사용할 수 있어요.',
+          restored: '구매한 배경을 복원했어요.',
+          missing: '복원할 구매가 없어요.',
+          pending: '결제가 완료되면 배경을 사용할 수 있어요.',
+          error: '스토어에 연결하지 못했어요. 잠시 후 다시 시도해 주세요.',
+        }[result.status] || '';
+      }
+    });
+    window.addEventListener('haru:foreground', refreshThemeStore);
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) reconcileTheme();
+    });
+    window.addEventListener('pageshow', reconcileTheme);
+  }
   document.querySelector('#themes').onclick = () => {
+    reconcileTheme();
     show('배경');
     const request = presentation;
+    const tiles = [];
     const grid = document.createElement('div');
     grid.className = 'theme-grid';
     const picker = document.createElement('input');
@@ -329,15 +403,20 @@ export function initCardTools(currentQuote) {
       const empty = !option.image && slots.includes(option);
       const button = action(option.label,() => {
         if (empty) pick(option);
-        else { apply(option); dialog.close(); }
+        else if (canUse(option)) { apply(option); dialog.close(); }
+        else status.textContent = '자연 배경 팩을 구매하면 이 배경을 사용할 수 있어요.';
       });
       button.classList.add('theme-choice');
       button.style.setProperty('--swatch',empty ? '#edf0ea' : option.color);
       button.style.color = empty ? '#26362b' : option.ink;
       if (option.image) button.style.backgroundImage = 'linear-gradient(#0009,#0009),url("'+option.image+'")';
       if (empty) button.setAttribute('aria-label',option.label+' 추가');
-      else button.setAttribute('aria-pressed',String(option.id === theme.id));
+      const badge = document.createElement('span');
+      badge.className = 'theme-pack-badge';
+      badge.hidden = true;
+      button.append(badge);
       tile.append(button);
+      tiles.push({option, button, badge, empty});
       if (option.image && slots.includes(option)) {
         const replace = action('',() => pick(option));
         replace.innerHTML = icon('refresh',16);
@@ -348,6 +427,41 @@ export function initCardTools(currentQuote) {
       grid.append(tile);
     }
     body.append(grid,picker);
+    const pack = document.createElement('div');
+    pack.className = 'theme-pack';
+    const label = document.createElement('strong');
+    label.textContent = '자연 배경 팩';
+    const purchase = action('구매', () => {
+      storeBusy = true;
+      updateThemePicker?.();
+      sendStoreAction('purchase');
+    });
+    const restore = action('구매 복원', () => {
+      storeBusy = true;
+      updateThemePicker?.();
+      sendStoreAction('restore');
+    });
+    purchase.classList.add('dialog-primary');
+    restore.classList.add('dialog-link');
+    pack.append(label,purchase,restore);
+    if (hasStore) body.append(pack);
+
+    updateThemePicker = () => {
+      if (!dialog.open || request !== presentation) return;
+      for (const {option, button, badge, empty} of tiles) {
+        if (!empty) button.setAttribute('aria-pressed', String(option.id === theme.id));
+        const locked = !canUse(option);
+        badge.textContent = locked ? '유료' :
+          option.id === 'sea' && owned !== true && trialActive() ? '7일 체험' : '';
+        badge.hidden = !badge.textContent;
+      }
+      pack.hidden = owned === true;
+      purchase.textContent = price ? price + ' · 구매' : '구매';
+      purchase.disabled = storeBusy || !price;
+      restore.disabled = storeBusy;
+    };
+    updateThemePicker();
+    if (hasStore) sendStoreAction('refresh');
   };
   function editImage(draft) {
     show('직접 이미지 만들기');
@@ -371,6 +485,7 @@ export function initCardTools(currentQuote) {
 
   async function shareQuote(quote,edit) {
     if (!quote) return;
+    reconcileTheme();
     show('이미지로 공유');
     const request = presentation;
     const previewSlot = document.createElement('div');
@@ -456,6 +571,9 @@ export function initCardTools(currentQuote) {
   }
   document.querySelector('#make-quote-image').onclick = () => editImage();
   document.querySelector('#share-quote').onclick = () => shareQuote(currentQuote());
-  shareQuote.saveTimeline = (...args) => saveTimelineImage(theme,...args);
+  shareQuote.saveTimeline = (...args) => {
+    reconcileTheme();
+    return saveTimelineImage(theme,...args);
+  };
   return shareQuote;
 }
