@@ -1116,16 +1116,24 @@ export function initCommunity({ navigate, shareQuote, isSaved, toggleSaved, toas
     const nickname = control('input','edit-nickname',{value:user.name, autocomplete:'nickname'});
     const current = control('input','current-password',{type:'password',autocomplete:'current-password'});
     const password = control('input','new-password',{type:'password',autocomplete:'new-password',minLength:6});
+    const passwordConfirmation = control('input','new-password-confirmation',{type:'password',autocomplete:'new-password'});
     const {form,submit} = formFor(screen,'저장',async () => {
-      if (passwordChange) await request('/me/password','POST',{currentPassword:current.value,password:password.value});
-      else setUser((await request('/me/profile','POST',{nickname:nickname.value.trim()})).user);
+      if (passwordChange) {
+        if (passwordConfirmation.value !== password.value) {
+          throw new Error('새 비밀번호가 일치하지 않아요. 다시 확인해 주세요.');
+        }
+        await request('/me/password','POST',{currentPassword:current.value,password:password.value});
+      } else {
+        setUser((await request('/me/profile','POST',{nickname:nickname.value.trim()})).user);
+      }
       if (screen.active()) {
         dialog.close();
         toast(passwordChange ? '비밀번호를 변경했어요.' : '닉네임을 변경했어요.');
       }
     });
-    if (passwordChange) form.append(field('현재 비밀번호',current),field('새 비밀번호',password));
-    else form.append(field('닉네임',nickname));
+    if (passwordChange) {
+      form.append(field('현재 비밀번호',current),field('새 비밀번호',password),field('새 비밀번호 확인',passwordConfirmation));
+    } else form.append(field('닉네임',nickname));
     form.append(submit);
     screen.node.append(form);
   }
