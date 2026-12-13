@@ -65,8 +65,11 @@ public final class MorningReminder extends BroadcastReceiver {
     }
 
     private static void setAlarm(Context context, long at) {
+        setAlarm(context, at, alarmIntent(context, at));
+    }
+
+    static void setAlarm(Context context, long at, PendingIntent reminder) {
         AlarmManager alarms = context.getSystemService(AlarmManager.class);
-        PendingIntent reminder = alarmIntent(context, at);
         if (Build.VERSION.SDK_INT < 31 || alarms.canScheduleExactAlarms()) {
             try {
                 alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, reminder);
