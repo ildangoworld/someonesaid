@@ -222,6 +222,9 @@ export function initCommunity({ navigate, shareQuote, isSaved, toggleSaved, toas
     const screen = view('', signup ? '회원가입' : '로그인', null, false, host, true);
     const username = control('input', 'community-name', { type: 'text', autocomplete: 'username', autocapitalize: 'none', spellcheck: false, value: name ?? (signup ? '' : rememberedName()) });
     const password = control('input', 'community-password', { type: 'password', autocomplete: signup ? 'new-password' : 'current-password' });
+    const passwordConfirmation = signup
+      ? control('input', 'community-password-confirmation', { type: 'password', autocomplete: 'new-password' })
+      : null;
     limitText(username, 24, '아이디를 24자 이내로 입력해 주세요.');
     if (signup) username.pattern = '[A-Za-z0-9]{1,24}';
     const consent = signup ? control('input','community-consent',{type:'checkbox',required:true}) : null;
@@ -229,6 +232,9 @@ export function initCommunity({ navigate, shareQuote, isSaved, toggleSaved, toas
     if (nickname) limitText(nickname,24,'닉네임을 24자 이내로 입력해 주세요.');
     const { form, submit } = formFor(screen, signup ? '가입하기' : '로그인', async () => {
       if (signup && [...password.value].length < 6) throw new Error('비밀번호는 6자 이상으로 입력해 주세요.');
+      if (passwordConfirmation && passwordConfirmation.value !== password.value) {
+        throw new Error('비밀번호가 일치하지 않아요. 다시 확인해 주세요.');
+      }
       if (consent && !consent.checked) throw new Error('이용약관 및 커뮤니티 운영정책에 동의해 주세요.');
       const result = await request(signup ? '/signup' : '/login', 'POST', {
         loginId: username.value.normalize('NFC').trim(),
@@ -260,6 +266,7 @@ export function initCommunity({ navigate, shareQuote, isSaved, toggleSaved, toas
     if (nickname) form.append(field('닉네임',nickname));
     form.append(field('비밀번호', password, passwordHint));
     if (signup) {
+      form.append(field('비밀번호 확인', passwordConfirmation));
       const agreement = element('div','signup-agreement');
       const label = element('label');
       label.htmlFor = consent.id;
