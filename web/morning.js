@@ -1,7 +1,7 @@
 import { animateTabPanel } from './tab-motion.js?v=1';
 import { initMorningWeather } from './morning-weather.js?v=morning-widget-1';
 import { icon } from './icons.js?v=morning-layout-1';
-import { initMorningBackup } from './morning-backup.js?v=daily-rows-1';
+import { initMorningBackup } from './morning-backup.js?v=wake-reminder-1';
 
 const storageKey = 'haru.morning.v1';
 const reminderId = 'haru.morning.task';
@@ -154,6 +154,43 @@ export function initMorning(container = document.querySelector('#morning'), toas
   const ios = window.webkit?.messageHandlers?.haruMorningReminder;
   const android = /\bHaruMorning\b/.test(navigator.userAgent);
   const nativeReminders = Boolean(ios || android);
+  const iosWake = window.webkit?.messageHandlers?.haruWakeReminder;
+  const androidWake = /\bHaruWakeReminder\b/.test(navigator.userAgent);
+  let lastWakeRequest;
+  let wakeStatus = '';
+  let showWakeFeedback = false;
+
+  function syncWakeReminder({ requestPermission = false } = {}) {
+    if (!iosWake && !androidWake) return;
+    const enabled = Boolean(state.wakeReminderEnabled);
+    const goal = enabled && state.wakeReminderContent === 'goal' ? (state.goal || '').trim() : '';
+    const request = { enabled, time: state.wake, goal };
+    const signature = JSON.stringify([request, enabled && !goal ? dayKey(new Date()) : null, new Date().getTimezoneOffset()]);
+    if (!requestPermission && signature === lastWakeRequest) return;
+    lastWakeRequest = signature;
+    showWakeFeedback = requestPermission;
+    try {
+      if (iosWake) iosWake.postMessage({ ...request, requestPermission });
+      else {
+        window.haruWakeReminder = { ...request, requestPermission };
+        fetch('/.well-known/haru-wake-reminder', { cache: 'no-store' }).catch(() => {
+          if (lastWakeRequest === signature) lastWakeRequest = undefined;
+        });
+      }
+    } catch {
+      lastWakeRequest = undefined;
+      toast('기상 알림을 설정할 수 없어요.');
+    }
+  }
+
+  window.addEventListener('haru:wake-reminder', event => {
+    wakeStatus = {
+      denied: '기기의 알림 설정에서 앱 알림을 허용해 주세요.',
+      error: '기상 알림을 설정할 수 없어요.',
+    }[event.detail?.status] || '';
+    find('wake-status').textContent = wakeStatus;
+    if (wakeStatus && showWakeFeedback && !settingsDialog.open) toast(wakeStatus);
+  });
 
   container.innerHTML = `
     <div class="morning-shell">
@@ -238,6 +275,16 @@ export function initMorning(container = document.querySelector('#morning'), toas
             ${timePicker('morning-wake', 'wake', 'morning-wake-note')}
             <button class="dialog-link" type="button" data-reset-time>재설정</button>
           </div>
+          <div class="morning-wake-options" ${iosWake || androidWake ? '' : 'hidden'}>
+            <label class="morning-check"><input name="wakeEnabled" type="checkbox" role="switch"> 기상 알림</label>
+            <fieldset class="morning-wake-content">
+              <legend class="visually-hidden">기상 알림 내용</legend>
+              <label><input type="radio" name="wakeContent" value="quote" checked><span>오늘의 문장</span></label>
+              <label><input type="radio" name="wakeContent" value="goal"><span>나의 목표</span></label>
+            </fieldset>
+            <p class="morning-note" data-morning-wake-fallback hidden>목표가 없으면 오늘의 문장을 보내요.</p>
+            <p class="morning-note" role="status" data-morning-wake-status></p>
+          </div>
         </section>
         <section class="morning-card morning-settings-form">
           <label class="morning-check"><input name="enabled" type="checkbox" role="switch"> 오늘 할 일 알림</label>
@@ -260,6 +307,15 @@ export function initMorning(container = document.querySelector('#morning'), toas
   const settingsForm = find('settings');
   const reminderTime = settingsForm.elements.time;
   const reminderToggle = settingsForm.elements.enabled;
+  const wakeToggle = settingsForm.elements.wakeEnabled;
+  const wakeContent = settingsForm.elements.wakeContent;
+  const wakeContentOptions = wakeToggle.closest('.morning-wake-options').querySelector('fieldset');
+  function paintWakeOptions() {
+    wakeContentOptions.disabled = !wakeToggle.checked;
+    find('wake-fallback').hidden = !wakeToggle.checked || wakeContent.value !== 'goal';
+  }
+  wakeToggle.addEventListener('change', paintWakeOptions);
+  wakeContentOptions.addEventListener('change', paintWakeOptions);
   const taskInput = taskForm.elements.intention;
   const timeInputs = [settingsForm.elements.wake, reminderTime];
   function paintTimes() {
@@ -297,8 +353,12 @@ export function initMorning(container = document.querySelector('#morning'), toas
     const wake = settingsForm.elements.wake.value;
     const reminderEnabled = nativeReminders ? reminderToggle.checked : state.reminderEnabled;
     const reminderChanged = state.reminderTime !== reminderTime.value || Boolean(state.reminderEnabled) !== Boolean(reminderEnabled);
-    if (state.wake !== wake || reminderChanged) {
-      state = { ...state, wake, reminderTime: reminderTime.value, reminderEnabled };
+    const wakeReminderEnabled = iosWake || androidWake ? wakeToggle.checked : Boolean(state.wakeReminderEnabled);
+    const wakeReminderContent = iosWake || androidWake ? wakeContent.value : (state.wakeReminderContent || 'quote');
+    const wakeChanged = state.wake !== wake || Boolean(state.wakeReminderEnabled) !== wakeReminderEnabled ||
+      (state.wakeReminderContent || 'quote') !== wakeReminderContent;
+    if (wakeChanged || reminderChanged) {
+      state = { ...state, wake, reminderTime: reminderTime.value, reminderEnabled, wakeReminderEnabled, wakeReminderContent };
       persist();
       if (storageError) {
         state = previous;
@@ -306,6 +366,9 @@ export function initMorning(container = document.querySelector('#morning'), toas
       }
       renderHistory();
       if (reminderChanged) updateReminderSettings();
+    }
+    if (wakeChanged || (wakeReminderEnabled && wakeStatus)) {
+      syncWakeReminder({ requestPermission: wakeReminderEnabled });
     }
     settingsDialog.close();
   });
@@ -650,6 +713,9 @@ export function initMorning(container = document.querySelector('#morning'), toas
     reminderTime.value = state.reminderTime;
     reminderToggle.checked = Boolean(state.reminderEnabled);
     reminderToggle.disabled = !nativeReminders;
+    wakeToggle.checked = Boolean(state.wakeReminderEnabled);
+    wakeContent.value = state.wakeReminderContent === 'goal' ? 'goal' : 'quote';
+    paintWakeOptions();
     paintTimes();
   }
 
@@ -752,6 +818,7 @@ export function initMorning(container = document.querySelector('#morning'), toas
       ensureDay();
       reconcileReminder();
       queueDayRefresh();
+      syncWakeReminder();
     }, Math.max(100, tomorrow.valueOf() - Date.now() + 50));
   }
 
@@ -863,11 +930,13 @@ export function initMorning(container = document.querySelector('#morning'), toas
     if (force || status === 'scheduled' || status === 'cancelled') reconcileReminder({ force });
   });
   window.addEventListener('haru:foreground', (event) => {
+    syncWakeReminder();
     recordVisit(Number.isFinite(event.detail?.at) ? new Date(event.detail.at) : new Date());
   });
   window.addEventListener('storage', (event) => {
     if (event.key !== storageKey) return;
     state = readState();
+    syncWakeReminder();
     if (!settingsDialog.open) syncSettings();
     renderGoal();
     renderTask();
@@ -896,6 +965,7 @@ export function initMorning(container = document.querySelector('#morning'), toas
     renderTask({ reset: true });
     renderHistory();
     reconcileReminder();
+    syncWakeReminder({ requestPermission: Boolean(state.wakeReminderEnabled) });
     syncWidget();
   });
   const weather = initMorningWeather(find('weather'), forecast => {
@@ -948,6 +1018,7 @@ export function initMorning(container = document.querySelector('#morning'), toas
       fitGoalText();
       state.goal = goalInput.value.trim();
       persist();
+      if (!storageError) syncWakeReminder();
     }
     renderGoal();
   }
@@ -1007,6 +1078,7 @@ export function initMorning(container = document.querySelector('#morning'), toas
   renderHistory();
   if (widgetBridge || androidWidget) weather.refresh();
   if (!nativeReminders && document.visibilityState !== 'hidden') recordVisit();
+  syncWakeReminder();
   syncWidget();
 
   return {

@@ -98,9 +98,13 @@ public final class MainActivity extends ComponentActivity {
     private boolean pendingReminderDaily;
     private WebView pendingReminderBrowser;
     private boolean askingNotificationPermission;
+    private java.util.function.Consumer<Boolean> pendingWakePermission;
     private final androidx.activity.result.ActivityResultLauncher<String> notificationPermission =
             registerForActivityResult(new ActivityResultContracts.RequestPermission(), granted -> {
                 askingNotificationPermission = false;
+                var resolveWake = pendingWakePermission;
+                pendingWakePermission = null;
+                if (resolveWake != null) resolveWake.accept(granted);
                 if (pendingReminderAt == null) return;
                 long at = pendingReminderAt;
                 WebView browser = pendingReminderBrowser;
@@ -201,13 +205,55 @@ public final class MainActivity extends ComponentActivity {
             pendingReminderCount = count;
             pendingReminderDaily = daily;
             pendingReminderBrowser = browser;
-            if (!askingNotificationPermission) {
-                askingNotificationPermission = true;
-                notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS);
-            }
+            askNotificationPermission();
             return;
         }
         reportReminder(browser, MorningReminder.schedule(this, at, count, daily));
+    }
+
+    private void askNotificationPermission() {
+        if (askingNotificationPermission) return;
+        askingNotificationPermission = true;
+        notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS);
+    }
+
+    private void syncWakeReminder(WebView browser) {
+        if (browser != web || !hasTrustedPage(browser)) return;
+        browser.evaluateJavascript("window.haruWakeReminder ?? null", result -> {
+            if (result == null || "null".equals(result) || browser != web || !hasTrustedPage(browser)) return;
+            try {
+                var request = new org.json.JSONObject(result);
+                boolean enabled = request.getBoolean("enabled");
+                String clock = request.getString("time");
+                String goal = request.getString("goal");
+                if (!clock.matches("(?:[01][0-9]|2[0-3]):[0-5][0-9]") || goal.length() > 120) return;
+                pendingWakePermission = null;
+                if (!enabled) {
+                    WakeReminder.cancel(this);
+                    reportWakeReminder(browser, "cancelled");
+                } else if (Build.VERSION.SDK_INT >= 33
+                        && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                    if (request.optBoolean("requestPermission") || askingNotificationPermission) {
+                        pendingWakePermission = granted -> {
+                            if (browser != web || !hasTrustedPage(browser)) return;
+                            reportWakeReminder(browser, granted ? WakeReminder.schedule(this, clock, goal) : "denied");
+                        };
+                        askNotificationPermission();
+                    } else {
+                        reportWakeReminder(browser, "denied");
+                    }
+                } else {
+                    reportWakeReminder(browser, WakeReminder.schedule(this, clock, goal));
+                }
+            } catch (org.json.JSONException ignored) {
+                reportWakeReminder(browser, "error");
+            }
+        });
+    }
+
+    private void reportWakeReminder(WebView browser, String status) {
+        browser.evaluateJavascript("window.dispatchEvent(new CustomEvent('haru:wake-reminder',{detail:{status:'"
+                + status + "'}}))", null);
     }
 
     private void syncWidgetScraps(WebView browser) {
@@ -283,7 +329,7 @@ public final class MainActivity extends ComponentActivity {
         browser.setOverScrollMode(View.OVER_SCROLL_NEVER);
         browser.getSettings().setJavaScriptEnabled(true);
         browser.getSettings().setSupportZoom(false);
-        browser.getSettings().setUserAgentString(browser.getSettings().getUserAgentString() + " HaruAndroid HaruMorning HaruBackup HaruMorningWidget");
+        browser.getSettings().setUserAgentString(browser.getSettings().getUserAgentString() + " HaruAndroid HaruMorning HaruBackup HaruMorningWidget HaruWakeReminder");
         browser.setWebChromeClient(new WebChromeClient() {
             @Override
             public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
@@ -357,6 +403,11 @@ public final class MainActivity extends ComponentActivity {
                 if ("GET".equals(request.getMethod()) && sameOrigin(origin, url)
                         && "/.well-known/haru-morning-widget-sync".equals(url.getPath())) {
                     view.post(() -> syncMorningWidget(view));
+                    return new WebResourceResponse("text/plain", "UTF-8", new ByteArrayInputStream(new byte[0]));
+                }
+                if ("GET".equals(request.getMethod()) && sameOrigin(origin, url)
+                        && "/.well-known/haru-wake-reminder".equals(url.getPath())) {
+                    view.post(() -> syncWakeReminder(view));
                     return new WebResourceResponse("text/plain", "UTF-8", new ByteArrayInputStream(new byte[0]));
                 }
                 return super.shouldInterceptRequest(view, request);

@@ -57,7 +57,7 @@ export function parseMorningBackup(source) {
     });
     if (new Set(todos.map(item => item.id)).size !== todos.length) throw new Error('중복 할 일이 있어요.');
   }
-  return { wake: data.wake, reminderTime: data.reminderTime, routines, todos, days, goal: text(data.goal, 120) ? data.goal : '', reminderEnabled: typeof data.reminderEnabled === 'boolean' ? data.reminderEnabled : undefined };
+  return { wake: data.wake, reminderTime: data.reminderTime, routines, todos, days, goal: text(data.goal, 120) ? data.goal : '', wakeReminderEnabled: data.wakeReminderEnabled === true, wakeReminderContent: data.wakeReminderContent === 'goal' ? 'goal' : 'quote', reminderEnabled: typeof data.reminderEnabled === 'boolean' ? data.reminderEnabled : undefined };
 }
 
 export function initMorningBackup(panel, getState, restore) {
@@ -85,8 +85,8 @@ export function initMorningBackup(panel, getState, restore) {
   panel.querySelector('[data-backup-export]').onclick = () => {
     reset();
     status.textContent = '';
-    const { wake, reminderTime, routines, todos, days, goal, reminderEnabled } = getState();
-    const source = JSON.stringify({ format, version: 1, data: { wake, reminderTime, routines, todos, days, goal, reminderEnabled } });
+    const { wake, reminderTime, routines, todos, days, goal, reminderEnabled, wakeReminderEnabled, wakeReminderContent } = getState();
+    const source = JSON.stringify({ format, version: 1, data: { wake, reminderTime, routines, todos, days, goal, reminderEnabled, wakeReminderEnabled, wakeReminderContent } });
     const blob = new Blob([source], { type: 'application/json' });
     if (blob.size > maxBytes) {
       status.textContent = '백업 파일이 너무 커서 저장할 수 없어요.';

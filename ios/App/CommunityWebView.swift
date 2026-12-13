@@ -23,6 +23,7 @@ struct CommunityWebView: UIViewRepresentable {
         configuration.userContentController.add(context.coordinator, name: "haruSave")
         configuration.userContentController.add(context.coordinator, name: "haruBookmark")
         configuration.userContentController.add(context.coordinator, name: "haruMorningReminder")
+        configuration.userContentController.add(context.coordinator, name: "haruWakeReminder")
         configuration.userContentController.add(context.coordinator, name: "haruMorningBackup")
         configuration.userContentController.add(context.coordinator, name: "haruMorningWidget")
         configuration.userContentController.add(context.coordinator, name: "haruTimePicker")
@@ -75,6 +76,7 @@ struct CommunityWebView: UIViewRepresentable {
         browser.configuration.userContentController.removeScriptMessageHandler(forName: "haruSave")
         browser.configuration.userContentController.removeScriptMessageHandler(forName: "haruBookmark")
         browser.configuration.userContentController.removeScriptMessageHandler(forName: "haruMorningReminder")
+        browser.configuration.userContentController.removeScriptMessageHandler(forName: "haruWakeReminder")
         browser.configuration.userContentController.removeScriptMessageHandler(forName: "haruMorningBackup")
         browser.configuration.userContentController.removeScriptMessageHandler(forName: "haruMorningWidget")
         browser.configuration.userContentController.removeScriptMessageHandler(forName: "haruTimePicker")
@@ -213,6 +215,24 @@ struct CommunityWebView: UIViewRepresentable {
                 }
                 return
             }
+            if message.name == "haruWakeReminder" {
+                guard let change = message.body as? [String: Any],
+                      let enabled = change["enabled"] as? Bool,
+                      let time = change["time"] as? String,
+                      time.range(of: #"^(?:[01][0-9]|2[0-3]):[0-5][0-9]$"#, options: .regularExpression) != nil,
+                      let goal = change["goal"] as? String, goal.utf16.count <= 120,
+                      let browser = message.webView else { return }
+                Self.wakeReminder.update(enabled: enabled, time: time, goal: goal,
+                                         origin: origin, requestPermission: change["requestPermission"] as? Bool == true) { [weak self, weak browser] status in
+                    guard let self, let browser, let url = browser.url,
+                          ServerAddress.contains(url, origin: self.origin) else { return }
+                    browser.evaluateJavaScript(
+                        "window.dispatchEvent(new CustomEvent('haru:wake-reminder',{detail:{status:'\(status)'}}))",
+                        completionHandler: nil
+                    )
+                }
+                return
+            }
             if message.name == "haruMorningReminder" {
                 guard let change = message.body as? [String: Any],
                       let id = change["id"] as? String, id == HaruAppDelegate.morningReminderID,
@@ -326,6 +346,7 @@ struct CommunityWebView: UIViewRepresentable {
         }
 
         private static let morningReminder = MorningReminder()
+        private static let wakeReminder = WakeReminder()
 
         func syncForeground(_ browser: WKWebView) {
             guard loaded, let foregroundAt, foregroundAt != deliveredForeground,
@@ -450,6 +471,108 @@ private final class MorningReminder {
                 if !Task.isCancelled { report("error") }
             }
         }
+    }
+}
+
+@MainActor
+private final class WakeReminder {
+    private let quoteHorizon = 30
+    private var operation: Task<Void, Never>?
+
+    func update(enabled: Bool, time: String, goal: String, origin: URL, requestPermission: Bool,
+                report: @escaping (String) -> Void) {
+        let previous = operation
+        previous?.cancel()
+        operation = Task {
+            await previous?.value
+            guard !Task.isCancelled else { return }
+            let center = UNUserNotificationCenter.current()
+            let prefix = HaruAppDelegate.wakeReminderPrefix
+            let goalID = prefix + "goal"
+            let quoteIDs = Array(0..<quoteHorizon).map { index in "\(prefix)\(index)" }
+            let ids = quoteIDs + [goalID]
+            guard enabled else {
+                center.removePendingNotificationRequests(withIdentifiers: ids)
+                center.removeDeliveredNotifications(withIdentifiers: ids)
+                report("cancelled")
+                return
+            }
+
+            do {
+                let authorization = await center.notificationSettings().authorizationStatus
+                let allowed: Bool
+                if authorization == .notDetermined && requestPermission {
+                    allowed = try await center.requestAuthorization(options: [.alert, .sound])
+                } else {
+                    allowed = [.authorized, .provisional, .ephemeral].contains(authorization)
+                }
+                try Task.checkCancellation()
+                guard allowed else {
+                    center.removePendingNotificationRequests(withIdentifiers: ids)
+                    report("denied")
+                    return
+                }
+                let digits = time.split(separator: ":").compactMap { Int($0) }
+                let clock = DateComponents(hour: digits[0], minute: digits[1])
+                if !goal.isEmpty {
+                    center.removePendingNotificationRequests(withIdentifiers: quoteIDs)
+                    let trigger = UNCalendarNotificationTrigger(dateMatching: clock, repeats: true)
+                    try await center.add(UNNotificationRequest(
+                        identifier: goalID, content: Self.content(title: "나의 목표", body: goal), trigger: trigger
+                    ))
+                } else {
+                    center.removePendingNotificationRequests(withIdentifiers: [goalID])
+                    let calendar = Calendar.current
+                    let now = Date()
+                    let start = calendar.startOfDay(for: now)
+                    let dates = (0...quoteHorizon).compactMap { offset -> Date? in
+                        guard let day = calendar.date(byAdding: .day, value: offset, to: start),
+                              let date = calendar.date(bySettingHour: digits[0], minute: digits[1], second: 0, of: day),
+                              date > now else { return nil }
+                        return date
+                    }
+                    for (id, date) in zip(quoteIDs, dates) {
+                        try Task.checkCancellation()
+                        let quote = DailyQuotes.local(on: date, server: origin).first ?? .example
+                        try await center.add(Self.quoteRequest(id: id, date: date, quote: quote, calendar: calendar))
+                    }
+                    // Preview the upcoming week. The remaining days use the bundled daily rotation.
+                    try await withThrowingTaskGroup(of: (Int, Quote?).self) { group in
+                        for (index, date) in dates.prefix(7).enumerated() {
+                            group.addTask {
+                                (index, (try? await DailyQuotes.fetch(on: date, server: origin))?.first)
+                            }
+                        }
+                        for try await (index, quote) in group {
+                            try Task.checkCancellation()
+                            let date = dates[index]
+                            if let quote, date > Date() {
+                                try await center.add(Self.quoteRequest(id: quoteIDs[index], date: date, quote: quote, calendar: calendar))
+                            }
+                        }
+                    }
+                }
+                if !Task.isCancelled { report("scheduled") }
+            } catch {
+                if !Task.isCancelled { report("error") }
+            }
+        }
+    }
+
+    private static func content(title: String, body: String) -> UNMutableNotificationContent {
+        let content = UNMutableNotificationContent()
+        content.title = title
+        content.body = body
+        content.sound = .default
+        return content
+    }
+
+    private static func quoteRequest(id: String, date: Date, quote: Quote, calendar: Calendar) -> UNNotificationRequest {
+        let trigger = UNCalendarNotificationTrigger(
+            dateMatching: calendar.dateComponents([.year, .month, .day, .hour, .minute], from: date),
+            repeats: false
+        )
+        return UNNotificationRequest(identifier: id, content: content(title: "오늘의 문장", body: quote.text), trigger: trigger)
     }
 }
 

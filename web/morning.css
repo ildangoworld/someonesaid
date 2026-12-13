@@ -822,3 +822,39 @@ html:is([data-keyboard-open],[data-native-keyboard-open]) #morning .morning-work
 }
 .morning-weather-dialog .morning-weather-actions {justify-content:flex-end}
 .morning-weather-source {font-size:.7rem}
+#morning-settings .morning-wake-options:not([hidden]) {
+  display: grid;
+  gap: .4rem;
+  margin-block-start: .35rem;
+  padding-block-start: .35rem;
+  border-block-start: 1px solid var(--line);
+}
+.morning-wake-content {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  width: 100%;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 3px;
+  border: 0;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+}
+.morning-wake-content label { position: relative; }
+.morning-wake-content input { position: absolute; opacity: 0; }
+.morning-wake-content span {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  padding: .25rem .5rem;
+  border-radius: 11px;
+  text-align: center;
+}
+.morning-wake-content input:checked + span {
+  color: var(--green);
+  font-weight: 700;
+  background: color-mix(in srgb, var(--green) 13%, transparent);
+}
+.morning-wake-content input:focus-visible + span { outline: 2px solid var(--green); outline-offset: -2px; }
+.morning-wake-content:disabled { opacity: .55; }
+[data-morning-wake-status]:empty { display: none; }

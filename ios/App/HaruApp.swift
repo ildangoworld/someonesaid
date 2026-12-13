@@ -14,6 +14,7 @@ struct HaruApp: App {
 
 @MainActor
 final class HaruAppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
+    nonisolated static let wakeReminderPrefix = "haru.morning.wake."
     nonisolated static let morningReminderID = "haru.morning.task"
     nonisolated static let openMorning = Notification.Name("HaruOpenMorning")
     var hasMorningRoute = false
@@ -37,7 +38,8 @@ final class HaruAppDelegate: NSObject, UIApplicationDelegate, UNUserNotification
         _ center: UNUserNotificationCenter,
         didReceive response: UNNotificationResponse
     ) async {
-        guard response.notification.request.identifier == Self.morningReminderID,
+        let id = response.notification.request.identifier
+        guard id == Self.morningReminderID || id.hasPrefix(Self.wakeReminderPrefix),
               response.actionIdentifier == UNNotificationDefaultActionIdentifier else { return }
         await MainActor.run {
             hasMorningRoute = true
