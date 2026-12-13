@@ -73,6 +73,7 @@ public final class MainActivity extends ComponentActivity {
     private static final int ACCENT = Color.rgb(114, 69, 52);
 
     private Quotes store;
+    private ThemePackBilling themePack;
     private LinearLayout root;
     private LinearLayout toolbar;
     private WebView web;
@@ -217,6 +218,20 @@ public final class MainActivity extends ComponentActivity {
         notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS);
     }
 
+    private void syncThemePack(WebView browser, String action) {
+        if (!hasTrustedPage(browser)) return;
+        if (themePack == null) themePack = new ThemePackBilling(this, this::reportThemePack);
+        themePack.handle(action);
+    }
+
+    private void reportThemePack(Boolean owned, String price, String status) {
+        if (!hasTrustedPage(web)) return;
+        String detail = "{owned:" + owned + ",price:" + org.json.JSONObject.quote(price)
+                + ",status:" + org.json.JSONObject.quote(status) + "}";
+        web.evaluateJavascript("window.dispatchEvent(new CustomEvent('haru:theme-pack',{detail:"
+                + detail + "}))", null);
+    }
+
     private void syncWakeReminder(WebView browser) {
         if (browser != web || !hasTrustedPage(browser)) return;
         browser.evaluateJavascript("window.haruWakeReminder ?? null", result -> {
@@ -329,7 +344,7 @@ public final class MainActivity extends ComponentActivity {
         browser.setOverScrollMode(View.OVER_SCROLL_NEVER);
         browser.getSettings().setJavaScriptEnabled(true);
         browser.getSettings().setSupportZoom(false);
-        browser.getSettings().setUserAgentString(browser.getSettings().getUserAgentString() + " HaruAndroid HaruMorning HaruBackup HaruMorningWidget HaruWakeReminder");
+        browser.getSettings().setUserAgentString(browser.getSettings().getUserAgentString() + " HaruAndroid HaruMorning HaruBackup HaruMorningWidget HaruWakeReminder HaruThemePack");
         browser.setWebChromeClient(new WebChromeClient() {
             @Override
             public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
@@ -379,6 +394,14 @@ public final class MainActivity extends ComponentActivity {
                     }
                     return true;
                 }
+                if ("haru-store".equals(url.getScheme())) {
+                    String action = url.getLastPathSegment();
+                    if (request.isForMainFrame() && request.hasGesture() && "theme-pack".equals(url.getHost())
+                            && ("purchase".equals(action) || "restore".equals(action))) {
+                        syncThemePack(view, action);
+                    }
+                    return true;
+                }
                 if ("haru-image".equals(url.getScheme())) {
                     boolean save = "save".equals(url.getHost());
                     if ((save || "share".equals(url.getHost())) && view.getUrl() != null
@@ -408,6 +431,11 @@ public final class MainActivity extends ComponentActivity {
                 if ("GET".equals(request.getMethod()) && sameOrigin(origin, url)
                         && "/.well-known/haru-wake-reminder".equals(url.getPath())) {
                     view.post(() -> syncWakeReminder(view));
+                    return new WebResourceResponse("text/plain", "UTF-8", new ByteArrayInputStream(new byte[0]));
+                }
+                if ("GET".equals(request.getMethod()) && sameOrigin(origin, url)
+                        && "/.well-known/haru-theme-pack".equals(url.getPath())) {
+                    view.post(() -> syncThemePack(view, "refresh"));
                     return new WebResourceResponse("text/plain", "UTF-8", new ByteArrayInputStream(new byte[0]));
                 }
                 return super.shouldInterceptRequest(view, request);
@@ -735,6 +763,7 @@ public final class MainActivity extends ComponentActivity {
 
     @Override
     protected void onDestroy() {
+        if (themePack != null) themePack.close();
         destroyWeb();
         super.onDestroy();
     }

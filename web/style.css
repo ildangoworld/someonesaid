@@ -1666,3 +1666,25 @@ html:is([data-keyboard-open],[data-native-keyboard-open]) #reader-options:has(.c
   max-height: calc(var(--custom-image-visible-height) - 1rem);
   margin: 0 auto;
 }
+
+#reader-options .theme-choice { position: relative; }
+.theme-pack-badge {
+  position: absolute;
+  inset-block-start: .25rem;
+  inset-inline-end: .25rem;
+  padding: .05rem .35rem;
+  border-radius: 999px;
+  background: #141a20d9;
+  color: #fff;
+  font-size: .67rem;
+  font-weight: 500;
+}
+.theme-pack {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .35rem .55rem;
+  padding-block-start: .65rem;
+}
+.theme-pack > strong { margin-inline-end: auto; }
+.theme-pack > button { min-height: 44px; }

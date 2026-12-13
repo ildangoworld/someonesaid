@@ -22,3 +22,9 @@
 2. 타인의 문장 또는 댓글의 더보기에서 신고하거나 사용자를 차단합니다. 앱의 내 정보에서 차단을 해제할 수 있습니다.
 3. 운영자는 관리자 대시보드의 신고 내역을 확인하고 문장과 댓글을 숨길 수 있습니다.
 4. 앱의 내 정보에서 계정을 삭제할 수 있습니다. 앱에 로그인하지 않은 상태에서도 공개 계정 삭제 페이지에서 해당 계정의 아이디와 비밀번호로 삭제할 수 있습니다. 심사 중 삭제를 확인할 때는 별도로 만든 테스트 계정을 사용합니다.
+
+## Scenic background pack
+
+Create a non-consumable In-App Purchase in App Store Connect for `com.ildangoworld.haru` and a one-time **Buy** product in Play Console for `app.haru.quote`. Use the product ID `scenic_background_pack` on both stores and set the Korean storefront price to ₩4,900. Use the Korean display name `자연 배경 팩` and description `아침 산, 저녁 숲, 푸른 바다 배경을 한 번의 구매로 사용할 수 있어요.` Publish the Play purchase option and submit the Apple product with a build supporting it. The in-app price comes from the active storefront.
+
+Install store-distributed sandbox builds on both platforms. From the background picker, verify the three included backgrounds unlock together after a completed purchase, stay locked when cancelled or pending, and are restored with the same store account after a reinstall. Verify a refund revokes the pack after the store is queried again. Verify that a new installation starts with blue sea for seven days, a device using blue sea switches to sage at expiry, and a device using a free background or a personal photo keeps that selection. Existing clients without the store bridge keep their previous background picker until updated.
