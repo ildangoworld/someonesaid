@@ -346,6 +346,11 @@ export function initCardTools(currentQuote) {
     title.focus({preventScroll:true});
   }
   const packDialog = document.querySelector('#theme-pack-dialog');
+  packDialog.addEventListener('close', () => {
+    if (!packDialog.open && dialog.open && title.textContent === '배경') {
+      title.focus({preventScroll:true});
+    }
+  });
   const packReason = document.querySelector('#theme-pack-reason');
   const packStatus = document.querySelector('#theme-pack-status');
   const purchase = document.querySelector('#theme-pack-purchase');
