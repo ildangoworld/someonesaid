@@ -742,8 +742,14 @@ class Handler(BaseHTTPRequestHandler):
         members = [dict(row) for row in db.execute(
             'SELECT id,name,admin,suspended FROM users ORDER BY id DESC')]
         quotes = [self.public_quote(row) | self.tally(db, 'quote_votes', 'quote_id', row['id'], None)
-                  | {'day': row['day'], 'hidden': bool(row['hidden']), 'seed': row['user_id'] is None}
-                  for row in db.execute('SELECT * FROM quotes ORDER BY day DESC,id')]
+                  | {'day': row['day'], 'hidden': bool(row['hidden']), 'seed': row['user_id'] is None, 'commentCount': row['commentCount']}
+                  for row in db.execute('SELECT *, (SELECT COUNT(*) FROM comments WHERE quote_id=quotes.id) AS commentCount FROM quotes ORDER BY day DESC,id')]
+        comments = [dict(row) for row in db.execute("""SELECT c.id,c.text,c.created_at AS createdAt,u.name AS author,q.id AS quoteId,q.text AS quote,
+      q.hidden AS quoteHidden, EXISTS(SELECT 1 FROM hidden_comments h WHERE h.comment_id=c.id) AS hidden,
+      (SELECT COUNT(*) FROM comment_votes WHERE comment_id=c.id AND value=1) AS up,
+      (SELECT COUNT(*) FROM comment_votes WHERE comment_id=c.id AND value=-1) AS down
+      FROM comments c JOIN users u ON u.id=c.user_id JOIN quotes q ON q.id=c.quote_id
+      ORDER BY c.created_at DESC,c.id DESC LIMIT 200""")]
         reports = [dict(row) for row in db.execute(
             """SELECT r.quote_id,r.user_id,r.reason,r.reviewed,u.name AS reporter,q.text,q.hidden,NULL AS comment_id
                FROM reports r JOIN users u ON r.user_id=u.id JOIN quotes q ON r.quote_id=q.id
@@ -756,7 +762,7 @@ class Handler(BaseHTTPRequestHandler):
                    '전체 댓글': db.execute('SELECT COUNT(*) FROM comments').fetchone()[0],
                    '전체 반응': db.execute('SELECT (SELECT COUNT(*) FROM quote_votes)+(SELECT COUNT(*) FROM comment_votes)').fetchone()[0],
                    '미처리 신고': sum(not r['reviewed'] and not r['hidden'] for r in reports)}
-        return {'day': day, 'daily': daily, 'members': members, 'quotes': quotes, 'reports': reports,
+        return {'day': day, 'daily': daily, 'members': members, 'quotes': quotes, 'comments': comments, 'reports': reports,
                 'metrics': metrics, 'queue': self.admin_quotes(db)['quotes']}
 
     def manage(self, db, user, body):
@@ -778,6 +784,8 @@ class Handler(BaseHTTPRequestHandler):
         elif action == 'hide-comment' and isinstance(target, str):
             db.execute('INSERT OR IGNORE INTO hidden_comments SELECT id FROM comments WHERE id=?', (target,))
             db.execute('UPDATE comment_reports SET reviewed=1 WHERE comment_id=?', (target,))
+        elif action == 'restore-comment' and isinstance(target, str):
+            db.execute('DELETE FROM hidden_comments WHERE comment_id=?', (target,))
         elif action == 'review-comment' and isinstance(target, str) and type(body.get('reporter')) is int:
             db.execute('UPDATE comment_reports SET reviewed=1 WHERE comment_id=? AND user_id=?', (target, body['reporter']))
         elif action == 'seed':
