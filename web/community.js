@@ -279,7 +279,14 @@ export function initCommunity({ navigate, shareQuote, isSaved, toggleSaved, toas
       form.append(agreement);
     }
     form.append(actions);
-    screen.node.append(form);
+    if (signup && host === dialog) {
+      screen.node.classList.add('signup-view');
+      const fields = element('div','signup-scroll');
+      fields.append(screen.error,form);
+      screen.node.append(fields);
+    } else {
+      screen.node.append(form);
+    }
   }
 
   function iconSubmit(control,label) {

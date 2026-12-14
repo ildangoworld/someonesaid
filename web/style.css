@@ -1726,3 +1726,38 @@ html:is([data-keyboard-open],[data-native-keyboard-open]) #reader-options:has(.c
 .theme-pack-benefits li + li { margin-block-start: .35rem; }
 #theme-pack-reason { margin-block-end: .55rem; }
 #theme-pack-status:empty { display: none; }
+
+#community-dialog.centered-account-dialog:has(.signup-view) {
+  --signup-height: max(0px, calc(var(--account-visible-height) - 1.25rem));
+  overflow: hidden;
+}
+#community-dialog:has(.signup-view) > .dialog-close {
+  position: absolute;
+  inset: .35rem .5rem auto auto;
+  margin: 0;
+}
+#community-dialog:has(.signup-view) > #dialog-content {
+  padding: 0;
+}
+.signup-view {
+  max-height: var(--signup-height);
+  gap: 0;
+}
+.signup-view > .dialog-title {
+  flex: none;
+  min-height: 3.1rem;
+  margin: 0;
+  padding: .75rem 3.5rem .65rem 1.25rem;
+  border-block-end: 1px solid var(--line);
+}
+.signup-scroll {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-padding-block: .75rem;
+  padding: .85rem 1.25rem 1.25rem;
+}
+html:is([data-keyboard-open],[data-native-keyboard-open]) #community-dialog.centered-account-dialog:has(.signup-view) {
+  inset-block-start: calc(var(--discussion-viewport-top, 0px) + .625rem);
+  translate: none;
+}
