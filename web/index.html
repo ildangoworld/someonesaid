@@ -11,10 +11,10 @@
       document.documentElement.setAttribute('data-haru-native', '');
     }
   </script>
-  <link rel="stylesheet" href="/style.css?v=custom-image-quota-1">
+  <link rel="stylesheet" href="/style.css?v=pack-dialog-1">
   <link rel="stylesheet" href="/screen-heading.css?v=1">
   <link rel="stylesheet" href="/morning.css?v=weekly-divider-1">
-  <script type="module" src="/app.js?v=timeline-goal-1"></script>
+  <script type="module" src="/app.js?v=pack-dialog-1"></script>
 </head>
 <body class="reader-app">
   <a class="skip" href="#main">본문으로 이동</a>
@@ -129,6 +129,27 @@
   <div class="reader-options-content">
     <div id="reader-options-body"></div>
     <p id="reader-options-status" role="status"></p>
+  </div>
+</dialog>
+<dialog id="theme-pack-dialog" aria-labelledby="theme-pack-title">
+  <header class="reader-options-header">
+    <h2 id="theme-pack-title" tabindex="-1" autofocus>자연 배경 팩</h2>
+    <form method="dialog"><button class="round" aria-label="닫기"><i data-icon="x"></i></button></form>
+  </header>
+  <div class="reader-options-content">
+    <p id="theme-pack-reason" hidden></p>
+    <p class="dialog-hint">한 번 구매하면 아래 기능을 모두 사용할 수 있어요.</p>
+    <ul class="theme-pack-benefits">
+      <li>아침 산·저녁 숲·푸른 바다 배경과 내 사진 배경</li>
+      <li>직접 문장 이미지 만들기 무제한</li>
+      <li>지난 주와 그 이전 타임라인을 사진으로 저장</li>
+      <li>오늘 할 일 10개 초과 등록</li>
+    </ul>
+    <p id="theme-pack-status" role="status"></p>
+    <div class="theme-pack">
+      <button id="theme-pack-purchase" class="dialog-primary" type="button" disabled>구매</button>
+      <button id="theme-pack-restore" class="dialog-link theme-pack-restore" type="button">구매 복원</button>
+    </div>
   </div>
 </dialog>
 <template id="custom-image-form">
