@@ -114,13 +114,14 @@ async function saveTimelineImage(theme, date, key, entries, briefing) {
   const width = 720;
   const font = '400 27px system-ui, sans-serif';
   context.font = font;
-  const rows = entries.map(entry => ({...entry, lines: linesFor(context,entry.text,490)}));
+  const rows = entries.map(entry => ({...entry, lines: linesFor(context,entry.text,entry.heading ? 608 : 490)}));
   const goalLines = briefing.goal ? linesFor(context,briefing.goal,562) : [];
   const goalHeight = goalLines.length ? 52 + goalLines.length * 36 : 0;
   const height = Math.max(850, 425 + goalHeight + rows.reduce((total,row) => total + row.lines.length * 39 + 18,0));
-  if (height > 15000) throw new Error('Timeline image too tall');
-  canvas.width = width;
-  canvas.height = height;
+  const scale = Math.min(1, 12000 / height);
+  canvas.width = Math.ceil(width * scale);
+  canvas.height = Math.ceil(height * scale);
+  context.scale(scale,scale);
   context.fillStyle = theme.color;
   context.fillRect(0,0,width,height);
   if (theme.image) {
@@ -195,6 +196,16 @@ async function saveTimelineImage(theme, date, key, entries, briefing) {
   context.font = font;
   y += 34;
   for (const row of rows) {
+    if (row.heading) {
+      context.font = '600 28px system-ui, sans-serif';
+      for (const line of row.lines) {
+        context.fillText(line,56,y);
+        y += 39;
+      }
+      context.font = font;
+      y += 18;
+      continue;
+    }
     context.globalAlpha = .8;
     context.fillText(row.time,56,y,110);
     context.globalAlpha = 1;
@@ -475,14 +486,19 @@ export function initCardTools(currentQuote) {
   function imagesUsed() {
     return Math.max(customImageUses, Number(fromStorage(customImageUsageKey)) || 0);
   }
-  function openImagePack() {
+  function openPack(message) {
+    if (!hasStore || owned === true) return false;
     document.querySelector('#themes').click();
     const pack = body.querySelector('.theme-pack');
     const note = document.createElement('p');
     note.className = 'dialog-hint';
-    note.textContent = '무료 이미지 만들기 10회를 모두 사용했어요. 자연 배경 팩으로 계속 만들 수 있어요.';
+    note.textContent = message;
     pack.before(note);
     note.scrollIntoView({block:'nearest'});
+    return true;
+  }
+  function openImagePack() {
+    openPack('무료 이미지 만들기 10회를 모두 사용했어요. 자연 배경 팩으로 계속 만들 수 있어요.');
   }
   function editImage(draft) {
     if (hasStore && owned !== true && imagesUsed() >= freeCustomImages) {
@@ -614,6 +630,7 @@ export function initCardTools(currentQuote) {
   }
   document.querySelector('#make-quote-image').onclick = () => editImage();
   document.querySelector('#share-quote').onclick = () => shareQuote(currentQuote());
+  shareQuote.openPack = openPack;
   shareQuote.saveTimeline = (...args) => {
     reconcileTheme();
     return saveTimelineImage(theme,...args);
