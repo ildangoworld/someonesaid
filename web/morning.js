@@ -774,7 +774,7 @@ export function initMorning(container = document.querySelector('#morning'), toas
             ...briefingSeries(state.days,last,state.wake),
             streak:currentRun(last),
             weather:widgetWeather?.day === last ? widgetWeather : null,
-            goal:start === thisWeek ? state.goal : null,
+            goal:state.goal,
           });
         } catch {
           toast('타임라인 사진을 저장하지 못했어요.');
