@@ -12,6 +12,8 @@ const themes = [
 ];
 const preferenceKey = 'haru.theme.v1';
 const photoKey = 'haru.theme.photo.v1';
+const customImageUsageKey = 'haru.custom-image.uses.v1';
+const freeCustomImages = 10;
 const trialKey = 'haru.theme.trial-start.v1';
 const trialLength = 7 * 24 * 60 * 60 * 1000;
 
@@ -469,7 +471,24 @@ export function initCardTools(currentQuote) {
     updateThemePicker();
     if (hasStore) sendStoreAction('refresh');
   };
+  let customImageUses = 0;
+  function imagesUsed() {
+    return Math.max(customImageUses, Number(fromStorage(customImageUsageKey)) || 0);
+  }
+  function openImagePack() {
+    document.querySelector('#themes').click();
+    const pack = body.querySelector('.theme-pack');
+    const note = document.createElement('p');
+    note.className = 'dialog-hint';
+    note.textContent = '무료 이미지 만들기 10회를 모두 사용했어요. 자연 배경 팩으로 계속 만들 수 있어요.';
+    pack.before(note);
+    note.scrollIntoView({block:'nearest'});
+  }
   function editImage(draft) {
+    if (hasStore && owned !== true && imagesUsed() >= freeCustomImages) {
+      openImagePack();
+      return;
+    }
     show('직접 이미지 만들기');
     const form = document.querySelector('#custom-image-form').content.firstElementChild.cloneNode(true);
     const {text,author} = form.elements;
@@ -486,11 +505,21 @@ export function initCardTools(currentQuote) {
       }
       shareQuote(quote,() => editImage(quote));
     });
+    if (hasStore && owned !== true) {
+      const remaining = document.createElement('p');
+      remaining.className = 'dialog-hint';
+      remaining.textContent = '무료 이미지 만들기 ' + (freeCustomImages - imagesUsed()) + '회 남았어요.';
+      form.prepend(remaining);
+    }
     body.append(form);
   }
 
   async function shareQuote(quote,edit) {
     if (!quote) return;
+    if (edit && hasStore && owned !== true && imagesUsed() >= freeCustomImages) {
+      openImagePack();
+      return;
+    }
     reconcileTheme();
     show('이미지로 공유');
     const request = presentation;
@@ -519,6 +548,14 @@ export function initCardTools(currentQuote) {
       preview.className = 'share-preview-image';
       await preview.decode();
       if (!dialog.open || request !== presentation) return;
+      if (edit && hasStore && owned !== true) {
+        if (imagesUsed() >= freeCustomImages) {
+          openImagePack();
+          return;
+        }
+        customImageUses = imagesUsed() + 1;
+        try { localStorage.setItem(customImageUsageKey,String(customImageUses)); } catch {}
+      }
       previewSlot.classList.remove('skeleton');
       previewSlot.removeAttribute('aria-busy');
       previewSlot.append(preview);
