@@ -858,3 +858,7 @@ html:is([data-keyboard-open],[data-native-keyboard-open]) #morning .morning-work
 .morning-wake-content input:focus-visible + span { outline: 2px solid var(--green); outline-offset: -2px; }
 .morning-wake-content:disabled { opacity: .55; }
 [data-morning-wake-status]:empty { display: none; }
+
+.morning-timeline-week + .morning-timeline-week { margin-block-start: 1.5rem; }
+.morning-timeline-week-title { margin: 0; font-size: 1rem; }
+.morning-timeline-week .morning-timeline-date { margin-block: .65rem .15rem; font-size: .82rem; color: var(--muted); }

@@ -1,7 +1,7 @@
-import { initCardTools } from './card-tools.js?v=custom-image-quota-1';
+import { initCardTools } from './card-tools.js?v=weekly-timeline-1';
 import { icon } from './icons.js?v=inline-tools-1';
 import { initCommunity } from './community.js?v=password-change-confirmation-1';
-import { initMorning } from './morning.js?v=wake-reminder-1';
+import { initMorning } from './morning.js?v=weekly-timeline-1';
 
 const $ = (selector) => document.querySelector(selector);
 document.querySelectorAll('[data-icon]').forEach((node) => { node.innerHTML = icon(node.dataset.icon); });
@@ -439,7 +439,7 @@ setInterval(clockTick, 15000);
 platform(/Android/.test(navigator.userAgent) ? 'android' : 'ios');
 const shareCard = initCardTools(() => currentQuote());
 community.renderAccount();
-const morning = initMorning($('#morning'), showToast, shareCard.saveTimeline);
+const morning = initMorning($('#morning'), showToast, shareCard.saveTimeline, shareCard.openPack);
 const initialURL = new URL(location.href);
 if (initialURL.searchParams.get('page') === 'morning') {
   initialURL.searchParams.delete('page');

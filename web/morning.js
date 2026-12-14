@@ -28,6 +28,10 @@ function shiftDay(key, amount) {
   return dayKey(date);
 }
 
+function weekStart(key) {
+  return shiftDay(key, -((civilDate(key).getDay() + 6) % 7));
+}
+
 function localTime(date) {
   return pad(date.getHours()) + ':' + pad(date.getMinutes());
 }
@@ -141,7 +145,7 @@ function chart(days, today, wake) {
   return figure;
 }
 
-export function initMorning(container = document.querySelector('#morning'), toast = () => {}, saveTimeline = async () => {}) {
+export function initMorning(container = document.querySelector('#morning'), toast = () => {}, saveTimeline = async () => {}, openPack = () => false) {
   if (!container) return { open() {}, recordVisit() {} };
   let state = readState();
   let visibleDay = dayKey(new Date());
@@ -376,7 +380,7 @@ export function initMorning(container = document.querySelector('#morning'), toas
   let openSwipe;
   let editing = null;
   let editorOpen = false;
-  let historyLimit = 7;
+  let historyLimit = 4;
 
   function todayData() {
     return state.days[visibleDay] ||= { routineChecks: {}, events: [] };
@@ -682,7 +686,14 @@ export function initMorning(container = document.querySelector('#morning'), toas
   }
 
   find('add').innerHTML = icon('plus', 24);
-  find('add').onclick = () => showTaskEditor();
+  function taskLimitReached() {
+    const count = state.todos.filter(task => !task.doneOn || task.doneOn === visibleDay).length;
+    return count >= 10 && openPack('오늘 할 일은 10개까지 무료예요. 자연 배경 팩으로 더 추가할 수 있어요.');
+  }
+  find('add').onclick = () => {
+    ensureDay();
+    if (!taskLimitReached()) showTaskEditor();
+  };
 
   function deleteTask(task) {
     closeSwipe();
@@ -732,25 +743,38 @@ export function initMorning(container = document.querySelector('#morning'), toas
     const area = find('timeline');
     if (openSwipe && area.contains(openSwipe.row)) closeSwipe();
     area.replaceChildren();
-    find('more').hidden = daysWithEvents.length <= historyLimit;
-    for (const key of daysWithEvents.slice(0, historyLimit)) {
-      const day = civilDate(key);
-      const heading = make('h3', 'morning-timeline-date', key === visibleDay ? '오늘' : historyLabel.format(day));
-      const events = make('ol', 'morning-timeline');
-      const entries = sortedEvents(key);
-      const headingRow = make('div','morning-timeline-heading');
-      headingRow.append(heading);
+    const weeks = new Map();
+    for (const key of daysWithEvents) {
+      const start = weekStart(key);
+      if (!weeks.has(start)) weeks.set(start, []);
+      weeks.get(start).push(key);
+    }
+    find('more').hidden = weeks.size <= historyLimit;
+    const thisWeek = weekStart(visibleDay);
+    for (const [start, keys] of [...weeks].slice(0, historyLimit)) {
+      const end = shiftDay(start,6);
+      const range = `${start.replaceAll('-','.')} – ${end.slice(5).replace('-','.')}`;
+      const group = make('section','morning-timeline-week');
+      const weekHeading = make('div','morning-timeline-heading');
+      const title = make('h3','morning-timeline-week-title',start === thisWeek ? '이번 주' : range);
       const save = button('round morning-timeline-save', '', async () => {
+        if (start < weekStart(dayKey(new Date())) &&
+            openPack('지난 주 타임라인 사진 저장은 자연 배경 팩으로 이용할 수 있어요.')) return;
         save.disabled = true;
         try {
-          await saveTimeline(dayLabel.format(day), key, entries.map(event => ({
-            time: event.time || localTime(new Date(event.at)),
-            text: [labels[event.kind],event.label].filter(Boolean).join(' · '),
-          })), {
-            ...briefingSeries(state.days, key, state.wake),
-            streak: currentRun(key),
-            weather: widgetWeather?.day === key ? widgetWeather : null,
-            goal: key === visibleDay ? state.goal : null,
+          const entries = [...keys].reverse().flatMap(key => [
+            {heading:true,text:dayLabel.format(civilDate(key))},
+            ...sortedEvents(key).map(event => ({
+              time:event.time || localTime(new Date(event.at)),
+              text:[labels[event.kind],event.label].filter(Boolean).join(' · '),
+            })),
+          ]);
+          const last = keys[0];
+          await saveTimeline(range,start,entries,{
+            ...briefingSeries(state.days,last,state.wake),
+            streak:currentRun(last),
+            weather:widgetWeather?.day === last ? widgetWeather : null,
+            goal:start === thisWeek ? state.goal : null,
           });
         } catch {
           toast('타임라인 사진을 저장하지 못했어요.');
@@ -759,32 +783,39 @@ export function initMorning(container = document.querySelector('#morning'), toas
         }
       });
       save.innerHTML = icon('download',20);
-      save.setAttribute('aria-label', heading.textContent + ' 타임라인 사진으로 저장');
-      headingRow.append(save);
-      if (!entries.length) events.append(make('li','morning-note','아직 오늘의 기록이 없어요.'));
-      for (const event of entries) {
-        const date = new Date(event.at);
-        const entry = make('li');
-        const content = make('div','morning-event morning-swipe-content');
-        const time = make('time', '', event.time || localTime(date));
-        time.dateTime = event.at;
-        const copy = make('div', 'morning-event-copy');
-        copy.append(make('strong', '', labels[event.kind]));
-        if (event.label) copy.append(make('span', '', event.label));
-        content.append(time,copy);
-        swipeDelete(entry,content,event.label || labels[event.kind],() => {
-          const record = state.days[key];
-          record.events = record.events.filter(item => item !== event);
-          if (event.kind === 'visit') {
-            delete record.visit;
-            record.visitDismissed = true;
-          }
-          persist('기록을 삭제했어요.');
-          renderHistory();
-        });
-        events.append(entry);
+      save.setAttribute('aria-label', title.textContent + ' 타임라인 사진으로 저장');
+      weekHeading.append(title,save);
+      group.append(weekHeading);
+      for (const key of keys) {
+        const heading = make('h4','morning-timeline-date',key === visibleDay ? '오늘' : historyLabel.format(civilDate(key)));
+        const events = make('ol','morning-timeline');
+        const entries = sortedEvents(key);
+        if (!entries.length) events.append(make('li','morning-note','아직 오늘의 기록이 없어요.'));
+        for (const event of entries) {
+          const date = new Date(event.at);
+          const entry = make('li');
+          const content = make('div','morning-event morning-swipe-content');
+          const time = make('time', '', event.time || localTime(date));
+          time.dateTime = event.at;
+          const copy = make('div', 'morning-event-copy');
+          copy.append(make('strong', '', labels[event.kind]));
+          if (event.label) copy.append(make('span', '', event.label));
+          content.append(time,copy);
+          swipeDelete(entry,content,event.label || labels[event.kind],() => {
+            const record = state.days[key];
+            record.events = record.events.filter(item => item !== event);
+            if (event.kind === 'visit') {
+              delete record.visit;
+              record.visitDismissed = true;
+            }
+            persist('기록을 삭제했어요.');
+            renderHistory();
+          });
+          events.append(entry);
+        }
+        group.append(heading,events);
       }
-      area.append(headingRow, events);
+      area.append(group);
     }
   }
 
@@ -802,7 +833,7 @@ export function initMorning(container = document.querySelector('#morning'), toas
     visibleDay = nextDay;
     editing = null;
     statusText = '';
-    historyLimit = 7;
+    historyLimit = 4;
     renderTask({ reset: true });
     renderHistory();
     syncWidget();
@@ -877,6 +908,10 @@ export function initMorning(container = document.querySelector('#morning'), toas
       renderTask({ reset: true });
       return;
     }
+    if (!task && taskLimitReached()) {
+      renderTask({ reset: true });
+      return;
+    }
     if (task) {
       task.label = label;
       log('edit', label, task.id);
@@ -901,7 +936,7 @@ export function initMorning(container = document.querySelector('#morning'), toas
   });
 
   find('more').addEventListener('click', () => {
-    historyLimit += 7;
+    historyLimit += 4;
     renderTimeline();
   });
 
