@@ -11,10 +11,10 @@
       document.documentElement.setAttribute('data-haru-native', '');
     }
   </script>
-  <link rel="stylesheet" href="/style.css?v=theme-pack-contrast-1">
+  <link rel="stylesheet" href="/style.css?v=custom-image-quota-1">
   <link rel="stylesheet" href="/screen-heading.css?v=1">
   <link rel="stylesheet" href="/morning.css?v=wake-reminder-1">
-  <script type="module" src="/app.js?v=one-quote-1"></script>
+  <script type="module" src="/app.js?v=custom-image-quota-1"></script>
 </head>
 <body class="reader-app">
   <a class="skip" href="#main">본문으로 이동</a>
@@ -26,13 +26,13 @@
     <section id="today" aria-label="오늘의 문장">
       <article class="hero immersive">
         <div id="reader-splash" role="status" aria-label="누군가의 문장 - 명언, 투두 위젯 시작 중"><div class="splash-brand"><img src="/assets/mark.svg" alt="" width="76" height="76"><p>누군가의 문장 - 명언, 투두 위젯</p></div></div><div class="hero-art" aria-hidden="true"></div>
+        <button class="round" id="another-quote" aria-label="다른 문장 보기" title="다른 문장 보기" disabled><i data-icon="refresh"></i></button>
         <div class="text-block"><blockquote id="quote" aria-live="polite"></blockquote><p id="quote-author" hidden></p></div>
         <div class="hero-foot">
           <div class="reader-tools" role="group" aria-label="문장 도구">
             <button class="round" id="themes" aria-label="배경 선택"><i data-icon="widgets"></i></button>
             <button class="round save" id="save" aria-label="문장 보관하기"><i data-icon="bookmark"></i></button>
             <button class="round" id="share-quote" aria-label="문장 이미지 공유"><i data-icon="share"></i></button>
-            <button class="round" id="another-quote" aria-label="다른 문장 보기" title="다른 문장 보기" disabled><i data-icon="refresh"></i></button>
             <button class="round" id="discuss" aria-label="댓글과 반응"><i data-icon="message"></i></button>
           </div>
 
