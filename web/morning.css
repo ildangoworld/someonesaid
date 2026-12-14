@@ -859,6 +859,11 @@ html:is([data-keyboard-open],[data-native-keyboard-open]) #morning .morning-work
 .morning-wake-content:disabled { opacity: .55; }
 [data-morning-wake-status]:empty { display: none; }
 
-.morning-timeline-week + .morning-timeline-week { margin-block-start: 1.5rem; }
+.morning-timeline-week + .morning-timeline-week {
+  margin-block-start: 1rem;
+  padding-block-start: .5rem;
+  background: linear-gradient(90deg, transparent, var(--glass-edge, var(--line)) 18%, var(--glass-edge, var(--line)) 82%, transparent)
+    top center / 100% 1px no-repeat;
+}
 .morning-timeline-week-title { margin: 0; font-size: 1rem; }
 .morning-timeline-week .morning-timeline-date { margin-block: .65rem .15rem; font-size: .82rem; color: var(--muted); }
