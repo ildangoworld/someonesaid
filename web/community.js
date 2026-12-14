@@ -651,7 +651,7 @@ export function initCommunity({ navigate, shareQuote, isSaved, toggleSaved, toas
       host: reportDialog, after: () => openReport(subject, discussion, kind),
     });
     const screen = view('', kind === 'comments' ? '댓글 신고하기' : '문장 신고하기',
-      null, false, reportDialog);
+      null, false, reportDialog, true);
     const excerpt = element('div', 'report-excerpt');
     if (subject.author) excerpt.append(element('p', 'report-author', subject.author));
     excerpt.append(element('blockquote', '', subject.text));
@@ -1146,7 +1146,7 @@ export function initCommunity({ navigate, shareQuote, isSaved, toggleSaved, toas
   }
 
   function openDeleteAccount() {
-    const screen = view('내 계정', '계정 삭제', '계정 삭제를 확인하려면 비밀번호를 입력해 주세요. 삭제한 계정은 복구할 수 없어요.');
+    const screen = view('내 계정', '계정 삭제', '계정 삭제를 확인하려면 비밀번호를 입력해 주세요. 삭제한 계정은 복구할 수 없어요.', false, dialog, true);
     const password = control('input', 'community-delete-password', { type: 'password', autocomplete: 'current-password' });
     const { form, submit } = formFor(screen, '계정 영구 삭제', async () => {
       await request('/me', 'DELETE', { password: password.value });
