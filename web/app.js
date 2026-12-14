@@ -1,4 +1,4 @@
-import { initCardTools } from './card-tools.js?v=theme-pack-1';
+import { initCardTools } from './card-tools.js?v=theme-pack-photo-1';
 import { icon } from './icons.js?v=inline-tools-1';
 import { initCommunity } from './community.js?v=password-change-confirmation-1';
 import { initMorning } from './morning.js?v=wake-reminder-1';

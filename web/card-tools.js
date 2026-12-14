@@ -251,7 +251,7 @@ export function initCardTools(currentQuote) {
   const slots = Array.from({length:4}, (_,i) => {
     const id = 'photo-' + (i+1);
     const saved = fromStorage(photoKey + '.' + id) || (i === 0 ? fromStorage(photoKey) : null);
-    return {id, label:'내 사진 ' + (i+1), color:'#253b37', ink:'#fffaf0',
+    return {id, pack:true, label:'내 사진 ' + (i+1), color:'#253b37', ink:'#fffaf0',
       image:saved?.startsWith('data:image/jpeg;base64,') ? saved : null};
   });
   const iosStore = window.webkit?.messageHandlers?.haruThemePack;
@@ -344,7 +344,7 @@ export function initCardTools(currentQuote) {
       reconcileTheme();
       if (dialog.open && title.textContent === '배경') {
         status.textContent = {
-          purchased: '배경 3개를 사용할 수 있어요.',
+          purchased: '배경 3개와 내 사진을 사용할 수 있어요.',
           restored: '구매한 배경을 복원했어요.',
           missing: '복원할 구매가 없어요.',
           pending: '결제가 완료되면 배경을 사용할 수 있어요.',
@@ -371,6 +371,10 @@ export function initCardTools(currentQuote) {
     picker.hidden = true;
     let pending;
     function pick(slot) {
+      if (!canUse(slot)) {
+        status.textContent = '자연 배경 팩을 구매하면 내 사진을 사용할 수 있어요.';
+        return;
+      }
       pending = slot;
       picker.value = '';
       picker.click();
@@ -388,7 +392,7 @@ export function initCardTools(currentQuote) {
         canvas.height = Math.max(1,Math.round(image.height * scale));
         canvas.getContext('2d').drawImage(image,0,0,canvas.width,canvas.height);
         const data = canvas.toDataURL('image/jpeg',.78);
-        if (!dialog.open || request !== presentation) return;
+        if (!dialog.open || request !== presentation || !canUse(slot)) return;
         localStorage.setItem(photoKey + '.' + slot.id,data);
         slot.image = data;
         apply(slot);
@@ -410,20 +414,20 @@ export function initCardTools(currentQuote) {
       button.style.setProperty('--swatch',empty ? '#edf0ea' : option.color);
       button.style.color = empty ? '#26362b' : option.ink;
       if (option.image) button.style.backgroundImage = 'linear-gradient(#0009,#0009),url("'+option.image+'")';
-      if (empty) button.setAttribute('aria-label',option.label+' 추가');
       const badge = document.createElement('span');
       badge.className = 'theme-pack-badge';
       badge.hidden = true;
       button.append(badge);
       tile.append(button);
-      tiles.push({option, button, badge, empty});
+      let replace;
       if (option.image && slots.includes(option)) {
-        const replace = action('',() => pick(option));
+        replace = action('',() => pick(option));
         replace.innerHTML = icon('refresh',16);
         replace.classList.add('theme-replace');
         replace.setAttribute('aria-label',option.label+' 교체');
         tile.append(replace);
       }
+      tiles.push({option, button, badge, empty, replace});
       grid.append(tile);
     }
     body.append(grid,picker);
@@ -448,9 +452,11 @@ export function initCardTools(currentQuote) {
 
     updateThemePicker = () => {
       if (!dialog.open || request !== presentation) return;
-      for (const {option, button, badge, empty} of tiles) {
+      for (const {option, button, badge, empty, replace} of tiles) {
         if (!empty) button.setAttribute('aria-pressed', String(option.id === theme.id));
         const locked = !canUse(option);
+        if (empty) button.setAttribute('aria-label', option.label + (locked ? ' 추가 · 유료' : ' 추가'));
+        if (replace) replace.hidden = locked;
         badge.textContent = locked ? '유료' :
           option.id === 'sea' && owned !== true && trialActive() ? '7일 체험' : '';
         badge.hidden = !badge.textContent;
