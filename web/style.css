@@ -1346,6 +1346,11 @@ html:is([data-keyboard-open],[data-native-keyboard-open]) .reader-app :is(.threa
   padding: 0;
   overflow-y: auto;
 }
+html:is([data-keyboard-open],[data-native-keyboard-open]) :is(#community-dialog,#report-dialog).centered-account-dialog {
+  inset-block-start: calc(var(--discussion-viewport-top, 0px) + (var(--account-visible-height) + var(--reader-safe-top)) / 2);
+  max-height: max(0px, calc(var(--account-visible-height) - var(--reader-safe-top) - 1.25rem));
+  scroll-padding-block: .75rem;
+}
 #widget .widget-demo:not(.android-widget-demo) #lock-author { display: none; }
 #widget .widget-demo:not(.android-widget-demo) #lock-text { -webkit-line-clamp: 3; }
 
