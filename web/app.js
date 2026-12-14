@@ -46,9 +46,16 @@ try {
   const ids = JSON.parse(localStorage.getItem(storageKey) || '[]');
   if (Array.isArray(ids)) saved = ids.filter((x) => typeof x === 'string');
 } catch {}
-let page, index = 0, quotes = [], loadedDate = '', currentUser = null;
+let page, quotes = [], loadedDate = '', currentUser = null;
+let alternate = null;
+let catalog = null;
+let changingQuote = false;
+const seenQuotes = new Set();
+const currentQuote = () => alternate ?? quotes[0];
 let requestSerial = 0, savedSerial = 0;
 function refreshVisibleContent() {
+  catalog = null;
+  alternate = null;
   loadDaily();
   if (page === 'saved') paintSaved();
   if (page === 'my-comments') community.loadActivity(page);
@@ -88,9 +95,9 @@ function clockTick() {
   if (loadedDate && loadedDate !== dayKey(now)) loadDaily();
 }
 function paintQuote() {
-  const q = quotes[index];
+  const q = currentQuote();
   for (const id of ['#save','#share-quote','#discuss','#lock-quote']) $(id).disabled = !q;
-  $('.pager').hidden = quotes.length < 2;
+  $('#another-quote').disabled = !q || changingQuote;
   $('#quote-author').textContent = q?.author || '';
   $('#quote-author').hidden = !q?.author;
   $('#lock-author').textContent = quotes[0]?.author || '';
@@ -105,17 +112,37 @@ function paintQuote() {
   $('#save').setAttribute('aria-pressed', stored);
   $('#save').setAttribute('aria-label', stored ? '보관함에서 빼기' : '문장 보관하기');
   $('#lock-text').textContent = quotes[0].text;
-  $('#position').textContent = (index + 1) + ' / ' + quotes.length;
-  $('#prev').disabled = index === 0;
-  $('#next').disabled = index === quotes.length - 1;
+}
 
-}
-function selectQuote(i, scroll = false) {
-  if (i < 0 || i >= quotes.length) return;
-  index = i;
+async function showAnotherQuote() {
+  if (changingQuote || !currentQuote()) return;
+  const date = loadedDate;
+  changingQuote = true;
   paintQuote();
-  if (scroll) { $('#quote').tabIndex = -1; $('#quote').focus({ preventScroll: true }); $('.hero').scrollIntoView({block:'nearest'}); }
+  try {
+    const available = catalog ?? await json('/seeds.json').catch(() => null);
+    if (date !== loadedDate || dayKey() !== date || !currentQuote()) return;
+    catalog = available;
+    const visible = [...new Map([...quotes, ...(catalog ?? [])].map(quote => [quote.id, quote])).values()]
+      .filter(quote => quote.id !== currentQuote().id && quote.text !== currentQuote().text);
+    let choices = visible.filter(quote => !seenQuotes.has(quote.text));
+    if (!choices.length && visible.length) {
+      seenQuotes.clear();
+      seenQuotes.add(currentQuote().text);
+      choices = visible;
+    }
+    if (!choices.length) {
+      showToast('다른 문장을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.');
+      return;
+    }
+    alternate = choices[Math.floor(Math.random() * choices.length)];
+    seenQuotes.add(alternate.text);
+  } finally {
+    changingQuote = false;
+    paintQuote();
+  }
 }
+
 async function json(path, options) {
   const response = await fetch(path, options);
   if (!response.ok) throw Object.assign(new Error('불러올 수 없어요.'), {status:response.status});
@@ -140,9 +167,13 @@ async function loadDaily() {
       result = await fetchDaily();
     }
     if (version !== requestSerial) return;
-    const prior = loadedDate === key && quotes[index]?.id;
+    if (loadedDate !== key) {
+      alternate = null;
+      catalog = null;
+      seenQuotes.clear();
+    }
     quotes = result.quotes;
-    index = Math.max(0, quotes.findIndex((q) => q.id === prior));
+    if (quotes[0]) seenQuotes.add(quotes[0].text);
     loadedDate = key;
     $('#reader-connection-error').hidden = true;
     $('#page-status').textContent = '';
@@ -276,9 +307,8 @@ window.addEventListener('online', () => {
   if (!$('#reader-connection-error').hidden) loadDaily();
 });
 $('#widget-guide').onclick = () => go('widget');
-$('#prev').onclick = () => selectQuote(index - 1);
-$('#next').onclick = () => selectQuote(index + 1);
-$('#discuss').onclick = () => quotes[index] && community.openDetail(quotes[index].id);
+$('#another-quote').onclick = showAnotherQuote;
+$('#discuss').onclick = () => currentQuote() && community.openDetail(currentQuote().id);
 $('#lock-quote').onclick = () => quotes.length && community.openDetail(quotes[0].id);
 let toastTimer;
 let activeToast;
@@ -345,7 +375,6 @@ document.addEventListener('touchstart', (event) => {
   const modal = event.target.closest('dialog[open]') ?? dialogs.at(-1);
   touchStart = {
     x: point.clientX, y: point.clientY, modal,
-    reader: !!event.target.closest('.immersive') && !event.target.closest('button'),
   };
 }, {passive:true});
 
@@ -372,7 +401,6 @@ document.addEventListener('touchend', (event) => {
     }
     return;
   }
-  if (start.reader && Math.abs(dx) >= 44) selectQuote(index + (dx < 0 ? 1 : -1));
 }, {passive:true});
 document.addEventListener('touchcancel', () => { touchStart = null; });
 
@@ -388,7 +416,7 @@ window.haruSetWidgetBookmark = (id, bookmarked) => {
   return true;
 };
 window.haruSaveFromWidget = id => window.haruSetWidgetBookmark(id,true);
-$('#save').onclick = () => { if (quotes[index]) toggleSaved(quotes[index].id); };
+$('#save').onclick = () => { if (currentQuote()) toggleSaved(currentQuote().id); };
 for (const dialog of [$('#reader-options'),$('#report-dialog'),$('#community-dialog')]) {
   dialog.addEventListener('click', (event) => {
     if (event.target !== dialog) return;
@@ -409,7 +437,7 @@ document.addEventListener('visibilitychange', () => {
 clockTick();
 setInterval(clockTick, 15000);
 platform(/Android/.test(navigator.userAgent) ? 'android' : 'ios');
-const shareCard = initCardTools(() => quotes[index]);
+const shareCard = initCardTools(() => currentQuote());
 community.renderAccount();
 const morning = initMorning($('#morning'), showToast, shareCard.saveTimeline);
 const initialURL = new URL(location.href);
