@@ -1758,6 +1758,8 @@ html:is([data-keyboard-open],[data-native-keyboard-open]) #reader-options:has(.c
   padding: .85rem 1.25rem 1.25rem;
 }
 html:is([data-keyboard-open],[data-native-keyboard-open]) #community-dialog.centered-account-dialog:has(.signup-view) {
-  inset-block-start: calc(var(--discussion-viewport-top, 0px) + .625rem);
+  --signup-height: max(0px, calc(var(--account-visible-height) - var(--reader-safe-top) - 1.25rem));
+  inset-block-start: calc(var(--discussion-viewport-top, 0px) + var(--reader-safe-top) + .625rem);
+  max-height: var(--signup-height);
   translate: none;
 }
