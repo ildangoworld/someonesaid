@@ -204,8 +204,15 @@ class Community {
     const members = await this.all('SELECT id,name,admin,suspended FROM users ORDER BY id DESC');
     const quotes = await this.all(`SELECT id,text,author,category,day,hidden,user_id IS NULL AS seed,
       (SELECT COUNT(*) FROM quote_votes WHERE quote_id=quotes.id AND value=1) AS up,
-      (SELECT COUNT(*) FROM quote_votes WHERE quote_id=quotes.id AND value=-1) AS down FROM quotes ORDER BY day DESC,id`);
+      (SELECT COUNT(*) FROM quote_votes WHERE quote_id=quotes.id AND value=-1) AS down,
+      (SELECT COUNT(*) FROM comments WHERE quote_id=quotes.id) AS commentCount FROM quotes ORDER BY day DESC,id`);
     for (const quote of quotes) { quote.seed = !!quote.seed; quote.hidden = !!quote.hidden; }
+    const comments = await this.all(`SELECT c.id,c.text,c.created_at AS createdAt,u.name AS author,q.id AS quoteId,q.text AS quote,
+      q.hidden AS quoteHidden, EXISTS(SELECT 1 FROM hidden_comments h WHERE h.comment_id=c.id) AS hidden,
+      (SELECT COUNT(*) FROM comment_votes WHERE comment_id=c.id AND value=1) AS up,
+      (SELECT COUNT(*) FROM comment_votes WHERE comment_id=c.id AND value=-1) AS down
+      FROM comments c JOIN users u ON u.id=c.user_id JOIN quotes q ON q.id=c.quote_id
+      ORDER BY c.created_at DESC,c.id DESC LIMIT 200`);
     const reports = await this.all(`SELECT r.quote_id,r.user_id,r.reason,r.reviewed,u.name AS reporter,q.text,q.hidden,NULL AS comment_id
       FROM reports r JOIN users u ON u.id=r.user_id JOIN quotes q ON q.id=r.quote_id
       UNION ALL
@@ -215,7 +222,7 @@ class Community {
       ORDER BY 4,1,2`);
     const totals = await this.first(`SELECT (SELECT COUNT(*) FROM comments) AS comments,
       (SELECT COUNT(*) FROM quote_votes)+(SELECT COUNT(*) FROM comment_votes) AS votes`);
-    return {day,members,quotes,reports, daily:(await this.daily(day)).quotes,queue:await this.queue(),
+    return {day,members,quotes,comments,reports, daily:(await this.daily(day)).quotes,queue:await this.queue(),
       metrics:{'회원':members.length,'오늘 제출':quotes.filter(q=>q.day===day).length,
         '전체 댓글':totals.comments,'전체 반응':totals.votes,'미처리 신고':reports.filter(r=>!r.reviewed&&!r.hidden).length}};
   }
@@ -235,6 +242,8 @@ class Community {
         this.statement('INSERT OR IGNORE INTO hidden_comments SELECT id FROM comments WHERE id=?',id),
         this.statement('UPDATE comment_reports SET reviewed=1 WHERE comment_id=?',id),
       ]);
+    } else if (action === 'restore-comment' && typeof id === 'string') {
+      await this.run('DELETE FROM hidden_comments WHERE comment_id=?',id);
     } else if (action === 'review-comment' && typeof id === 'string' && Number.isInteger(body.reporter)) {
       await this.run('UPDATE comment_reports SET reviewed=1 WHERE comment_id=? AND user_id=?',id,body.reporter);
     } else if (action === 'seed') {

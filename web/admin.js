@@ -2,9 +2,13 @@ const categories = await fetch('/submission-rules.json').then(response => respon
 const panel = document.querySelector('#admin-panel');
 const status = document.querySelector('#admin-status');
 const tabs = document.querySelector('.admin-tabs');
-const sections = { overview:'운영 현황', reports:'신고 내역', submissions:'제출 문장', seeds:'기본 문장', members:'회원 관리' };
+const sections = { overview:'운영 현황', reports:'신고 내역', submissions:'등록 문장', comments:'댓글 관리', seeds:'기본 문장', members:'회원 관리' };
 let data;
 let section = 'overview';
+const filters = new Map();
+const commentDate = new Intl.DateTimeFormat('ko-KR', {
+  timeZone:'Asia/Seoul', dateStyle:'medium', timeStyle:'short',
+});
 
 function el(tag, text, className) {
   const node = document.createElement(tag);
@@ -93,7 +97,9 @@ async function openSubmission(id) {
     );
     if (!quote.comments.length) detailContent.append(el('p','아직 댓글이 없어요.','dialog-hint'));
     for (const comment of quote.comments) {
-      const item = row(comment.author,`좋아요 ${comment.up} · 싫어요 ${comment.down}`);
+      const date = new Date(comment.createdAt);
+      const item = row(comment.author,[Number.isNaN(date.valueOf()) ? '' : commentDate.format(date),
+        `좋아요 ${comment.up} · 싫어요 ${comment.down}`].filter(Boolean).join(' · '));
       item.append(el('p',comment.text,'comment-text'));
       detailContent.append(item);
     }
@@ -107,30 +113,51 @@ async function openSubmission(id) {
 }
 
 function searchList() {
+  const key = section;
+  const toolbar = el('div','','admin-filters');
   const label = el('label','목록 검색','dialog-field admin-search');
   const search = el('input');
   search.type = 'search';
-  search.placeholder = '문장, 닉네임 또는 상태';
-  const result = el('p','','dialog-hint');
+  search.placeholder = '본문 또는 닉네임';
+  const result = el('p','','dialog-hint admin-result');
   result.setAttribute('role','status');
-  search.addEventListener('input', () => {
+  const visibilityLabel = el('label','공개 상태','dialog-field');
+  const visibility = el('select');
+  for (const [value,text] of [['','전체'],['public','공개'],['hidden','숨김']]) {
+    const option = el('option',text);
+    option.value = value;
+    visibility.append(option);
+  }
+  visibilityLabel.append(visibility);
+  const hasVisibility = ['submissions','comments','seeds'].includes(key);
+  const saved = filters.get(key);
+  search.value = saved?.search ?? '';
+  visibility.value = saved?.visibility ?? '';
+  function apply() {
+    filters.set(key,{search:search.value,visibility:visibility.value});
     const query = search.value.normalize('NFC').trim().toLocaleLowerCase('ko');
     let count = 0;
-    for (const row of panel.querySelectorAll('.admin-row')) {
-      row.hidden = !row.textContent.toLocaleLowerCase('ko').includes(query);
-      if (!row.hidden) count++;
+    for (const item of panel.querySelectorAll('.admin-row')) {
+      item.hidden = Boolean((visibility.value && item.dataset.visibility !== visibility.value) ||
+        (query && !(item.dataset.search ?? item.textContent).normalize('NFC').toLocaleLowerCase('ko').includes(query)));
+      if (!item.hidden) count++;
     }
-    result.textContent = query ? `검색 결과 ${count}개` : '';
-  });
+    result.textContent = count ? `표시 ${count.toLocaleString('ko-KR')}개` : '표시할 항목이 없어요.';
+  }
+  search.addEventListener('input',apply);
+  visibility.addEventListener('change',apply);
   label.append(search);
-  panel.append(label,result);
+  toolbar.append(label);
+  if (hasVisibility) toolbar.append(visibilityLabel);
+  panel.insertBefore(toolbar,panel.children[1] ?? null);
+  toolbar.after(result);
+  apply();
 }
 function render() {
   const heading = el('h2',sections[section]);
   heading.id = 'admin-heading';
   heading.tabIndex = -1;
   panel.replaceChildren(heading);
-  if (section !== 'overview') searchList();
   for (const tab of tabs.children) {
     if (tab.dataset.section === section) tab.setAttribute('aria-current','page');
     else tab.removeAttribute('aria-current');
@@ -143,7 +170,7 @@ function render() {
       metrics.append(card);
     }
     panel.append(metrics,el('h3','오늘의 공개 편성'));
-    data.daily.forEach((q,i) => panel.append(row(q.text,(i === 0 ? '대표 · 위젯' : '추가 문장') + ' · ' + q.author)));
+    if (data.daily[0]) panel.append(row(data.daily[0].text,'홈 첫 문장 · 위젯 · 기상 알림 · ' + data.daily[0].author));
     if (!data.daily.length) panel.append(el('p','현재 공개 문장이 없어요.'));
     panel.append(el('h3','검토가 필요한 문장'));
     data.queue.forEach(q => {
@@ -152,6 +179,25 @@ function render() {
       panel.append(item);
     });
     if (!data.queue.length) panel.append(el('p','검토할 문장이 없어요.'));
+  } else if (section === 'comments') {
+    panel.append(el('p','최근 댓글 최대 200개를 표시해요. 이전 댓글은 등록 문장의 상세에서 볼 수 있어요.','dialog-hint'));
+    for (const comment of data.comments ?? []) {
+      const hidden = Boolean(comment.hidden || comment.quoteHidden);
+      const date = new Date(comment.createdAt);
+      const item = row(comment.text,[comment.author,Number.isNaN(date.valueOf()) ? '' : commentDate.format(date),
+        comment.hidden ? '댓글 숨김' : comment.quoteHidden ? '원문 숨김' : '공개',
+        `좋아요 ${comment.up} · 싫어요 ${comment.down}`].filter(Boolean).join(' · '));
+      item.dataset.visibility = hidden ? 'hidden' : 'public';
+      item.dataset.search = [comment.text,comment.author,comment.quote].join(' ');
+      item.append(el('blockquote','원문 · ' + comment.quote,'admin-parent-quote'));
+      const actions = el('div','','admin-row-actions');
+      actions.append(button('원문과 댓글 보기',() => openSubmission(comment.quoteId)),
+        button(comment.hidden ? '댓글 복원' : '댓글 숨기기',() => mutate({
+          action: comment.hidden ? 'restore-comment' : 'hide-comment', id: comment.id,
+        },comment.hidden ? '' : '이 댓글을 숨길까요?')));
+      item.append(actions);
+      panel.append(item);
+    }
   } else if (section === 'members') {
     for (const member of data.members) {
       const item = row(member.name,member.admin ? '관리자' : member.suspended ? '이용 정지' : '이용 중');
@@ -179,8 +225,10 @@ function render() {
     const quotes = data.quotes.filter(q => q.seed === (section === 'seeds'));
     if (!quotes.length) panel.append(el('p','등록된 문장이 없어요.'));
     for (const q of quotes) {
-      const item = row(q.text,[q.author,q.day,q.category,q.hidden ? '숨김' : '공개',`좋아요 ${q.up} · 싫어요 ${q.down}`].filter(Boolean).join(' · '));
+      const item = row(q.text,[q.author,q.day,q.category,q.hidden ? '숨김' : '공개',`댓글 ${q.commentCount ?? 0} · 좋아요 ${q.up} · 싫어요 ${q.down}`].filter(Boolean).join(' · '));
       const actions = el('div','','admin-row-actions');
+      item.dataset.visibility = q.hidden ? 'hidden' : 'public';
+      item.dataset.search = [q.text,q.author,q.category,q.day].filter(Boolean).join(' ');
       actions.append(visibility(q));
       if (q.seed) {
         const edit = button('수정', () => {
@@ -190,13 +238,13 @@ function render() {
           form.querySelector('input').focus();
         });
         actions.append(edit);
-      } else {
-        actions.append(button('문장과 댓글', () => openSubmission(q.id)));
       }
+      actions.append(button('문장과 댓글', () => openSubmission(q.id)));
       item.append(actions);
       panel.append(item);
     }
   }
+  if (section !== 'overview') searchList();
 }
 for (const [key,label] of Object.entries(sections)) {
   const tab = button(label, () => { section = key; render(); document.querySelector('#admin-heading').focus(); });

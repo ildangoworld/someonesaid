@@ -95,6 +95,11 @@ assert.equal((await submit(path+'/vote',{value:1},operator.session)).data.up,1);
 assert.equal((await submit(path+'/report',{reason:'검토'},operator.session)).status,200);
 const dashboard = await call('/api/admin/dashboard',{session:operator.session});
 assert.equal(dashboard.data.reports.length,2);
+const listedComment = dashboard.data.comments.find(item => item.id === comment.data.id);
+assert.equal(listedComment.quoteId, path.split('/').at(-1));
+assert.equal(listedComment.hidden, 0);
+assert.equal(dashboard.data.quotes.find(item => item.id === listedComment.quoteId).commentCount, 1);
+
 const commentReport = dashboard.data.reports.find(report=>report.comment_id===comment.data.id);
 assert.equal(commentReport.reason,'댓글 검토');
 assert.equal((await submit('/api/admin/manage',{action:'review-comment',id:comment.data.id,reporter:commentReport.user_id},operator.session)).status,200);

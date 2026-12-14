@@ -40,3 +40,12 @@
 @media (max-width: 740px) {
   .admin-app .site-header { padding-top: max(.75rem, env(safe-area-inset-top), var(--native-safe-top, 0px)); }
 }
+
+.admin-filters { display: flex; flex-wrap: wrap; align-items: end; gap: .75rem; margin-block: .75rem .35rem; }
+.admin-filters .admin-search { flex: 1 1 12rem; margin: 0; }
+.admin-result { margin-block: .5rem .85rem; }
+.admin-row { margin-block: .65rem; padding: .9rem 1rem; background: var(--surface, white); border: 1px solid var(--line); border-radius: 12px; }
+.admin-row:last-child { border: 1px solid var(--line); }
+.admin-row > strong, .admin-row .comment-text { white-space: pre-wrap; }
+.admin-row-actions button { min-height: 44px; }
+.admin-parent-quote { margin: 0; padding: .5rem .65rem; background: var(--pale); border-radius: 8px; color: var(--ink); }
