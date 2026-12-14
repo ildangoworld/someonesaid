@@ -1688,3 +1688,14 @@ html:is([data-keyboard-open],[data-native-keyboard-open]) #reader-options:has(.c
 }
 .theme-pack > strong { margin-inline-end: auto; }
 .theme-pack > button { min-height: 44px; }
+
+#reader-options .theme-pack-restore {
+  background: var(--pale);
+  color: var(--ink);
+}
+#reader-options .theme-pack > button:disabled {
+  opacity: 1;
+  background: var(--pale);
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--line);
+}

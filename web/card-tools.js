@@ -445,8 +445,8 @@ export function initCardTools(currentQuote) {
       updateThemePicker?.();
       sendStoreAction('restore');
     });
-    purchase.classList.add('dialog-primary');
-    restore.classList.add('dialog-link');
+    purchase.className = 'dialog-primary';
+    restore.className = 'dialog-link theme-pack-restore';
     pack.append(label,purchase,restore);
     if (hasStore) body.append(pack);
 
