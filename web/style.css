@@ -1686,14 +1686,14 @@ html:is([data-keyboard-open],[data-native-keyboard-open]) #reader-options:has(.c
   gap: .35rem .55rem;
   padding-block-start: .65rem;
 }
-.theme-pack > strong { margin-inline-end: auto; }
+
 .theme-pack > button { min-height: 44px; }
 
-#reader-options .theme-pack-restore {
+#theme-pack-dialog .theme-pack-restore {
   background: var(--pale);
   color: var(--ink);
 }
-#reader-options .theme-pack > button:disabled {
+#theme-pack-dialog .theme-pack > button:disabled {
   opacity: 1;
   background: var(--pale);
   color: var(--ink);
@@ -1713,3 +1713,16 @@ html:is([data-keyboard-open],[data-native-keyboard-open]) #reader-options:has(.c
 .reader-app #today:has(#reader-splash:not([hidden])) #another-quote {
   visibility: hidden;
 }
+
+#theme-pack-dialog {
+  width: min(calc(100% - 2rem), 26rem);
+  max-height: calc(100dvh - 2rem);
+  padding: 0;
+  background: var(--surface);
+  color: var(--ink);
+}
+.theme-pack-entry { margin-block-start: .75rem; min-height: 44px; }
+.theme-pack-benefits { margin-block: .75rem; padding-inline-start: 1.2rem; }
+.theme-pack-benefits li + li { margin-block-start: .35rem; }
+#theme-pack-reason { margin-block-end: .55rem; }
+#theme-pack-status:empty { display: none; }

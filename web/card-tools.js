@@ -345,6 +345,28 @@ export function initCardTools(currentQuote) {
     dialog.scrollTop = 0;
     title.focus({preventScroll:true});
   }
+  const packDialog = document.querySelector('#theme-pack-dialog');
+  const packReason = document.querySelector('#theme-pack-reason');
+  const packStatus = document.querySelector('#theme-pack-status');
+  const purchase = document.querySelector('#theme-pack-purchase');
+  const restore = document.querySelector('#theme-pack-restore');
+
+  function updatePackControls() {
+    purchase.textContent = owned === true ? '구매 완료' : price ? price + ' · 구매' : '구매';
+    purchase.disabled = storeBusy || !price || owned === true;
+    restore.hidden = owned === true;
+    restore.disabled = storeBusy;
+  }
+
+  for (const [control, operation] of [[purchase,'purchase'],[restore,'restore']]) {
+    control.onclick = () => {
+      storeBusy = true;
+      updatePackControls();
+      packStatus.textContent = '스토어 응답을 기다리고 있어요.';
+      sendStoreAction(operation);
+    };
+  }
+
   reconcileTheme();
   if (hasStore) {
     if (trialActive()) setTimeout(reconcileTheme, trialEnds - Date.now());
@@ -355,14 +377,16 @@ export function initCardTools(currentQuote) {
       price = typeof result.price === 'string' ? result.price : '';
       storeBusy = result.status === 'working';
       reconcileTheme();
-      if (dialog.open && title.textContent === '배경') {
-        status.textContent = {
-          purchased: '배경 3개와 내 사진을 사용할 수 있어요.',
-          restored: '구매한 배경을 복원했어요.',
+      updatePackControls();
+      if (packDialog.open) {
+        packStatus.textContent = {
+          purchased: '이제 팩의 모든 기능을 사용할 수 있어요.',
+          restored: '자연 배경 팩을 복원했어요.',
           missing: '복원할 구매가 없어요.',
-          pending: '결제가 완료되면 배경을 사용할 수 있어요.',
+          pending: '결제가 완료되면 유료 기능을 사용할 수 있어요.',
+          working: '스토어 응답을 기다리고 있어요.',
           error: '스토어에 연결하지 못했어요. 잠시 후 다시 시도해 주세요.',
-        }[result.status] || '';
+        }[result.status] || (!price && owned !== true ? '스토어에서 가격을 확인할 수 없어요.' : '');
       }
     });
     window.addEventListener('haru:foreground', refreshThemeStore);
@@ -385,7 +409,7 @@ export function initCardTools(currentQuote) {
     let pending;
     function pick(slot) {
       if (!canUse(slot)) {
-        status.textContent = '자연 배경 팩을 구매하면 내 사진을 사용할 수 있어요.';
+        openPack('자연 배경 팩을 구매하면 내 사진을 사용할 수 있어요.');
         return;
       }
       pending = slot;
@@ -421,7 +445,7 @@ export function initCardTools(currentQuote) {
       const button = action(option.label,() => {
         if (empty) pick(option);
         else if (canUse(option)) { apply(option); dialog.close(); }
-        else status.textContent = '자연 배경 팩을 구매하면 이 배경을 사용할 수 있어요.';
+        else openPack('자연 배경 팩을 구매하면 이 배경을 사용할 수 있어요.');
       });
       button.classList.add('theme-choice');
       button.style.setProperty('--swatch',empty ? '#edf0ea' : option.color);
@@ -444,23 +468,8 @@ export function initCardTools(currentQuote) {
       grid.append(tile);
     }
     body.append(grid,picker);
-    const pack = document.createElement('div');
-    pack.className = 'theme-pack';
-    const label = document.createElement('strong');
-    label.textContent = '자연 배경 팩';
-    const purchase = action('구매', () => {
-      storeBusy = true;
-      updateThemePicker?.();
-      sendStoreAction('purchase');
-    });
-    const restore = action('구매 복원', () => {
-      storeBusy = true;
-      updateThemePicker?.();
-      sendStoreAction('restore');
-    });
-    purchase.className = 'dialog-primary';
-    restore.className = 'dialog-link theme-pack-restore';
-    pack.append(label,purchase,restore);
+    const pack = action('자연 배경 팩 보기', () => openPack());
+    pack.className = 'dialog-secondary theme-pack-entry';
     if (hasStore) body.append(pack);
 
     updateThemePicker = () => {
@@ -475,9 +484,6 @@ export function initCardTools(currentQuote) {
         badge.hidden = !badge.textContent;
       }
       pack.hidden = owned === true;
-      purchase.textContent = price ? price + ' · 구매' : '구매';
-      purchase.disabled = storeBusy || !price;
-      restore.disabled = storeBusy;
     };
     updateThemePicker();
     if (hasStore) sendStoreAction('refresh');
@@ -488,13 +494,15 @@ export function initCardTools(currentQuote) {
   }
   function openPack(message) {
     if (!hasStore || owned === true) return false;
-    document.querySelector('#themes').click();
-    const pack = body.querySelector('.theme-pack');
-    const note = document.createElement('p');
-    note.className = 'dialog-hint';
-    note.textContent = message;
-    pack.before(note);
-    note.scrollIntoView({block:'nearest'});
+    packReason.textContent = message ?? '';
+    packReason.hidden = !message;
+    packStatus.textContent = price ? '' : '스토어에서 가격을 불러오고 있어요.';
+    updatePackControls();
+    if (!packDialog.open) {
+      packDialog.showModal();
+      packDialog.scrollTop = 0;
+    }
+    sendStoreAction('refresh');
     return true;
   }
   function openImagePack() {

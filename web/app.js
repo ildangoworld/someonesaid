@@ -1,4 +1,4 @@
-import { initCardTools } from './card-tools.js?v=weekly-timeline-1';
+import { initCardTools } from './card-tools.js?v=pack-dialog-1';
 import { icon } from './icons.js?v=inline-tools-1';
 import { initCommunity } from './community.js?v=password-change-confirmation-1';
 import { initMorning } from './morning.js?v=timeline-goal-1';
@@ -417,7 +417,7 @@ window.haruSetWidgetBookmark = (id, bookmarked) => {
 };
 window.haruSaveFromWidget = id => window.haruSetWidgetBookmark(id,true);
 $('#save').onclick = () => { if (currentQuote()) toggleSaved(currentQuote().id); };
-for (const dialog of [$('#reader-options'),$('#report-dialog'),$('#community-dialog')]) {
+for (const dialog of [$('#reader-options'),$('#theme-pack-dialog'),$('#report-dialog'),$('#community-dialog')]) {
   dialog.addEventListener('click', (event) => {
     if (event.target !== dialog) return;
     if (dialog.id === 'community-dialog' &&
@@ -448,7 +448,7 @@ if (initialURL.searchParams.get('page') === 'morning') {
 }
 navigate(currentScreen(), false);
 window.addEventListener('haru:open-morning', () => {
-  for (const dialog of [$('#reader-options'),$('#report-dialog'),$('#community-dialog'),$('#morning-settings')]) {
+  for (const dialog of [$('#reader-options'),$('#theme-pack-dialog'),$('#report-dialog'),$('#community-dialog'),$('#morning-settings')]) {
     if (dialog.open) dialog.close();
   }
   go('morning');
