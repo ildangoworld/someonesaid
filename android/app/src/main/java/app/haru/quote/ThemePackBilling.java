@@ -19,8 +19,8 @@ import java.util.Collections;
 
 final class ThemePackBilling {
     private static final String PRODUCT_ID = BuildConfig.CLOSED_TEST_PASS
-            ? "scenic_background_pack_test_30d" : "scenic_background_pack";
-    private static final long PASS_DURATION_MS = 30L * 24 * 60 * 60 * 1000;
+            ? "scenic_background_pack_test_15d" : "scenic_background_pack";
+    private static final long PASS_DURATION_MS = 15L * 24 * 60 * 60 * 1000;
     private static final String INAPP = BillingClient.ProductType.INAPP;
     private static final int OK = BillingClient.BillingResponseCode.OK;
 
@@ -144,7 +144,8 @@ final class ThemePackBilling {
             var offers = product == null ? null : product.getOneTimePurchaseOfferDetailsList();
             offer = offers == null ? null : offers.stream()
                     .filter(option -> option.getOfferId() == null && (option.getRentalDetails() != null) == BuildConfig.CLOSED_TEST_PASS
-                            && option.getPreorderDetails() == null)
+                            && option.getPreorderDetails() == null
+                            && (!BuildConfig.CLOSED_TEST_PASS || "P15D".equals(option.getRentalDetails().getRentalPeriod())))
                     .findFirst().orElse(null);
             if ("purchase".equals(action)) launchPurchase();
             else finish("");

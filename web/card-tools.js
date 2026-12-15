@@ -346,9 +346,11 @@ export function initCardTools(currentQuote) {
     title.focus({preventScroll:true});
   }
   const packDialog = document.querySelector('#theme-pack-dialog');
-  if (/\bHaruClosedTestPass\b/.test(navigator.userAgent)) {
-    packDialog.querySelector('#theme-pack-title').textContent = '자연 배경 팩 · 테스트 30일';
-    packDialog.querySelector('.dialog-hint').textContent = '비공개 테스트용 이용권이에요. 구매일부터 30일 동안 이용할 수 있고 자동으로 갱신되지 않아요.';
+  const testPassDays = /\bHaruClosedTestPass15\b/.test(navigator.userAgent) ? 15 :
+    /\bHaruClosedTestPass\b/.test(navigator.userAgent) ? 30 : 0;
+  if (testPassDays) {
+    packDialog.querySelector('#theme-pack-title').textContent = `자연 배경 팩 · 테스트 ${testPassDays}일`;
+    packDialog.querySelector('.dialog-hint').textContent = `비공개 테스트용 이용권이에요. 구매일부터 ${testPassDays}일 동안 이용할 수 있고 자동으로 갱신되지 않아요.`;
   }
   packDialog.addEventListener('close', () => {
     if (!packDialog.open && dialog.open && title.textContent === '배경') {
