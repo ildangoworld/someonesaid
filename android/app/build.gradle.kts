@@ -18,6 +18,9 @@ val defaultOrigin = if (defaultServer.isEmpty()) "" else {
     uri.toASCIIString().removeSuffix("/").lowercase()
 }
 
+val closedTestPass = providers.gradleProperty("haruClosedTestPass")
+    .map { it.toBooleanStrict() }.orElse(false)
+
 android {
     namespace = "app.haru.quote"
     compileSdk = 36
@@ -27,8 +30,9 @@ android {
         applicationId = "app.haru.quote"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
+        versionCode = providers.gradleProperty("haruVersionCode").map { it.toInt() }.getOrElse(1)
         versionName = "1.0"
+        buildConfigField("boolean", "CLOSED_TEST_PASS", closedTestPass.get().toString())
         buildConfigField("String", "DEFAULT_SERVER", "\"$defaultOrigin\"")
     }
 

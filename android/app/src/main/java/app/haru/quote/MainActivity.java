@@ -48,10 +48,7 @@ import java.io.InputStream;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
-import java.time.format.DateTimeFormatter;
-import java.time.format.FormatStyle;
 import java.util.List;
-import java.util.Locale;
 
 public final class MainActivity extends ComponentActivity {
     private void syncMorningWidget(WebView browser) {
@@ -75,7 +72,10 @@ public final class MainActivity extends ComponentActivity {
     private Quotes store;
     private ThemePackBilling themePack;
     private LinearLayout root;
-    private LinearLayout toolbar;
+    private android.widget.FrameLayout windowContent;
+    private View launchSplash;
+    private long launchStarted;
+    private boolean launchFinished;
     private WebView web;
     private ValueCallback<Uri[]> photoResult;
     private static final int PICK_THEME_PHOTO = 34;
@@ -87,7 +87,8 @@ public final class MainActivity extends ComponentActivity {
     private String requestedId;
     private String requestedOrigin;
     private LocalDate readerDate;
-    private boolean extrasVisible;
+    private Quotes.Quote offlineAlternate;
+    private final java.util.Set<String> offlineSeen = new java.util.HashSet<>();
     private boolean requestedMorning;
     private boolean pageLoaded;
     private boolean connectionFailed;
@@ -130,13 +131,13 @@ public final class MainActivity extends ComponentActivity {
 
     @Override
     protected void onCreate(Bundle state) {
+        launchStarted = android.os.SystemClock.uptimeMillis();
         super.onCreate(state);
         store = new Quotes(this);
         readIntent(getIntent());
         if (state != null && !requestedMorning) {
             requestedId = state.getString("id");
             requestedOrigin = state.getString("origin");
-            extrasVisible = state.getBoolean("extrasVisible");
         }
         getOnBackPressedDispatcher().addCallback(this, readerBack);
         open();
@@ -288,7 +289,6 @@ public final class MainActivity extends ComponentActivity {
     protected void onSaveInstanceState(Bundle out) {
         out.putString("id", requestedId);
         out.putString("origin", requestedOrigin);
-        out.putBoolean("extrasVisible", extrasVisible);
         super.onSaveInstanceState(out);
     }
 
@@ -344,7 +344,8 @@ public final class MainActivity extends ComponentActivity {
         browser.setOverScrollMode(View.OVER_SCROLL_NEVER);
         browser.getSettings().setJavaScriptEnabled(true);
         browser.getSettings().setSupportZoom(false);
-        browser.getSettings().setUserAgentString(browser.getSettings().getUserAgentString() + " HaruAndroid HaruMorning HaruBackup HaruMorningWidget HaruWakeReminder HaruThemePack");
+        browser.getSettings().setUserAgentString(browser.getSettings().getUserAgentString() + " HaruAndroid HaruNativeSplash HaruMorning HaruBackup HaruMorningWidget HaruWakeReminder HaruThemePack"
+                + (BuildConfig.CLOSED_TEST_PASS ? " HaruClosedTestPass" : ""));
         browser.setWebChromeClient(new WebChromeClient() {
             @Override
             public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
@@ -434,6 +435,11 @@ public final class MainActivity extends ComponentActivity {
                     return new WebResourceResponse("text/plain", "UTF-8", new ByteArrayInputStream(new byte[0]));
                 }
                 if ("GET".equals(request.getMethod()) && sameOrigin(origin, url)
+                        && "/.well-known/haru-launch-ready".equals(url.getPath())) {
+                    view.post(() -> { if (hasTrustedPage(view)) finishLaunch(); });
+                    return new WebResourceResponse("text/plain", "UTF-8", new ByteArrayInputStream(new byte[0]));
+                }
+                if ("GET".equals(request.getMethod()) && sameOrigin(origin, url)
                         && "/.well-known/haru-theme-pack".equals(url.getPath())) {
                     view.post(() -> syncThemePack(view, "refresh"));
                     return new WebResourceResponse("text/plain", "UTF-8", new ByteArrayInputStream(new byte[0]));
@@ -456,6 +462,9 @@ public final class MainActivity extends ComponentActivity {
                 didRetryConnection = false;
                 requestedMorning = false;
                 view.setVisibility(View.VISIBLE);
+                view.postDelayed(() -> {
+                    if (view == web) finishLaunch();
+                }, 8500);
                 deliveredForeground = 0;
                 syncForeground(view);
                 CookieManager.getInstance().flush();
@@ -547,23 +556,64 @@ public final class MainActivity extends ComponentActivity {
             }
             return insets;
         });
-        setContentView(root);
+        windowContent = new android.widget.FrameLayout(this);
+        windowContent.addView(root, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        if (!launchFinished) {
+            var splash = new android.widget.FrameLayout(this);
+            splash.setBackgroundColor(Color.rgb(23, 43, 71));
+            ImageView sea = launchImage("launch-sea.jpg");
+            sea.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            splash.addView(sea, new android.widget.FrameLayout.LayoutParams(-1, -1));
+            LinearLayout brand = new LinearLayout(this);
+            brand.setOrientation(LinearLayout.VERTICAL);
+            brand.setGravity(Gravity.CENTER);
+            brand.setPadding(dp(24), 0, dp(24), 0);
+            ImageView mark = launchImage("launch-mark.png");
+            brand.addView(mark, new LinearLayout.LayoutParams(dp(76), dp(76)));
+            TextView name = label(getString(R.string.app_name), 15, Color.WHITE);
+            name.setGravity(Gravity.CENTER);
+            name.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+            name.setShadowLayer(dp(3), 0, 0, Color.BLACK);
+            name.setPadding(0, dp(12), 0, 0);
+            brand.addView(name);
+            splash.addView(brand, new android.widget.FrameLayout.LayoutParams(-1, -2, Gravity.CENTER));
+            windowContent.addView(splash, new android.widget.FrameLayout.LayoutParams(-1, -1));
+            launchSplash = splash;
+            root.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+        }
+        setContentView(windowContent);
+    }
 
-        toolbar = new LinearLayout(this);
-        toolbar.setOrientation(LinearLayout.HORIZONTAL);
-        toolbar.setGravity(Gravity.CENTER_VERTICAL);
-        toolbar.setPadding(dp(20), 0, dp(12), 0);
-        root.addView(toolbar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(56)));
-        TextView title = label(getString(R.string.app_name), 18, INK);
-        title.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
-        toolbar.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        toolbar.addView(action("연결 설정", this::showSettings));
+    private ImageView launchImage(String file) {
+        ImageView image = new ImageView(this);
+        try (InputStream input = getAssets().open(file)) {
+            image.setImageBitmap(BitmapFactory.decodeStream(input));
+        } catch (IOException ignored) {
+            // The launch background color is available even when an asset cannot be decoded.
+        }
+        image.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        return image;
+    }
+
+    private void finishLaunch() {
+        View splash = launchSplash;
+        if (splash == null) return;
+        splash.postDelayed(() -> {
+            if (launchSplash != splash || splash.getParent() != windowContent) return;
+            launchFinished = true;
+            launchSplash = null;
+            root.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
+            splash.animate().alpha(0f).setDuration(300)
+                    .withEndAction(() -> {
+                        if (splash.getParent() instanceof ViewGroup parent) parent.removeView(splash);
+                    }).start();
+        }, Math.max(0, 1700 - (android.os.SystemClock.uptimeMillis() - launchStarted)));
     }
 
     private void showConnectionError() {
         connectionFailed = true;
         buildFrame();
-        toolbar.setVisibility(View.GONE);
+        finishLaunch();
         root.setBackgroundColor(Color.WHITE);
         root.setGravity(Gravity.CENTER);
         root.setPaddingRelative(dp(24), root.getPaddingTop(), dp(24), root.getPaddingBottom());
@@ -577,10 +627,12 @@ public final class MainActivity extends ComponentActivity {
         message.setPadding(0, dp(8), 0, dp(8));
         root.addView(message);
         root.addView(action("새로고침", this::open));
+        if (BuildConfig.DEBUG) root.addView(action("서버 주소", this::showSettings));
     }
 
     private void showReader() {
         buildFrame();
+        finishLaunch();
         ScrollView scroll = new ScrollView(this);
         root.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
         LinearLayout content = new LinearLayout(this);
@@ -604,38 +656,35 @@ public final class MainActivity extends ComponentActivity {
         }
 
         LocalDate currentDate = Quotes.today();
-        if (readerDate != null && !readerDate.equals(currentDate)) extrasVisible = false;
+        if (!currentDate.equals(readerDate)) {
+            offlineAlternate = null;
+            offlineSeen.clear();
+        }
         readerDate = currentDate;
-        TextView date = label(readerDate.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG)
-                .withLocale(Locale.getDefault())), 14, ACCENT);
-        content.addView(date);
-        TextView heading = label("오늘의 문장", 30, INK);
-        heading.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
-        if (android.os.Build.VERSION.SDK_INT >= 28) heading.setAccessibilityHeading(true);
-        content.addView(heading);
         List<Quotes.Quote> quotes = store.forDate(store.server(), readerDate);
         if (quotes.isEmpty()) {
             content.addView(label("오늘 읽을 문장이 아직 없어요.", 16, ACCENT));
             return;
         }
-        content.addView(quoteCard(quotes.get(0), false, true));
-        if (quotes.size() > 1) addMoreQuotes(content, quotes.subList(1, quotes.size()));
-    }
-
-    private void addMoreQuotes(LinearLayout content, List<Quotes.Quote> quotes) {
-        LinearLayout extras = new LinearLayout(this);
-        extras.setOrientation(LinearLayout.VERTICAL);
-        for (Quotes.Quote quote : quotes) extras.addView(quoteCard(quote, false, false));
-
-        Button disclosure = action(extrasVisible ? "추가 문장 접기" : "문장 더 읽기", null);
-        disclosure.setOnClickListener(view -> {
-            extrasVisible = !extrasVisible;
-            extras.setVisibility(extrasVisible ? View.VISIBLE : View.GONE);
-            disclosure.setText(extrasVisible ? "추가 문장 접기" : "문장 더 읽기");
+        Quotes.Quote shown = offlineAlternate == null ? quotes.get(0) : offlineAlternate;
+        offlineSeen.add(shown.text());
+        Button refresh = action("↻", () -> {
+            var candidates = store.seeds(true).stream().filter(quote -> !quote.text().equals(shown.text())).collect(java.util.stream.Collectors.toList());
+            if (candidates.isEmpty()) return;
+            var unseen = candidates.stream().filter(quote -> !offlineSeen.contains(quote.text())).collect(java.util.stream.Collectors.toList());
+            if (unseen.isEmpty()) {
+                offlineSeen.clear();
+                offlineSeen.add(shown.text());
+                unseen = candidates;
+            }
+            offlineAlternate = unseen.get(new java.util.Random().nextInt(unseen.size()));
+            showReader();
         });
-        extras.setVisibility(extrasVisible ? View.VISIBLE : View.GONE);
-        content.addView(disclosure);
-        content.addView(extras);
+        refresh.setContentDescription("다른 문장 보기");
+        LinearLayout.LayoutParams refreshLayout = new LinearLayout.LayoutParams(dp(48),dp(48));
+        refreshLayout.gravity = Gravity.END;
+        content.addView(refresh, refreshLayout);
+        content.addView(quoteCard(shown, false, true));
     }
 
     private View quoteCard(Quotes.Quote quote, boolean detail, boolean illustrated) {
@@ -651,7 +700,7 @@ public final class MainActivity extends ComponentActivity {
         layout.topMargin = dp(16);
         card.setLayoutParams(layout);
         if (illustrated) addIllustration(card);
-        TextView passage = label(quote.text(), 22, INK);
+        TextView passage = label(quote.text().replaceAll("([.!?。！？]) +(?=\\p{L})", "$1\n"), 22, INK);
         passage.setTypeface(Typeface.SERIF);
         passage.setPadding(0, dp(10), 0, dp(8));
         passage.setLineSpacing(dp(5), 1);

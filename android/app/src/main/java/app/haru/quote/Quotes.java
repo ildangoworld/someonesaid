@@ -145,7 +145,7 @@ final class Quotes {
         }
     }
 
-    private List<Quote> seeds(boolean rotationOnly) {
+    List<Quote> seeds(boolean rotationOnly) {
         try (InputStream input = context.getAssets().open("seeds.json")) {
             String json = read(input).trim();
             JSONArray entries = json.startsWith("[") ? new JSONArray(json) : new JSONObject(json).getJSONArray("quotes");
