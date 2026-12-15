@@ -1793,3 +1793,16 @@ html:is([data-keyboard-open],[data-native-keyboard-open]) #community-dialog.cent
 #another-quote svg { width: 21px; height: 21px; }
 html[data-native-launch] #reader-splash { display: none; }
 html[data-native-launch] .reader-app #today:has(#reader-splash:not([hidden])) #another-quote { visibility: visible; }
+
+.custom-image-size {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) 3em;
+  align-items: center;
+  gap: .65rem;
+  min-height: 44px;
+  padding-inline: .25rem;
+  color: var(--ink);
+  font-size: .82rem;
+}
+.custom-image-size input { width: 100%; min-height: 44px; accent-color: var(--green); }
+.custom-image-size > :last-child { text-align: end; font-variant-numeric: tabular-nums; }
