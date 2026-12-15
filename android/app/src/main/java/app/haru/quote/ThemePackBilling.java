@@ -18,7 +18,9 @@ import com.android.billingclient.api.QueryPurchasesParams;
 import java.util.Collections;
 
 final class ThemePackBilling {
-    private static final String PRODUCT_ID = "scenic_background_pack";
+    private static final String PRODUCT_ID = BuildConfig.CLOSED_TEST_PASS
+            ? "scenic_background_pack_test_30d" : "scenic_background_pack";
+    private static final long PASS_DURATION_MS = 30L * 24 * 60 * 60 * 1000;
     private static final String INAPP = BillingClient.ProductType.INAPP;
     private static final int OK = BillingClient.BillingResponseCode.OK;
 
@@ -42,7 +44,9 @@ final class ThemePackBilling {
         this.activity = activity;
         this.listener = listener;
         preferences = activity.getSharedPreferences("haru.store", Context.MODE_PRIVATE);
-        if (preferences.getBoolean(PRODUCT_ID, false)) owned = true;
+        if (BuildConfig.CLOSED_TEST_PASS) {
+            if (preferences.getLong(PRODUCT_ID, 0) > System.currentTimeMillis()) owned = true;
+        } else if (preferences.getBoolean(PRODUCT_ID, false)) owned = true;
         client = BillingClient.newBuilder(activity)
                 .enablePendingPurchases(PendingPurchasesParams.newBuilder().enableOneTimeProducts().build())
                 .enableAutoServiceReconnection()
@@ -52,6 +56,9 @@ final class ThemePackBilling {
 
     void handle(String action) {
         if (working) return;
+        if (BuildConfig.CLOSED_TEST_PASS && preferences.getLong(PRODUCT_ID, 0) <= System.currentTimeMillis()) {
+            owned = false;
+        }
         if (!client.isReady()) {
             if (!"refresh".equals(action) || queuedAction == null) queuedAction = action;
             if (connecting) return;
@@ -99,13 +106,15 @@ final class ThemePackBilling {
                             .filter(purchase -> purchase.getProducts().contains(PRODUCT_ID))
                             .findFirst().orElse(null);
                     boolean pending = match != null && match.getPurchaseState() == Purchase.PurchaseState.PENDING;
-                    boolean purchased = match != null && match.getPurchaseState() == Purchase.PurchaseState.PURCHASED;
+                    long expiry = match == null ? 0 : match.getPurchaseTime() + PASS_DURATION_MS;
+                    boolean purchased = match != null && match.getPurchaseState() == Purchase.PurchaseState.PURCHASED
+                            && (!BuildConfig.CLOSED_TEST_PASS || expiry > System.currentTimeMillis());
                     if (purchased && !match.isAcknowledged()) {
                         var params = AcknowledgePurchaseParams.newBuilder()
                                 .setPurchaseToken(match.getPurchaseToken()).build();
                         client.acknowledgePurchase(params, acknowledgement -> onUi(() -> {
                             if (acknowledgement.getResponseCode() == OK) {
-                                setOwned(true);
+                                setOwned(true, expiry);
                                 finish("restore".equals(action) ? "restored" : "purchased");
                             } else {
                                 finish("error");
@@ -113,7 +122,7 @@ final class ThemePackBilling {
                         }));
                         return;
                     }
-                    setOwned(purchased);
+                    setOwned(purchased, expiry);
                     if ("restore".equals(action)) {
                         finish(purchased ? "restored" : pending ? "pending" : "missing");
                     } else if ("purchase-result".equals(action)) {
@@ -134,7 +143,7 @@ final class ThemePackBilling {
                     : null;
             var offers = product == null ? null : product.getOneTimePurchaseOfferDetailsList();
             offer = offers == null ? null : offers.stream()
-                    .filter(option -> option.getOfferId() == null && option.getRentalDetails() == null
+                    .filter(option -> option.getOfferId() == null && (option.getRentalDetails() != null) == BuildConfig.CLOSED_TEST_PASS
                             && option.getPreorderDetails() == null)
                     .findFirst().orElse(null);
             if ("purchase".equals(action)) launchPurchase();
@@ -169,9 +178,13 @@ final class ThemePackBilling {
         }
     }
 
-    private void setOwned(boolean value) {
+    private void setOwned(boolean value, long expiry) {
         owned = value;
-        preferences.edit().putBoolean(PRODUCT_ID, value).apply();
+        if (BuildConfig.CLOSED_TEST_PASS) {
+            preferences.edit().putLong(PRODUCT_ID, value ? expiry : 0).apply();
+        } else {
+            preferences.edit().putBoolean(PRODUCT_ID, value).apply();
+        }
     }
 
     private void finish(String status) {

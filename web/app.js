@@ -1,4 +1,4 @@
-import { initCardTools } from './card-tools.js?v=pack-dialog-focus-1';
+import { initCardTools } from './card-tools.js?v=platform-parity-1';
 import { icon } from './icons.js?v=inline-tools-1';
 import { initCommunity } from './community.js?v=account-keyboard-1';
 import { initMorning } from './morning.js?v=timeline-goal-1';
@@ -28,9 +28,16 @@ legalDialog.addEventListener('close', () => {
   if (!legalDialog.open) legalDialog.replaceChildren();
 });
 const splash = $('#reader-splash');
+if (document.documentElement.hasAttribute('data-native-launch')) splash.hidden = true;
 const splashStarted = window.haruLaunchStarted || performance.timeOrigin;
 const splashReady = new Promise(resolve => setTimeout(resolve, Math.max(0, 1700 - (Date.now() - splashStarted))));
+let splashFinishing = false;
 function finishSplash() {
+  if (splashFinishing) return;
+  splashFinishing = true;
+  if (document.documentElement.hasAttribute('data-native-launch')) {
+    fetch('/.well-known/haru-launch-ready', {cache:'no-store'}).catch(() => {});
+  }
   splashReady.then(() => {
     splash.classList.add('splash-fading');
     setTimeout(() => { splash.hidden = true; }, 300);
@@ -107,7 +114,9 @@ function paintQuote() {
     $('#lock-text').textContent = '새 문장을 기다리고 있어요.';
     return;
   }
-  $('#quote').textContent = q.text;
+  $('#quote').textContent = q.text.split('\n').map(line =>
+    line.replace(/([.!?。！？])\s+(?=\p{L})/gu,'$1\n')
+  ).join('\n');
   const stored = saved.includes(q.id);
   $('#save').setAttribute('aria-pressed', stored);
   $('#save').setAttribute('aria-label', stored ? '보관함에서 빼기' : '문장 보관하기');

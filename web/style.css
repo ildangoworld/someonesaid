@@ -870,7 +870,7 @@ html[data-haru-native] { --reader-width: 100vw; }
   z-index: 3;
   display: grid;
   place-items: center;
-  background: #172b47 url('/assets/sea.webp') center / cover no-repeat;
+  background: #172b47 url('/assets/launch-sea.jpg') center / cover no-repeat;
 }
 #reader-splash img { border-radius: 1.1rem; }
 
@@ -1768,3 +1768,28 @@ html:is([data-keyboard-open],[data-native-keyboard-open]) #community-dialog.cent
   max-height: var(--signup-height);
   translate: none;
 }
+
+@font-face {
+  font-family: 'Haru Reading';
+  src: url('/assets/reading-serif.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+}
+.reader-app .immersive #quote {
+  font-family: 'Haru Reading', var(--reading-font);
+  font-size: clamp(1.125rem, calc(var(--reader-width) * .057), 2.15rem);
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+.reader-app .immersive #another-quote {
+  display: grid;
+  place-items: center;
+  z-index: 2;
+  color: var(--card-ink, var(--ink));
+  background: color-mix(in srgb, var(--card-color, var(--surface)) 72%, transparent);
+}
+#another-quote svg { width: 21px; height: 21px; }
+html[data-native-launch] #reader-splash { display: none; }
+html[data-native-launch] .reader-app #today:has(#reader-splash:not([hidden])) #another-quote { visibility: visible; }
