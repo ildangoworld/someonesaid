@@ -54,7 +54,7 @@ function linesFor(context,text,width) {
   if (line) lines.push(line);
   return lines;
 }
-async function renderCard(quote,theme) {
+async function renderCard(quote,theme,textScale = 1) {
   const canvas = document.createElement('canvas');
   canvas.width = 1080;
   canvas.height = 1350;
@@ -90,6 +90,10 @@ async function renderCard(quote,theme) {
   let lines = wrap();
   while (fontSize > 32 && bottomOfBlock(lines.length) > textBottom) {
     fontSize -= 2;
+    lines = wrap();
+  }
+  if (textScale !== 1) {
+    fontSize = Math.round(fontSize * textScale);
     lines = wrap();
   }
   const lineHeight = fontSize * lineSpacing;
@@ -564,88 +568,128 @@ export function initCardTools(currentQuote) {
     const actions = document.createElement('div');
     actions.className = 'dialog-actions';
     body.append(previewSlot, actions);
+    const themeAtOpen = theme;
+    const shareInfoRequest = fetch('/api/share-info').then(response => response.json()).catch(() => ({}));
+    let renderVersion = 0;
+    let renderTimer;
+    let counted = false;
     if (edit) {
+      const sizeLabel = document.createElement('label');
+      sizeLabel.className = 'custom-image-size';
+      const caption = document.createElement('span');
+      caption.textContent = '글자 크기';
+      const size = document.createElement('input');
+      size.type = 'range';
+      size.min = '60';
+      size.max = '100';
+      size.step = '5';
+      size.value = '100';
+      size.setAttribute('aria-label','글자 크기');
+      const value = document.createElement('span');
+      value.textContent = '100%';
+      sizeLabel.append(caption,size,value);
+      previewSlot.after(sizeLabel);
+      size.addEventListener('input', () => {
+        value.textContent = size.value + '%';
+        size.setAttribute('aria-valuetext',value.textContent);
+        previewSlot.setAttribute('aria-busy','true');
+        actions.replaceChildren();
+        const version = ++renderVersion;
+        clearTimeout(renderTimer);
+        renderTimer = setTimeout(() => drawPreview(Number(size.value) / 100,version),100);
+      });
       const change = action('문장 수정',edit);
       change.className = 'dialog-link custom-image-edit';
       body.append(change);
     }
-    try {
-      const [blob, shareInfo] = await Promise.all([renderCard(quote,theme),
-        fetch('/api/share-info').then(response => response.json()).catch(() => ({}))]);
-      const shareText = shareInfo.download ? appName + '\n' + shareInfo.download : appName;
-      if (!dialog.open || request !== presentation) return;
-      const file = new File([blob],'누군가의 문장.jpg',{type:'image/jpeg'});
-      const url = URL.createObjectURL(blob);
-      previewUrl = url;
-      const preview = new Image();
-      preview.src = url;
-      preview.alt = quote.text;
-      preview.className = 'share-preview-image';
-      await preview.decode();
-      if (!dialog.open || request !== presentation) return;
-      if (edit && hasStore && owned !== true) {
-        if (imagesUsed() >= freeCustomImages) {
-          openImagePack();
-          return;
-        }
-        customImageUses = imagesUsed() + 1;
-        try { localStorage.setItem(customImageUsageKey,String(customImageUses)); } catch {}
-      }
-      previewSlot.classList.remove('skeleton');
-      previewSlot.removeAttribute('aria-busy');
-      previewSlot.append(preview);
-      const save = document.createElement('a');
-      save.href = url;
-      save.download = file.name;
-      save.className = 'round share-action';
-      save.setAttribute('aria-label','사진으로 저장');
-      save.innerHTML = icon('download');
-      const nativeShare = (operation) => {
-        const reader = new FileReader();
-        reader.onload = () => {
-          const payload = String(reader.result).split(',')[1];
-          if (window.webkit?.messageHandlers?.haruShare) {
-            const channel = operation === 'save' ? 'haruSave' : 'haruShare';
-            if (operation === 'share' && window.webkit.messageHandlers.haruShareCard) {
-              window.webkit.messageHandlers.haruShareCard.postMessage({payload,text:shareText});
-            } else {
-              window.webkit.messageHandlers[channel]?.postMessage(payload);
-            }
-          } else {
-            location.href = 'haru-image://' + operation + '?text=' + encodeURIComponent(shareText) + '#' + payload;
+
+    async function drawPreview(scale,version) {
+      const active = () => dialog.open && request === presentation && version === renderVersion;
+      if (!active()) return;
+      status.textContent = '';
+      let url;
+      try {
+        const [blob, shareInfo] = await Promise.all([renderCard(quote,themeAtOpen,scale),shareInfoRequest]);
+        if (!active()) return;
+        const shareText = shareInfo.download ? appName + '\n' + shareInfo.download : appName;
+        const file = new File([blob],'누군가의 문장.jpg',{type:'image/jpeg'});
+        url = URL.createObjectURL(blob);
+        const preview = new Image();
+        preview.src = url;
+        preview.alt = quote.text;
+        preview.className = 'share-preview-image';
+        await preview.decode();
+        if (!active()) return;
+        if (!counted && edit && hasStore && owned !== true) {
+          if (imagesUsed() >= freeCustomImages) {
+            openImagePack();
+            return;
           }
-        };
-        reader.readAsDataURL(blob);
-      };
-      function iconAction(label, name, handler) {
-        const control = action(label,handler);
-        control.className = 'round share-action';
-        control.setAttribute('aria-label',label);
-        control.innerHTML = icon(name);
-        return control;
-      }
-      if (window.webkit?.messageHandlers?.haruShare || /HaruAndroid\b/.test(navigator.userAgent)) {
-        actions.append(iconAction('공유','share',() => nativeShare('share')));
-        if (window.webkit?.messageHandlers?.haruSave || /HaruAndroid\b/.test(navigator.userAgent)) {
-          actions.append(iconAction('사진으로 저장','download',() => nativeShare('save')));
+          customImageUses = imagesUsed() + 1;
+          try { localStorage.setItem(customImageUsageKey,String(customImageUses)); } catch {}
         }
-      } else {
-        if (navigator.canShare?.({files:[file],text:shareText})) actions.append(iconAction('공유','share',async () => {
-          try { await navigator.share({files:[file],text:shareText}); }
-          catch (error) { if (error.name !== 'AbortError') status.textContent = '공유하지 못했어요. 사진으로 저장을 이용해 주세요.'; }
-        }));
-        else actions.append(iconAction(shareInfo.download ? '링크 복사' : '앱 이름 복사','share',async () => {
-          try { await navigator.clipboard.writeText(shareText); status.textContent = shareInfo.download ? '공유 링크를 복사했어요.' : '앱 이름을 복사했어요.'; }
-          catch { status.textContent = shareText; }
-        }));
-        actions.append(save);
+        counted = true;
+        clearPreview();
+        previewUrl = url;
+        previewSlot.classList.remove('skeleton');
+        previewSlot.removeAttribute('aria-busy');
+        previewSlot.replaceChildren(preview);
+        const save = document.createElement('a');
+        save.href = url;
+        save.download = file.name;
+        save.className = 'round share-action';
+        save.setAttribute('aria-label','사진으로 저장');
+        save.innerHTML = icon('download');
+        const nativeShare = (operation) => {
+          const reader = new FileReader();
+          reader.onload = () => {
+            const payload = String(reader.result).split(',')[1];
+            if (window.webkit?.messageHandlers?.haruShare) {
+              const channel = operation === 'save' ? 'haruSave' : 'haruShare';
+              if (operation === 'share' && window.webkit.messageHandlers.haruShareCard) {
+                window.webkit.messageHandlers.haruShareCard.postMessage({payload,text:shareText});
+              } else {
+                window.webkit.messageHandlers[channel]?.postMessage(payload);
+              }
+            } else {
+              location.href = 'haru-image://' + operation + '?text=' + encodeURIComponent(shareText) + '#' + payload;
+            }
+          };
+          reader.readAsDataURL(blob);
+        };
+        function iconAction(label, name, handler) {
+          const control = action(label,handler);
+          control.className = 'round share-action';
+          control.setAttribute('aria-label',label);
+          control.innerHTML = icon(name);
+          return control;
+        }
+        if (window.webkit?.messageHandlers?.haruShare || /HaruAndroid\b/.test(navigator.userAgent)) {
+          actions.append(iconAction('공유','share',() => nativeShare('share')));
+          if (window.webkit?.messageHandlers?.haruSave || /HaruAndroid\b/.test(navigator.userAgent)) {
+            actions.append(iconAction('사진으로 저장','download',() => nativeShare('save')));
+          }
+        } else {
+          if (navigator.canShare?.({files:[file],text:shareText})) actions.append(iconAction('공유','share',async () => {
+            try { await navigator.share({files:[file],text:shareText}); }
+            catch (error) { if (error.name !== 'AbortError') status.textContent = '공유하지 못했어요. 사진으로 저장을 이용해 주세요.'; }
+          }));
+          else actions.append(iconAction(shareInfo.download ? '링크 복사' : '앱 이름 복사','share',async () => {
+            try { await navigator.clipboard.writeText(shareText); status.textContent = shareInfo.download ? '공유 링크를 복사했어요.' : '앱 이름을 복사했어요.'; }
+            catch { status.textContent = shareText; }
+          }));
+          actions.append(save);
+        }
+      } catch {
+        if (!active()) return;
+        previewSlot.classList.remove('skeleton');
+        previewSlot.removeAttribute('aria-busy');
+        status.textContent = '이미지를 만들지 못했어요.';
+      } finally {
+        if (url && url !== previewUrl) URL.revokeObjectURL(url);
       }
-    } catch {
-      if (!dialog.open || request !== presentation) return;
-      previewSlot.classList.remove('skeleton');
-      previewSlot.removeAttribute('aria-busy');
-      status.textContent = '이미지를 만들지 못했어요.';
     }
+    await drawPreview(1,++renderVersion);
   }
   document.querySelector('#make-quote-image').onclick = () => editImage();
   document.querySelector('#share-quote').onclick = () => shareQuote(currentQuote());
