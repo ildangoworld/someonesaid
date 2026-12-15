@@ -102,7 +102,7 @@ public final class GoodMorningWidget extends AppWidgetProvider {
                 views.setTextViewText(R.id.morning_widget_weather, context.getString(R.string.morning_widget_weather,
                         weather.optString("label"), weather.optString("condition"), weather.optInt("low"), weather.optInt("high")));
             }
-            drawWakeChart(context, views, snapshot.optJSONArray("wakes"), today);
+            drawWakeChart(context, views, snapshot.optJSONArray("wakes"), today, width);
         }
 
         var tasks = new ArrayList<JSONObject>();
@@ -134,7 +134,7 @@ public final class GoodMorningWidget extends AppWidgetProvider {
         manager.updateAppWidget(id, views);
     }
 
-    private static void drawWakeChart(Context context, RemoteViews views, JSONArray wakes, LocalDate today) {
+    private static void drawWakeChart(Context context, RemoteViews views, JSONArray wakes, LocalDate today, int widgetWidth) {
         var times = new HashMap<String, LocalTime>();
         if (wakes != null) for (int i = 0; i < wakes.length(); i++) {
             var wake = wakes.optJSONObject(i);
@@ -147,26 +147,29 @@ public final class GoodMorningWidget extends AppWidgetProvider {
         }
         int low = times.values().stream().mapToInt(t -> t.toSecondOfDay() / 60).min().orElse(0) - 15;
         int high = Math.max(low + 60, times.values().stream().mapToInt(t -> t.toSecondOfDay() / 60).max().orElse(0) + 15);
-        var chart = Bitmap.createBitmap(560, 94, Bitmap.Config.ARGB_8888);
+        // The card and briefing panel together inset the chart by 38 dp.
+        int chartWidth = Math.max(1, widgetWidth - 38) * 2;
+        int chartHeight = 84; // 42 dp at the same 2x drawing scale.
+        var chart = Bitmap.createBitmap(chartWidth, chartHeight, Bitmap.Config.ARGB_8888);
         var canvas = new Canvas(chart);
         var paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         paint.setTextAlign(Paint.Align.CENTER);
-        paint.setTextSize(20);
+        paint.setTextSize(Math.min(20f, chartWidth / 21f));
         var description = new StringBuilder(context.getString(R.string.morning_widget_wake_chart));
         var clock = DateTimeFormatter.ofPattern("HH:mm");
         for (int index = 0; index < 7; index++) {
             var date = today.minusDays(6 - index);
             var time = times.get(date.toString());
-            float x = 40 + index * 80;
+            float x = (index + .5f) * chartWidth / 7;
             paint.setColor(context.getColor(R.color.morning_widget_muted));
-            canvas.drawText(Integer.toString(date.getDayOfMonth()), x, 62, paint);
+            canvas.drawText(Integer.toString(date.getDayOfMonth()), x, 55, paint);
             if (time != null) {
                 paint.setColor(context.getColor(R.color.morning_widget_accent));
-                float y = 7 + 30f * (high - time.toSecondOfDay() / 60) / (high - low);
+                float y = 7 + 28f * (high - time.toSecondOfDay() / 60) / (high - low);
                 canvas.drawCircle(x, y, 4f, paint);
             }
             paint.setColor(context.getColor(R.color.morning_widget_ink));
-            canvas.drawText(time == null ? "—" : time.format(clock), x, 87, paint);
+            canvas.drawText(time == null ? "—" : time.format(clock), x, 77, paint);
             description.append(". ").append(date.getDayOfMonth()).append("일 ")
                     .append(time == null ? context.getString(R.string.morning_widget_no_record) : time.format(clock));
         }
