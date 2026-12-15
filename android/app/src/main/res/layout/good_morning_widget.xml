@@ -18,7 +18,7 @@
             android:textSize="12sp" android:maxLines="1"
             android:ellipsize="end" />
         <ImageView android:id="@+id/morning_widget_chart" android:layout_width="match_parent"
-            android:layout_height="42dp" android:scaleType="fitXY"
+            android:layout_height="42dp" android:scaleType="fitCenter"
             android:contentDescription="@string/morning_widget_wake_chart" />
     </LinearLayout>
     <TextView android:id="@+id/morning_widget_goal" android:layout_width="match_parent"

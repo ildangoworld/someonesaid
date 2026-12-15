@@ -345,7 +345,7 @@ public final class MainActivity extends ComponentActivity {
         browser.getSettings().setJavaScriptEnabled(true);
         browser.getSettings().setSupportZoom(false);
         browser.getSettings().setUserAgentString(browser.getSettings().getUserAgentString() + " HaruAndroid HaruNativeSplash HaruMorning HaruBackup HaruMorningWidget HaruWakeReminder HaruThemePack"
-                + (BuildConfig.CLOSED_TEST_PASS ? " HaruClosedTestPass" : ""));
+                + (BuildConfig.CLOSED_TEST_PASS ? " HaruClosedTestPass15" : ""));
         browser.setWebChromeClient(new WebChromeClient() {
             @Override
             public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
