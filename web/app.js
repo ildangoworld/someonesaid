@@ -1,4 +1,4 @@
-import { initCardTools } from './card-tools.js?v=closed-test-15d-1';
+import { initCardTools } from './card-tools.js?v=image-reading-font-1';
 import { icon } from './icons.js?v=inline-tools-1';
 import { initCommunity } from './community.js?v=account-keyboard-1';
 import { initMorning } from './morning.js?v=timeline-goal-1';

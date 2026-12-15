@@ -66,11 +66,11 @@ async function renderCard(quote,theme) {
     context.fillStyle = '#0009';
     context.fillRect(0,0,1080,1350);
   }
-  await document.fonts.ready;
+  const family = getComputedStyle(document.querySelector('#quote')).fontFamily;
+  await document.fonts.load('500 68px ' + family, quote.text + (quote.author || '')).catch(() => {});
   context.fillStyle = theme.ink;
   context.textAlign = 'center';
   context.textBaseline = 'middle';
-  const family = getComputedStyle(document.documentElement).getPropertyValue('--reading-font');
   const paragraphs = quote.text.split(/\r?\n/);
   const textCenter = 640;
   const textBottom = 1160;
