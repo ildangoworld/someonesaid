@@ -73,8 +73,8 @@ async function renderCard(quote,theme,textScale = 1) {
   context.textAlign = 'center';
   context.textBaseline = 'middle';
   const paragraphs = quote.text.split(/\r?\n/);
-  const textCenter = 640;
-  const textBottom = 1160;
+  const textAreaHeight = 1160;
+  const textAreaPadding = 64;
   const lineSpacing = 1.5;
   const authorScale = .75;
   const authorGap = 10;
@@ -83,13 +83,12 @@ async function renderCard(quote,theme,textScale = 1) {
     context.font = '500 '+fontSize+'px '+family;
     return paragraphs.flatMap(line => line.trim() ? linesFor(context,line,840) : ['']);
   }
-  function bottomOfBlock(lineCount) {
-    const lastLineCenter = textCenter + (lineCount - 1) * fontSize * lineSpacing / 2;
-    const tail = quote.author ? fontSize * (lineSpacing + authorScale / 2) + authorGap : fontSize / 2;
-    return lastLineCenter + tail;
+  function blockHeight(lineCount) {
+    const quoteHeight = (lineCount - 1) * fontSize * lineSpacing + fontSize;
+    return quoteHeight + (quote.author ? authorGap + fontSize * authorScale : 0);
   }
   let lines = wrap();
-  while (fontSize > 32 && bottomOfBlock(lines.length) > textBottom) {
+  while (fontSize > 32 && blockHeight(lines.length) > textAreaHeight - 2 * textAreaPadding) {
     fontSize -= 2;
     lines = wrap();
   }
@@ -98,12 +97,13 @@ async function renderCard(quote,theme,textScale = 1) {
     lines = wrap();
   }
   const lineHeight = fontSize * lineSpacing;
-  const start = textCenter - (lines.length - 1) * lineHeight / 2;
+  const start = (textAreaHeight - blockHeight(lines.length) + fontSize) / 2;
   lines.forEach((line,i) => context.fillText(line,540,start+i*lineHeight));
   if (quote.author) {
     context.font = '500 '+(fontSize * authorScale)+'px '+family;
     context.globalAlpha = .76;
-    context.fillText(quote.author,540,start+lines.length*lineHeight+authorGap,840);
+    const authorCenter = start + (lines.length - 1) * lineHeight + fontSize * (1 + authorScale) / 2 + authorGap;
+    context.fillText(quote.author,540,authorCenter,840);
     context.globalAlpha = 1;
   }
   const mark = await loadImage('/assets/mark.svg');
