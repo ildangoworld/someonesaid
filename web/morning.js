@@ -67,7 +67,11 @@ function readState() {
       return withTodos({ wake: defaultWake, reminderTime: defaultReminder, pendingReminder: null, ...saved });
     }
   } catch {}
-  return { wake: defaultWake, reminderTime: defaultReminder, pendingReminder: null, routines: [], todos: [], days: {} };
+  return {
+    wake: defaultWake, reminderTime: defaultReminder, pendingReminder: null,
+    reminderEnabled: true, wakeReminderEnabled: true, needsNotificationPermission: true,
+    routines: [], todos: [], days: {},
+  };
 }
 
 function make(tag, className, content) {
@@ -1113,7 +1117,13 @@ export function initMorning(container = document.querySelector('#morning'), toas
   renderHistory();
   if (widgetBridge || androidWidget) weather.refresh();
   if (!nativeReminders && document.visibilityState !== 'hidden') recordVisit();
-  syncWakeReminder();
+  const requestPermission = Boolean((iosWake || androidWake) && state.needsNotificationPermission
+    && state.wakeReminderEnabled);
+  if (requestPermission) {
+    delete state.needsNotificationPermission;
+    persist();
+  }
+  syncWakeReminder({ requestPermission });
   syncWidget();
 
   return {
