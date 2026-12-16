@@ -3,7 +3,7 @@ import { icon } from './icons.js';
 const imageBrand = '누군가의 문장';
 const appName = imageBrand + ' - 명언, 투두 위젯';
 
-const themes = [
+export const themes = [
   {id:'paper',label:'종이',color:'#f4f6f8',ink:'#18232c'},
   {id:'sage',label:'연녹색',color:'#dce5d9',ink:'#26362b'},
   {id:'night',label:'밤',color:'#253b37',ink:'#fffaf0'},
@@ -55,7 +55,7 @@ function linesFor(context,text,width) {
   if (line) lines.push(line);
   return lines;
 }
-async function renderCard(quote,theme,textScale = 1) {
+export async function renderCard(quote,theme,textScale = 1) {
   const canvas = document.createElement('canvas');
   canvas.width = 1080;
   canvas.height = 1350;
@@ -67,7 +67,8 @@ async function renderCard(quote,theme,textScale = 1) {
     context.fillStyle = '#0009';
     context.fillRect(0,0,1080,1350);
   }
-  const family = getComputedStyle(document.querySelector('#quote')).fontFamily;
+  const readingQuote = document.querySelector('#quote');
+  const family = readingQuote ? getComputedStyle(readingQuote).fontFamily : "'Haru Reading', Georgia, serif";
   await document.fonts.load('500 68px ' + family, quote.text + (quote.author || '')).catch(() => {});
   context.fillStyle = theme.ink;
   context.textAlign = 'center';

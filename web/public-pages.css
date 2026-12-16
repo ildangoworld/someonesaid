@@ -1,0 +1,43 @@
+:root { color-scheme: light; font-family: system-ui, sans-serif; }
+.download-page, .image-page { margin: 0; }
+.download-page {
+  min-height: 100vh;
+  min-height: 100svh;
+  box-sizing: border-box;
+  display: grid;
+  grid-template-rows: 1fr auto;
+  justify-items: center;
+  text-align: center;
+  padding: 2rem 1.25rem;
+  color: #f6fafc;
+  background: linear-gradient(#0c223540, #0c2235bc 65%, #0c2235), #172b47 url('/assets/sea.webp') center/cover no-repeat;
+}
+.download-page main { align-self: center; padding: 2rem 0; }
+.download-page .app-mark { border-radius: 1rem; }
+.download-page h1 { margin: 1rem 0 .5rem; }
+.download-page p { line-height: 1.65; }
+.download-page .store-link, .image-page button, #image-download {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  padding: 0 1.2rem;
+  border: 0;
+  border-radius: 999px;
+  background: #f6fafc;
+  color: #132e43;
+  font: inherit;
+  font-weight: 650;
+  text-decoration: none;
+}
+.download-page .availability { font-size: .875rem; }
+.download-page nav { display: flex; flex-wrap: wrap; justify-content: center; gap: .75rem; font-size: .875rem; }
+.download-page nav a { color: inherit; text-underline-offset: .2em; }
+.image-page { color: #18232c; background: #f4f6f8; }
+.image-page main { width: min(100% - 2rem, 29rem); margin: 2rem auto; }
+.image-page form, .image-page label { display: grid; gap: .4rem; }
+.image-page form { gap: 1rem; }
+.image-page :is(textarea,input:not([type=range]),select) { box-sizing: border-box; width: 100%; min-height: 44px; padding: .65rem; border: 1px solid #9eaaa8; border-radius: .7rem; font: inherit; background: white; color: inherit; }
+.image-page :is(button,#image-download) { background: #215748; color: white; }
+#image-preview { width: 100%; height: auto; border-radius: .85rem; margin-bottom: .75rem; }
+#image-preview[hidden], #image-download[hidden] { display: none; }

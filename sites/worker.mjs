@@ -330,7 +330,7 @@ async function cityWeather(city) {
       }
       const result = provider.read(await response.json());
       if (Object.values(result).every(Number.isFinite)) {
-        return json(result,200,{'Cache-Control':'public, max-age=600'});
+        return json(result,200,{'Cache-Control':'private, max-age=600','Vary':'User-Agent'});
       }
       console.warn('Incomplete weather response: ' + provider.name);
     } catch (error) {
@@ -345,7 +345,7 @@ async function handle(request, env, url) {
   const method = request.method;
   if (method === 'GET' && path === '/api/weather') return cityWeather(url.searchParams.get('city'));
   if (method === 'GET' && path === '/api/share-info') {
-    let download = null;
+    let download = 'https://apps.apple.com/kr/app/id6840517204';
     try {
       const configured = new URL(env.HARU_APP_DOWNLOAD_URL);
       if (configured.protocol === 'https:' && ['apps.apple.com','testflight.apple.com','play.google.com'].includes(configured.hostname)) {
@@ -570,11 +570,41 @@ async function handle(request, env, url) {
   fail(404,'페이지를 찾을 수 없어요.');
 }
 
+const publicPages = new Map([
+  ['/privacy', '/privacy.html'],
+  ['/support', '/support.html'],
+  ['/terms', '/terms.html'],
+  ['/delete-account', '/delete-account.html'],
+  ['/make-image', '/make-image.html'],
+  ['/download', '/download.html'],
+]);
+const publicFiles = new Set([
+  ...publicPages.values(), '/public-pages.css', '/make-image.js', '/card-tools.js',
+  '/icons.js', '/style.css', '/legal.css', '/legal.js', '/screen-heading.css', '/delete-account.js',
+]);
+
+function isAppWebView(agent) {
+  // The released iOS app still sends the standard iOS WKWebView user agent.
+  return /\bHaruAndroid\b/.test(agent) ||
+    (/\b(?:iPhone|iPad|iPod)\b/.test(agent) && /\bAppleWebKit\//.test(agent) &&
+      /\bMobile\//.test(agent) && !/\b(?:Safari|CriOS|FxiOS|EdgiOS)\//.test(agent));
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     const path = url.pathname;
+    const agent = request.headers.get('User-Agent') || '';
+    const app = isAppWebView(agent);
+    const read = request.method === 'GET' || request.method === 'HEAD';
     if (path.startsWith('/api/') || path === '/seeds.json') {
+      // The released iOS widget and wake notifications also fetch daily quotes using URLSession.
+      const nativeDaily = path === '/api/daily' && read && !/Mozilla\//.test(agent)
+        && !request.headers.has('Sec-Fetch-Mode');
+      const publicDeletion = path === '/api/delete-account' && request.method === 'POST';
+      if (!app && !nativeDaily && !publicDeletion) {
+        return json({error:'누군가의 문장 앱에서 이용해 주세요.'},403);
+      }
       try { return await handle(request,env,url); }
       catch (error) {
         if (error instanceof RequestError) return json({error:error.message},error.status);
@@ -582,16 +612,29 @@ export default {
         return json({error:'잠시 후 다시 시도해 주세요.'},503);
       }
     }
-    if (path === '/admin/setup') return this.fetch(new Request(new URL('/admin-setup.html',url),request),env);
-    const publicPage = path.match(/^\/(privacy|support|terms|delete-account)\/?$/);
-    const route = publicPage ? '/' + publicPage[1] + '.html' : path === '/' || /^\/q\/[\w-]+\/?$/.test(path) ? '/index.html' :
-      path === '/admin' || path === '/admin/' ? '/admin.html' : path;
+    if (!read) return new Response(null,{status:405,headers:{Allow:'GET, HEAD'}});
+    const page = publicPages.get(path.replace(/\/$/,''));
+    let route = page || path;
+    if (path === '/' || path === '/index.html' || /^\/q\/[\w-]+\/?$/.test(path)) {
+      route = app ? '/index.html' : '/download.html';
+    } else if (app && (path === '/admin' || path === '/admin/')) {
+      route = '/admin.html';
+    } else if (app && (path === '/admin/setup' || path === '/admin/setup/')) {
+      route = '/admin-setup.html';
+    }
+    if (!app && !publicFiles.has(route) && !route.startsWith('/assets/')) {
+      return new Response('Not found',{status:404,headers:{'Cache-Control':'no-store','Vary':'User-Agent'}});
+    }
     const asset = Object.hasOwn(assets,route) ? assets[route] : null;
     if (!asset) return new Response('Not found',{status:404});
     const [type, body, binary] = asset;
-    const cache = /\.(?:html|css|js)$/.test(route) ? 'no-cache' : 'public, max-age=300';
-    return new Response(request.method === 'HEAD' ? null : binary ? Uint8Array.from(atob(body),c=>c.charCodeAt(0)) : body,
-      {headers:{'Content-Type':type,'Cache-Control':cache,'X-Content-Type-Options':'nosniff',
-        ...(publicPage ? {'Content-Security-Policy':"frame-ancestors 'self'"} : {})}});
+    const cache = /\.html$/.test(route) ? 'no-store' : /\.(?:css|js)$/.test(route) ? 'no-cache' : 'public, max-age=300';
+    const content = route === '/index.html'
+      ? body.replace(/<script type="module" src="(\/app\.js[^"]*)"><\/script>/,
+        '<script type="module">if (document.documentElement.hasAttribute("data-haru-native")) import("$1"); else location.replace("/download");</script>')
+      : binary ? Uint8Array.from(atob(body),c=>c.charCodeAt(0)) : body;
+    return new Response(request.method === 'HEAD' ? null : content,
+      {headers:{'Content-Type':type,'Cache-Control':cache,'Vary':'User-Agent','X-Content-Type-Options':'nosniff',
+        ...(page ? {'Content-Security-Policy':"frame-ancestors 'self'"} : {})}});
   },
 };

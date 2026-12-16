@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>직접 이미지 만들기 · 누군가의 문장</title>
+  <link rel="icon" href="/assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css?v=custom-image-size-1">
+  <link rel="stylesheet" href="/public-pages.css">
+  <script type="module" src="/make-image.js"></script>
+</head>
+<body class="image-page">
+  <main>
+    <h1>직접 이미지 만들기</h1>
+    <form id="image-form">
+      <label>문장 <textarea name="text" rows="4" maxlength="400" required></textarea></label>
+      <label>글쓴이 <input name="author" maxlength="40" placeholder="선택"></label>
+      <label>배경 <select name="theme"></select></label>
+      <label>글자 크기 <input id="size" name="size" type="range" min="60" max="100" step="5" value="100"><output for="size">100%</output></label>
+      <button type="submit">미리보기</button>
+    </form>
+    <p id="image-status" role="status"></p>
+    <img id="image-preview" alt="문장 이미지 미리보기" hidden>
+    <a id="image-download" download="누군가의 문장.jpg" hidden>사진으로 저장</a>
+  </main>
+</body>
+</html>
