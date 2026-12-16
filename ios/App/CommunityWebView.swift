@@ -36,6 +36,7 @@ struct CommunityWebView: UIViewRepresentable {
         ))
         configuration.userContentController.addUserScript(WKUserScript(
             source: """
+            document.documentElement.setAttribute('data-native-launch', '');
             const viewport = document.querySelector('meta[name="viewport"]');
             if (viewport) viewport.content += ',maximum-scale=1,user-scalable=no';
             """,
@@ -66,7 +67,7 @@ struct CommunityWebView: UIViewRepresentable {
             coordinator.syncMorningRoute(browser)
             return
         }
-        coordinator.loaded = false
+        coordinator.invalidatePageReadiness()
         coordinator.requestedPage = page
         coordinator.reload = reload
         browser.load(URLRequest(url: page, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 10))
@@ -96,6 +97,12 @@ struct CommunityWebView: UIViewRepresentable {
         var morningRoute: UUID?
         private var deliveredMorningRoute: UUID?
         var loaded = false
+        private var pageReadiness = UUID()
+
+        func invalidatePageReadiness() {
+            loaded = false
+            pageReadiness = UUID()
+        }
         private var deliveredForeground: Date?
         var themePackUpdates: Task<Void, Never>?
         private let themePack = ThemePackStore()
@@ -151,7 +158,7 @@ struct CommunityWebView: UIViewRepresentable {
         }
 
         func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
-            loaded = false
+            invalidatePageReadiness()
         }
 
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
@@ -164,7 +171,34 @@ struct CommunityWebView: UIViewRepresentable {
                 reader.syncKeyboardInset(force: true)
             }
             syncWidgetScraps(webView)
-            reportFailure?(false)
+
+            // The HTML can finish loading before the daily quote and reading font.
+            let readiness = pageReadiness
+            webView.callAsyncJavaScript(
+                """
+                const splash = document.getElementById('reader-splash');
+                if (!splash || splash.classList.contains('splash-fading')) return true;
+                return await new Promise(resolve => {
+                    const finish = ready => {
+                        clearTimeout(timer);
+                        observer.disconnect();
+                        resolve(ready);
+                    };
+                    const observer = new MutationObserver(() => {
+                        if (splash.classList.contains('splash-fading')) finish(true);
+                    });
+                    const timer = setTimeout(() => finish(false), 10000);
+                    observer.observe(splash, {attributes: true, attributeFilter: ['class']});
+                });
+                """,
+                arguments: [:], in: nil, in: .page
+            ) { [weak self] result in
+                guard let self, self.loaded, self.pageReadiness == readiness else { return }
+                switch result {
+                case .success(let ready): self.reportFailure?(ready as? Bool != true)
+                case .failure: self.reportFailure?(true)
+                }
+            }
         }
 
         func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
@@ -176,6 +210,7 @@ struct CommunityWebView: UIViewRepresentable {
         }
 
         func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+            invalidatePageReadiness()
             reportFailure?(true)
         }
 
@@ -430,7 +465,7 @@ struct CommunityWebView: UIViewRepresentable {
 
         private func failure(_ error: Error) {
             guard (error as? URLError)?.code != .cancelled else { return }
-            loaded = false
+            invalidatePageReadiness()
             reportFailure?(true)
         }
     }
