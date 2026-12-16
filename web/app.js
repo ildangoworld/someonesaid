@@ -1,4 +1,4 @@
-import { initCardTools } from './card-tools.js?v=home-share-1';
+import { initCardTools } from './card-tools.js?v=responsive-share-1';
 import { icon } from './icons.js?v=inline-tools-1';
 import { initCommunity } from './community.js?v=account-keyboard-1';
 import { initMorning } from './morning.js?v=default-notifications-1';
@@ -113,6 +113,24 @@ function clockTick() {
   $('#clock').textContent = time.format(now);
   if (loadedDate && loadedDate !== dayKey(now)) loadDaily();
 }
+const sentenceSegmenter = new Intl.Segmenter('ko', {granularity:'sentence'});
+function homeQuoteLines(text) {
+  return text.split(/\r?\n/).flatMap(paragraph => {
+    if (!paragraph.trim()) return [make('span')];
+    const sentences = [];
+    let phrase = '';
+    for (const {segment} of sentenceSegmenter.segment(paragraph)) {
+      phrase += segment;
+      // Keep titles and initials attached to the name that follows.
+      if (/(?:^|\s)(?:Mr|Mrs|Ms|Dr|Prof|[A-Z])\.\s*$/u.test(phrase)) continue;
+      sentences.push(phrase.trim());
+      phrase = '';
+    }
+    if (phrase.trim()) sentences.push(phrase.trim());
+    return sentences.map(sentence => make('span','',sentence));
+  });
+}
+
 function paintQuote() {
   const q = currentQuote();
   for (const id of ['#save','#share-quote','#discuss','#lock-quote']) $(id).disabled = !q;
@@ -126,9 +144,7 @@ function paintQuote() {
     $('#lock-text').textContent = '새 문장을 기다리고 있어요.';
     return;
   }
-  $('#quote').textContent = q.text.split('\n').map(line =>
-    line.replace(/([.!?。！？])\s+(?=\p{L})/gu,'$1\n')
-  ).join('\n');
+  $('#quote').replaceChildren(...homeQuoteLines(q.text));
   const stored = saved.includes(q.id);
   $('#save').setAttribute('aria-pressed', stored);
   $('#save').setAttribute('aria-label', stored ? '보관함에서 빼기' : '문장 보관하기');

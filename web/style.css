@@ -1790,6 +1790,10 @@ html[data-quote-starting] .reader-app .immersive .text-block { visibility: hidde
   overflow-wrap: anywhere;
   text-wrap: balance;
 }
+.reader-app .immersive #quote > span {
+  display: block;
+  min-block-size: 1lh;
+}
 .reader-app .immersive #another-quote {
   display: grid;
   place-items: center;

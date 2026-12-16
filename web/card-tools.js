@@ -35,17 +35,17 @@ function cover(context,image,width,height) {
   const h = image.height*scale;
   context.drawImage(image,(width-w)/2,(height-h)/2,w,h);
 }
-function linesFor(context,text,width) {
+function linesFor(measure,text,width) {
   const lines = [];
   let line = '';
   for (const word of text.trim().split(/\s+/)) {
-    if (line && context.measureText(line+' '+word).width > width) {
+    if (line && measure(line+' '+word) > width) {
       lines.push(line);
       line = '';
     }
     if (line) line += ' ';
     for (const letter of word) {
-      if (line && context.measureText(line+letter).width > width) {
+      if (line && measure(line+letter) > width) {
         lines.push(line);
         line = '';
       }
@@ -57,37 +57,10 @@ function linesFor(context,text,width) {
 }
 function homeQuoteTypography() {
   const element = document.querySelector('#quote');
-  const node = element.firstChild;
-  if (!node || !element.getClientRects().length) return;
-  const range = document.createRange();
-  const lines = [];
-  let line = '';
-  let lineTop;
-  const segments = new Intl.Segmenter('ko',{granularity:'grapheme'}).segment(node.textContent);
-  for (const {segment,index} of segments) {
-    if (segment === '\n' || segment === '\r\n') {
-      lines.push(line.trim());
-      line = '';
-      lineTop = undefined;
-      continue;
-    }
-    range.setStart(node,index);
-    range.setEnd(node,index + segment.length);
-    const rect = range.getBoundingClientRect();
-    if (!rect.width && !segment.trim()) continue;
-    if (lineTop !== undefined && Math.abs(rect.top - lineTop) > 1) {
-      lines.push(line.trim());
-      line = '';
-    }
-    line += segment;
-    lineTop = rect.top;
-  }
-  lines.push(line.trim());
   const style = getComputedStyle(element);
   const author = getComputedStyle(document.querySelector('#quote-author'));
   const size = parseFloat(style.fontSize);
   return {
-    lines,
     family: style.fontFamily,
     weight: style.fontWeight,
     lineSpacing: parseFloat(style.lineHeight) / size || 1.5,
@@ -148,18 +121,13 @@ export async function renderCard(quote,theme,textScale = 1,typography) {
   function wrap() {
     context.font = weight+' '+fontSize+'px '+family;
     if (supportsTracking) context.letterSpacing = tracking() + 'px';
-    if (typography) return typography.lines;
-    return paragraphs.flatMap(line => line.trim() ? linesFor(context,line,840) : ['']);
+    return paragraphs.flatMap(line => line.trim() ? linesFor(lineWidth,line,840) : ['']);
   }
   function blockHeight(lineCount) {
     const quoteHeight = (lineCount - 1) * fontSize * lineSpacing + fontSize;
     return quoteHeight + (quote.author ? authorGap() + fontSize * authorScale : 0);
   }
   let lines = wrap();
-  if (typography) {
-    const widest = Math.max(...lines.map(lineWidth));
-    if (widest > 840) fontSize = Math.floor(fontSize * 840 / widest);
-  }
   while (fontSize > 32 && blockHeight(lines.length) > textAreaHeight - 2 * textAreaPadding) {
     fontSize -= 2;
     lines = wrap();
@@ -193,8 +161,9 @@ async function saveTimelineImage(theme, date, key, entries, briefing) {
   const width = 720;
   const font = '400 27px system-ui, sans-serif';
   context.font = font;
-  const rows = entries.map(entry => ({...entry, lines: linesFor(context,entry.text,entry.heading ? 608 : 490)}));
-  const goalLines = briefing.goal ? linesFor(context,briefing.goal,562) : [];
+  const measure = text => context.measureText(text).width;
+  const rows = entries.map(entry => ({...entry, lines: linesFor(measure,entry.text,entry.heading ? 608 : 490)}));
+  const goalLines = briefing.goal ? linesFor(measure,briefing.goal,562) : [];
   const goalHeight = goalLines.length ? 52 + goalLines.length * 36 : 0;
   const height = Math.max(850, 425 + goalHeight + rows.reduce((total,row) => total + row.lines.length * 39 + 18,0));
   const scale = Math.min(1, 12000 / height);
