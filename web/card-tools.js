@@ -1,6 +1,7 @@
 import { icon } from './icons.js';
 
-const appName = '누군가의 문장 - 명언, 투두 위젯';
+const imageBrand = '누군가의 문장';
+const appName = imageBrand + ' - 명언, 투두 위젯';
 
 const themes = [
   {id:'paper',label:'종이',color:'#f4f6f8',ink:'#18232c'},
@@ -108,7 +109,7 @@ async function renderCard(quote,theme,textScale = 1) {
   const mark = await loadImage('/assets/mark.svg');
   context.drawImage(mark,512,1204,56,56);
   context.font = '600 30px '+family;
-  context.fillText(appName,540,1285,920);
+  context.fillText(imageBrand,540,1285,920);
   return new Promise((resolve,reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('Image export failed')),'image/jpeg',.9));
 }
 async function saveTimelineImage(theme, date, key, entries, briefing) {
