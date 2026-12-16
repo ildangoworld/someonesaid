@@ -22,9 +22,35 @@ const DB = {
 };
 const root = 'https://test.example';
 const env = {DB,HARU_ADMIN_KEY:'hosted-test-only'};
+const android = 'Mozilla/5.0 (Linux; Android 15; wv) AppleWebKit/537.36 HaruAndroid';
+const ios = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148';
+const safari = ios + ' Version/18.0 Safari/604.1';
+const browser = (path, init={}) => worker.fetch(new Request(root+path,{
+  ...init, headers:{'User-Agent':safari,'Sec-Fetch-Mode':'navigate',...init.headers},
+}),env);
+for (const path of ['/', '/index.html', '/q/seed-01']) {
+  const landing = await browser(path);
+  assert.equal(landing.status,200);
+  assert.match(landing.headers.get('vary'),/User-Agent/i);
+  assert.match(await landing.text(),/apps\.apple\.com\/kr\/app\/id6840517204/);
+}
+for (const agent of [android, ios]) {
+  const response = await browser('/',{headers:{'User-Agent':agent}});
+  assert.match(await response.text(),/hasAttribute\("data-haru-native"\)/);
+}
+for (const path of ['/api/daily','/api/signup','/api/quotes','/api/admin/dashboard','/seeds.json']) {
+  assert.equal((await browser(path)).status,403);
+}
+for (const path of ['/admin','/admin.html','/admin-setup.html','/app.js']) {
+  assert.equal((await browser(path)).status,404);
+}
+for (const path of ['/privacy','/terms','/support','/delete-account','/make-image','/make-image.js','/card-tools.js']) {
+  assert.equal((await browser(path)).status,200);
+}
+assert.match(await (await browser('/make-image')).text(),/image-form/);
 async function call(path,{method='GET',body,session}={}) {
   const response=await worker.fetch(new Request(root+path,{method,
-    headers:{Origin:root,...(session ? {Cookie:session} : {})},
+    headers:{Origin:root,'User-Agent':android,...(session ? {Cookie:session} : {})},
     body:body===undefined?undefined:JSON.stringify(body)}),env);
   return {status:response.status,data:await response.json(),session:response.headers.get('set-cookie')?.split(';')[0]};
 }
@@ -34,7 +60,7 @@ const signup = (nickname,password) => submit('/api/signup',{
   loginId:'user'+Buffer.from(nickname).toString('hex').slice(0,20),nickname,password,communityConsent:'2026-12-10',
 });
 for (const path of ['/admin','/privacy','/terms','/support','/delete-account']) {
-  assert.equal((await worker.fetch(new Request(root+path),env)).status,200);
+  assert.equal((await worker.fetch(new Request(root+path,{headers:{'User-Agent':ios}}),env)).status,200);
 }
 const credentials = {loginId:'newmember',nickname:'새 가입자',password:'testpassword'};
 assert.equal((await submit('/api/signup',credentials)).status,400);
@@ -48,7 +74,10 @@ assert.equal((await submit('/api/me/community-consent',{version:'old'},newMember
 assert.equal((await accept(newMember.session)).data.user.communityConsent,true);
 assert.equal((await submit('/api/delete-account',{loginId:'newmember',password:'incorrect'})).status,403);
 sqlite.prepare('UPDATE users SET suspended=1 WHERE login_id=?').run('newmember');
-assert.equal((await submit('/api/delete-account',{loginId:'newmember',password:'testpassword'})).status,200);
+assert.equal((await browser('/api/delete-account',{
+  method:'POST', headers:{Origin:root,'Content-Type':'application/json','Sec-Fetch-Mode':'cors'},
+  body:JSON.stringify({loginId:'newmember',password:'testpassword'}),
+})).status,200);
 assert.equal(sqlite.prepare('SELECT COUNT(*) AS count FROM community_consents').get().count,0);
 // Upgrade a populated deployment without deleting saved or moderated quotes.
 const catalog = JSON.parse(readFileSync(new URL('../shared/seeds.json',import.meta.url),'utf8'));
