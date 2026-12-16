@@ -105,8 +105,8 @@ struct HomeView: View {
                     .ignoresSafeArea(.container, edges: [.top, .bottom])
                     .ignoresSafeArea(.keyboard, edges: .bottom)
                     .id(server)
-                    .accessibilityHidden(!webLoaded)
-                    .opacity(webLoaded ? 1 : 0)
+                    .accessibilityHidden(!launchElapsed || !webLoaded)
+                    .allowsHitTesting(launchElapsed && webLoaded)
                     .overlay {
                         if webFailed && launchElapsed {
                             connectionView

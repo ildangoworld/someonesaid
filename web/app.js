@@ -1,4 +1,4 @@
-import { initCardTools } from './card-tools.js?v=quote-ready-1';
+import { initCardTools } from './card-tools.js?v=home-share-1';
 import { icon } from './icons.js?v=inline-tools-1';
 import { initCommunity } from './community.js?v=account-keyboard-1';
 import { initMorning } from './morning.js?v=default-notifications-1';
