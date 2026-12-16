@@ -1776,8 +1776,15 @@ html:is([data-keyboard-open],[data-native-keyboard-open]) #community-dialog.cent
   font-weight: 500;
   font-display: swap;
 }
-.reader-app .immersive #quote {
+.reader-app .immersive :is(#quote,#quote-author) {
   font-family: 'Haru Reading', var(--reading-font);
+  font-weight: 500;
+}
+html[data-reading-font-fallback] .reader-app .immersive :is(#quote,#quote-author) {
+  font-family: var(--reading-font);
+}
+html[data-quote-starting] .reader-app .immersive .text-block { visibility: hidden; }
+.reader-app .immersive #quote {
   font-size: clamp(1.125rem, calc(var(--reader-width) * .057), 2.15rem);
   word-break: keep-all;
   overflow-wrap: anywhere;

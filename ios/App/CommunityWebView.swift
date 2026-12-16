@@ -455,6 +455,7 @@ private final class ThemePackStore {
     func handle(_ action: String, report: (Bool, String?, String) -> Void) async {
         if action == "refresh" {
             if product == nil {
+                report(await ownsPack(), nil, working ? "working" : "pricing")
                 let products = try? await Product.products(for: [Self.productID])
                 product = products?.first { $0.type == .nonConsumable }
             }

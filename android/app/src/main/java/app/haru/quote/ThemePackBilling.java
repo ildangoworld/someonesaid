@@ -128,6 +128,7 @@ final class ThemePackBilling {
                     } else if ("purchase-result".equals(action)) {
                         finish(purchased ? "purchased" : pending ? "pending" : "error");
                     } else {
+                        if ("refresh".equals(action)) publish("pricing");
                         queryProduct(action);
                     }
                 }));

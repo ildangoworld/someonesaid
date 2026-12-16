@@ -78,7 +78,7 @@ export async function renderCard(quote,theme,textScale = 1) {
   const textAreaPadding = 64;
   const lineSpacing = 1.5;
   const authorScale = .75;
-  const authorGap = 10;
+  const authorGap = () => 10 + fontSize * (lineSpacing - (1 + authorScale) / 2);
   let fontSize = 68;
   function wrap() {
     context.font = '500 '+fontSize+'px '+family;
@@ -86,7 +86,7 @@ export async function renderCard(quote,theme,textScale = 1) {
   }
   function blockHeight(lineCount) {
     const quoteHeight = (lineCount - 1) * fontSize * lineSpacing + fontSize;
-    return quoteHeight + (quote.author ? authorGap + fontSize * authorScale : 0);
+    return quoteHeight + (quote.author ? authorGap() + fontSize * authorScale : 0);
   }
   let lines = wrap();
   while (fontSize > 32 && blockHeight(lines.length) > textAreaHeight - 2 * textAreaPadding) {
@@ -103,7 +103,7 @@ export async function renderCard(quote,theme,textScale = 1) {
   if (quote.author) {
     context.font = '500 '+(fontSize * authorScale)+'px '+family;
     context.globalAlpha = .76;
-    const authorCenter = start + (lines.length - 1) * lineHeight + fontSize * (1 + authorScale) / 2 + authorGap;
+    const authorCenter = start + (lines.length - 1) * lineHeight + fontSize * (1 + authorScale) / 2 + authorGap();
     context.fillText(quote.author,540,authorCenter,840);
     context.globalAlpha = 1;
   }
@@ -285,6 +285,7 @@ export function initCardTools(currentQuote) {
   let price = '';
   let storeBusy = false;
   let updateThemePicker;
+  let updateImageQuota;
   function trialActive() {
     return hasStore && Date.now() < trialEnds;
   }
@@ -341,6 +342,7 @@ export function initCardTools(currentQuote) {
   }
   function show(label) {
     presentation++;
+    updateImageQuota = undefined;
     clearPreview();
     title.textContent = label;
     dialog.classList.toggle('image-sharing',label === '이미지로 공유');
@@ -390,11 +392,14 @@ export function initCardTools(currentQuote) {
     window.addEventListener('haru:theme-pack', event => {
       const result = event.detail;
       if (!result) return;
-      if (typeof result.owned === 'boolean') owned = result.owned;
+      if (result.owned === true || (result.owned === false && result.status !== 'working')) {
+        owned = result.owned;
+      }
       price = typeof result.price === 'string' ? result.price : '';
       storeBusy = result.status === 'working';
       reconcileTheme();
       updatePackControls();
+      updateImageQuota?.();
       if (packDialog.open) {
         packStatus.textContent = {
           purchased: '이제 팩의 모든 기능을 사용할 수 있어요.',
@@ -411,6 +416,7 @@ export function initCardTools(currentQuote) {
       if (!document.hidden) reconcileTheme();
     });
     window.addEventListener('pageshow', reconcileTheme);
+    sendStoreAction('refresh');
   }
   document.querySelector('#themes').onclick = () => {
     reconcileTheme();
@@ -526,7 +532,7 @@ export function initCardTools(currentQuote) {
     openPack('무료 이미지 만들기 10회를 모두 사용했어요. 자연 배경 팩으로 계속 만들 수 있어요.');
   }
   function editImage(draft) {
-    if (hasStore && owned !== true && imagesUsed() >= freeCustomImages) {
+    if (hasStore && owned === false && imagesUsed() >= freeCustomImages) {
       openImagePack();
       return;
     }
@@ -538,6 +544,7 @@ export function initCardTools(currentQuote) {
     text.addEventListener('input',() => { status.textContent = ''; });
     form.addEventListener('submit',event => {
       event.preventDefault();
+      if (hasStore && owned === null) return;
       const quote = {text:text.value.trim(),author:author.value.trim()};
       if (!quote.text || quote.text.split('\n').length > 10) {
         status.textContent = quote.text ? '문장을 10줄 이내로 적어 주세요.' : '문장을 입력해 주세요.';
@@ -546,18 +553,32 @@ export function initCardTools(currentQuote) {
       }
       shareQuote(quote,() => editImage(quote));
     });
-    if (hasStore && owned !== true) {
+    body.append(form);
+    if (hasStore) {
       const remaining = document.createElement('p');
       remaining.className = 'dialog-hint';
-      remaining.textContent = '무료 이미지 만들기 ' + (freeCustomImages - imagesUsed()) + '회 남았어요.';
-      form.prepend(remaining);
+      remaining.setAttribute('role','status');
+      const retry = action('구매 상태 다시 확인',() => sendStoreAction('refresh'));
+      retry.className = 'dialog-link';
+      const submit = form.querySelector('button[type="submit"]');
+      form.prepend(remaining, retry);
+      updateImageQuota = () => {
+        if (!dialog.open || !form.isConnected) return;
+        const pending = owned === null;
+        remaining.hidden = owned === true;
+        remaining.textContent = owned === true ? '' : pending ? '구매 상태를 확인하고 있어요.' :
+          '무료 이미지 만들기 ' + Math.max(0,freeCustomImages - imagesUsed()) + '회 남았어요.';
+        retry.hidden = !pending;
+        submit.disabled = pending || (owned === false && imagesUsed() >= freeCustomImages);
+        if (!pending && owned === false && imagesUsed() >= freeCustomImages && !packDialog.open) openImagePack();
+      };
+      updateImageQuota();
     }
-    body.append(form);
   }
 
   async function shareQuote(quote,edit) {
     if (!quote) return;
-    if (edit && hasStore && owned !== true && imagesUsed() >= freeCustomImages) {
+    if (edit && hasStore && owned === false && imagesUsed() >= freeCustomImages) {
       openImagePack();
       return;
     }
@@ -622,7 +643,7 @@ export function initCardTools(currentQuote) {
         preview.className = 'share-preview-image';
         await preview.decode();
         if (!active()) return;
-        if (!counted && edit && hasStore && owned !== true) {
+        if (!counted && edit && hasStore && owned === false) {
           if (imagesUsed() >= freeCustomImages) {
             openImagePack();
             return;

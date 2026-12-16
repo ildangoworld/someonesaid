@@ -1,4 +1,4 @@
-import { initCardTools } from './card-tools.js?v=shared-image-size-1';
+import { initCardTools } from './card-tools.js?v=quote-ready-1';
 import { icon } from './icons.js?v=inline-tools-1';
 import { initCommunity } from './community.js?v=account-keyboard-1';
 import { initMorning } from './morning.js?v=default-notifications-1';
@@ -31,6 +31,18 @@ const splash = $('#reader-splash');
 if (document.documentElement.hasAttribute('data-native-launch')) splash.hidden = true;
 const splashStarted = window.haruLaunchStarted || performance.timeOrigin;
 const splashReady = new Promise(resolve => setTimeout(resolve, Math.max(0, 1700 - (Date.now() - splashStarted))));
+const readingFontReady = new Promise(resolve => {
+  const finish = loaded => {
+    clearTimeout(timeout);
+    if (!loaded) document.documentElement.setAttribute('data-reading-font-fallback','');
+    resolve();
+  };
+  const timeout = setTimeout(() => finish(false), 2500);
+  document.fonts.load('500 32px "Haru Reading"').then(
+    fonts => finish(fonts.length > 0),
+    () => finish(false),
+  );
+});
 let splashFinishing = false;
 function finishSplash() {
   if (splashFinishing) return;
@@ -175,6 +187,7 @@ async function loadDaily() {
       if (error.status && error.status < 500 && error.status !== 429) throw error;
       result = await fetchDaily();
     }
+    await readingFontReady;
     if (version !== requestSerial) return;
     if (loadedDate !== key) {
       alternate = null;
@@ -187,6 +200,7 @@ async function loadDaily() {
     $('#reader-connection-error').hidden = true;
     $('#page-status').textContent = '';
     paintQuote();
+    document.documentElement.removeAttribute('data-quote-starting');
     finishSplash();
   } catch {
     if (version !== requestSerial || loadedDate) return;
