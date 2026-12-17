@@ -478,7 +478,7 @@ html:is([data-keyboard-open],[data-native-keyboard-open]) .reader-app #main[data
 html[data-haru-native] { --reader-width: 100vw; }
 .reader-app .immersive { padding-block: max(.75rem,var(--reader-safe-top)) var(--reader-nav-space); }
 #community-dialog.quote-discussion { padding-block: var(--reader-safe-top) var(--reader-safe-bottom); }
-.reader-app .immersive #quote-author {
+:is(.reader-app .immersive,.image-page) #quote-author {
   margin-top: .75rem;
   color: var(--card-ink, #292b28);
   text-align: center;
@@ -1776,7 +1776,7 @@ html:is([data-keyboard-open],[data-native-keyboard-open]) #community-dialog.cent
   font-weight: 500;
   font-display: swap;
 }
-.reader-app .immersive :is(#quote,#quote-author) {
+:is(.reader-app .immersive,.image-page) :is(#quote,#quote-author) {
   font-family: 'Haru Reading', var(--reading-font);
   font-weight: 500;
 }
@@ -1784,7 +1784,7 @@ html[data-reading-font-fallback] .reader-app .immersive :is(#quote,#quote-author
   font-family: var(--reading-font);
 }
 html[data-quote-starting] .reader-app .immersive .text-block { visibility: hidden; }
-.reader-app .immersive #quote {
+:is(.reader-app .immersive,.image-page) #quote {
   font-size: clamp(1.125rem, calc(var(--reader-width) * .057), 2.15rem);
   word-break: keep-all;
   overflow-wrap: anywhere;

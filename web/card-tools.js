@@ -67,13 +67,15 @@ function homeQuoteTypography() {
     lineSpacing: parseFloat(style.lineHeight) / size || 1.5,
     tracking: (parseFloat(style.letterSpacing) || 0) / size,
     shadow: shadow && {color:shadow[1],x:Number(shadow[2])/size,y:Number(shadow[3])/size,blur:Number(shadow[4])/size},
+    authorFamily: author.fontFamily,
     authorWeight: author.fontWeight,
     authorScale: parseFloat(author.fontSize) / size,
     authorTracking: (parseFloat(author.letterSpacing) || 0) / parseFloat(author.fontSize),
   };
 }
 
-export async function renderCard(quote,theme,textScale = 1,typography) {
+export async function renderCard(quote,theme,textScale = 1) {
+  const typography = homeQuoteTypography();
   const canvas = document.createElement('canvas');
   canvas.width = 1080;
   canvas.height = 1350;
@@ -85,12 +87,10 @@ export async function renderCard(quote,theme,textScale = 1,typography) {
     context.fillStyle = '#0009';
     context.fillRect(0,0,1080,1350);
   }
-  const readingQuote = document.querySelector('#quote');
-  const family = typography?.family ?? (readingQuote ? getComputedStyle(readingQuote).fontFamily : "'Haru Reading', Georgia, serif");
-  const weight = typography?.weight ?? '500';
+  const {family,weight,authorFamily,authorWeight} = typography;
   const supportsTracking = 'letterSpacing' in context;
-  const segmenter = typography && !supportsTracking ? new Intl.Segmenter('ko',{granularity:'grapheme'}) : null;
-  const tracking = () => (typography?.tracking ?? 0) * fontSize;
+  const segmenter = !supportsTracking ? new Intl.Segmenter('ko',{granularity:'grapheme'}) : null;
+  const tracking = () => typography.tracking * fontSize;
   function lineWidth(line) {
     const width = context.measureText(line).width;
     return segmenter ? width + [...segmenter.segment(line)].length * tracking() : width;
@@ -109,15 +109,17 @@ export async function renderCard(quote,theme,textScale = 1,typography) {
     }
     context.textAlign = 'center';
   }
-  await document.fonts.load(weight + ' 68px ' + family, quote.text + (quote.author || '')).catch(() => {});
+  const fonts = [document.fonts.load(weight + ' 68px ' + family,quote.text)];
+  if (quote.author) fonts.push(document.fonts.load(authorWeight + ' 50px ' + authorFamily,quote.author));
+  await Promise.allSettled(fonts);
   context.fillStyle = theme.ink;
   context.textAlign = 'center';
   context.textBaseline = 'middle';
   const paragraphs = quote.text.split(/\r?\n/);
   const textAreaHeight = 1160;
   const textAreaPadding = 64;
-  const lineSpacing = typography?.lineSpacing ?? 1.5;
-  const authorScale = typography?.authorScale ?? .75;
+  const lineSpacing = typography.lineSpacing;
+  const authorScale = typography.authorScale;
   const authorGap = () => 10 + fontSize * (lineSpacing - (1 + authorScale) / 2);
   let fontSize = 68;
   function wrap() {
@@ -141,7 +143,7 @@ export async function renderCard(quote,theme,textScale = 1,typography) {
   const lineHeight = fontSize * lineSpacing;
   const start = (textAreaHeight - blockHeight(lines.length) + fontSize) / 2;
   context.globalAlpha = theme.image ? .78 : 1;
-  if (theme.image && typography?.shadow) {
+  if (theme.image && typography.shadow) {
     const {color,x,y,blur} = typography.shadow;
     context.shadowColor = color;
     context.shadowOffsetX = x * fontSize;
@@ -152,8 +154,8 @@ export async function renderCard(quote,theme,textScale = 1,typography) {
   context.shadowColor = 'transparent';
   context.shadowBlur = 0;
   if (quote.author) {
-    context.font = (typography?.authorWeight ?? '500')+' '+(fontSize * authorScale)+'px '+family;
-    if (supportsTracking) context.letterSpacing = (typography?.authorTracking ?? 0) * fontSize * authorScale + 'px';
+    context.font = authorWeight+' '+(fontSize * authorScale)+'px '+authorFamily;
+    if (supportsTracking) context.letterSpacing = typography.authorTracking * fontSize * authorScale + 'px';
     context.globalAlpha = .76;
     const authorCenter = start + (lines.length - 1) * lineHeight + fontSize * (1 + authorScale) / 2 + authorGap();
     context.fillText(quote.author,540,authorCenter,840);
@@ -630,7 +632,7 @@ export function initCardTools(currentQuote) {
     }
   }
 
-  async function shareQuote(quote,edit,typography) {
+  async function shareQuote(quote,edit) {
     if (!quote) return;
     if (edit && hasStore && owned === false && imagesUsed() >= freeCustomImages) {
       openImagePack();
@@ -686,7 +688,7 @@ export function initCardTools(currentQuote) {
       status.textContent = '';
       let url;
       try {
-        const [blob, shareInfo] = await Promise.all([renderCard(quote,themeAtOpen,scale,typography),shareInfoRequest]);
+        const [blob, shareInfo] = await Promise.all([renderCard(quote,themeAtOpen,scale),shareInfoRequest]);
         if (!active()) return;
         const shareText = shareInfo.download ? appName + '\n' + shareInfo.download : appName;
         const file = new File([blob],'누군가의 문장.jpg',{type:'image/jpeg'});
@@ -769,7 +771,7 @@ export function initCardTools(currentQuote) {
     await drawPreview(1,++renderVersion);
   }
   document.querySelector('#make-quote-image').onclick = () => editImage();
-  document.querySelector('#share-quote').onclick = () => shareQuote(currentQuote(),undefined,homeQuoteTypography());
+  document.querySelector('#share-quote').onclick = () => shareQuote(currentQuote());
   shareQuote.openPack = openPack;
   shareQuote.saveTimeline = (...args) => {
     reconcileTheme();
