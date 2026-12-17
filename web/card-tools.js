@@ -138,6 +138,7 @@ export async function renderCard(quote,theme,textScale = 1,typography) {
   }
   const lineHeight = fontSize * lineSpacing;
   const start = (textAreaHeight - blockHeight(lines.length) + fontSize) / 2;
+  context.globalAlpha = theme.image ? .9 : 1;
   lines.forEach((line,i) => drawLine(line,start+i*lineHeight));
   if (quote.author) {
     context.font = (typography?.authorWeight ?? '500')+' '+(fontSize * authorScale)+'px '+family;
@@ -145,8 +146,8 @@ export async function renderCard(quote,theme,textScale = 1,typography) {
     context.globalAlpha = .76;
     const authorCenter = start + (lines.length - 1) * lineHeight + fontSize * (1 + authorScale) / 2 + authorGap();
     context.fillText(quote.author,540,authorCenter,840);
-    context.globalAlpha = 1;
   }
+  context.globalAlpha = 1;
   const mark = await loadImage('/assets/mark.svg');
   context.drawImage(mark,512,1204,56,56);
   if (supportsTracking) context.letterSpacing = '0px';
