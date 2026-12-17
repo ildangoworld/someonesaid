@@ -798,10 +798,12 @@ export function initCommunity({ navigate, shareQuote, isSaved, toggleSaved, toas
     } : null,() => openReport(quote,screen),quote.blockable ? () => openBlock(quote,'quotes',() => dialog.close()) : null);
     if (fromAdmin) quoteActions.append(button('신고 관리로 돌아가기', 'dialog-link', openAdmin, 'arrow-left'));
     const card = element('div', 'discussion-quote weekly-item');
-    card.append(menu,element('blockquote', 'detail-quote', quote.text));
+    card.append(element('blockquote', 'detail-quote', quote.text));
     if (quote.author || quote.category) card.append(element('p', 'detail-byline', [quote.author, quote.category].filter(Boolean).join(' · ')));
     const scroll = element('div', 'discussion-scroll');
-    card.append(quoteActions);
+    const footer = element('div', 'discussion-quote-footer');
+    footer.append(quoteActions,menu);
+    card.append(footer);
     const fixed = element('div', 'discussion-fixed');
     fixed.append(card);
     screen.node.append(fixed, scroll);

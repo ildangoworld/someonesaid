@@ -1,6 +1,6 @@
 import { initCardTools } from './card-tools.js?v=share-type-1';
 import { icon } from './icons.js?v=inline-tools-1';
-import { initCommunity } from './community.js?v=account-keyboard-1';
+import { initCommunity } from './community.js?v=quote-footer-1';
 import { initMorning } from './morning.js?v=default-notifications-1';
 
 const $ = (selector) => document.querySelector(selector);
