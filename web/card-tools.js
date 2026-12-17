@@ -374,6 +374,9 @@ export function initCardTools(currentQuote) {
     card.style.setProperty('--card-ink',theme.ink);
     card.style.setProperty('--card-photo',theme.image ? 'linear-gradient(#0009,#0009), url("'+theme.image+'")' : 'none');
     card.classList.toggle('has-photo',!!theme.image);
+    const root = document.documentElement.style;
+    root.setProperty('--discussion-wallpaper',card.style.getPropertyValue('--card-photo'));
+    root.setProperty('--discussion-wallpaper-color',theme.color);
     const main = document.querySelector('#main');
     for (const key of ['--card-color','--card-ink','--card-photo']) {
       const value = card.style.getPropertyValue(key);
