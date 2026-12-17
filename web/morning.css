@@ -774,15 +774,30 @@ html:is([data-keyboard-open],[data-native-keyboard-open]) #morning .morning-work
   padding-block-end: var(--quote-section-gap);
 }
 .reader-app #write #weekly-list { padding-block-start: var(--list-fade-start); }
+.reader-app #community-dialog.quote-discussion .discussion-quote.weekly-item {
+  padding-block-start: 3rem;
+}
 .reader-app #community-dialog.quote-discussion .discussion-quote > .delete-menu {
-  inset: .2rem .25rem auto auto;
+  inset-block-start: .125rem;
+  inset-inline: auto .25rem;
 }
 .reader-app :is(#write,#saved,#my-quotes,#my-comments) .weekly-item .detail-quote,
 .reader-app #community-dialog.quote-discussion .discussion-quote .detail-quote {
   font-size: 1.05rem;
+  min-inline-size: 0;
+  text-wrap: wrap;
+  text-wrap: pretty;
+  word-break: normal;
+  overflow-wrap: anywhere;
+  line-break: strict;
+}
+.reader-app .weekly-item .detail-quote > .quote-card-link {
+  text-wrap: inherit;
+  word-break: inherit;
+  line-break: inherit;
 }
 .reader-app #community-dialog.quote-discussion .discussion-quote .detail-quote {
-  margin-inline: 1.5rem;
+  margin-inline: 0;
 }
 .morning-timeline-heading {display:flex;align-items:center;justify-content:space-between;gap:.5rem}
 .morning-timeline-heading .morning-timeline-date {margin:0}
@@ -817,8 +832,9 @@ html:is([data-keyboard-open],[data-native-keyboard-open]) #morning .morning-work
   --list-fade-mask: linear-gradient(transparent,#000 var(--list-fade-start));
 }
 .reader-app #community-dialog.quote-discussion .discussion-quote .detail-quote {
-  max-height:5.25em;
-  overflow:auto;
+  max-block-size: min(7.75em,32dvh);
+  overflow: auto;
+  overscroll-behavior: contain;
 }
 .morning-weather-dialog .morning-weather-actions {justify-content:flex-end}
 .morning-weather-source {font-size:.7rem}
