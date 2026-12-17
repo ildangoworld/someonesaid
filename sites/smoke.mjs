@@ -115,6 +115,14 @@ const quote = await submit('/api/quotes',{text:'한 문장',category:'위로'},r
 assert.equal(quote.status,200);
 assert.equal((await submit('/api/quotes',{text:'두 번째',category:'위로'},reader.session)).status,409);
 const path = '/api/quotes/'+quote.data.id;
+const formatted = {action:'line-breaks',id:quote.data.id,text:'한\n문장'};
+assert.equal((await submit('/api/admin/manage',formatted,reader.session)).status,403);
+assert.equal((await submit('/api/admin/manage',{...formatted,text:'다른 문장'},operator.session)).status,400);
+assert.equal((await submit('/api/admin/manage',formatted,operator.session)).status,200);
+assert.equal(sqlite.prepare('SELECT text FROM quotes WHERE id=?').get(formatted.id).text,formatted.text);
+const editedSeed = {action:'seed',id:active[0].id,text:'첫 구절\n다음 구절',author:'출처',category:'명언'};
+assert.equal((await submit('/api/admin/manage',editedSeed,operator.session)).status,200);
+assert.equal(sqlite.prepare('SELECT text FROM quotes WHERE id=?').get(editedSeed.id).text,editedSeed.text);
 const comment = await submit(path+'/comments',{text:'좋아요'},operator.session);
 assert.equal(comment.status,200);
 const reportPath = '/api/comments/'+comment.data.id+'/report';
