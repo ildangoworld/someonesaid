@@ -57,10 +57,31 @@ function visibility(q) {
   return button(q.hidden ? '공개로 전환' : '숨기기', () =>
     mutate({action:'visibility',id:q.id,hidden:!q.hidden}, q.hidden ? '' : '이 문장을 숨길까요?'));
 }
+function quoteTextField(text = '', label = '문장') {
+  const field = el('label','','dialog-field');
+  const input = el('textarea');
+  input.name = 'text';
+  input.rows = 3;
+  input.required = true;
+  input.value = text;
+  field.append(el('span',label),input,el('small','줄을 나눌 곳에서 Enter를 눌러 주세요.','dialog-hint'));
+  return field;
+}
+function lineBreakEditor(quote) {
+  const form = el('form','','dialog-form admin-form');
+  const field = quoteTextField(quote.text,'오늘의 문장 줄바꿈');
+  form.append(field,el('button','줄바꿈 저장','dialog-primary'));
+  form.onsubmit = event => {
+    event.preventDefault();
+    mutate({action:'line-breaks',id:quote.id,text:field.querySelector('textarea').value});
+  };
+  return form;
+}
 function seedForm(q = {}) {
   const form = el('form', '', 'dialog-form admin-form');
   form.append(el('h3', q.id ? '기본 문장 수정' : '기본 문장 추가'));
-  for (const [key,label] of [['text','문장 · 48자 이내'],['author','작성자 또는 출처'],['category','분류']]) {
+  form.append(quoteTextField(q.text,'문장 · 48자 이내'));
+  for (const [key,label] of [['author','작성자 또는 출처'],['category','분류']]) {
     const field = el('label',label,'dialog-field');
     const input = el(key === 'category' ? 'select' : 'input');
     input.name = key;
@@ -170,7 +191,18 @@ function render() {
       metrics.append(card);
     }
     panel.append(metrics,el('h3','오늘의 공개 편성'));
-    if (data.daily[0]) panel.append(row(data.daily[0].text,'홈 첫 문장 · 위젯 · 기상 알림 · ' + data.daily[0].author));
+    if (data.daily[0]) {
+      const quote = data.daily[0];
+      const item = row(quote.text,'홈 첫 문장 · 위젯 · 기상 알림 · ' + quote.author);
+      const edit = button('줄바꿈 편집',() => {
+        edit.hidden = true;
+        const form = lineBreakEditor(quote);
+        item.append(form);
+        form.querySelector('textarea').focus();
+      });
+      item.append(edit);
+      panel.append(item);
+    }
     if (!data.daily.length) panel.append(el('p','현재 공개 문장이 없어요.'));
     panel.append(el('h3','검토가 필요한 문장'));
     data.queue.forEach(q => {
@@ -235,7 +267,7 @@ function render() {
           edit.disabled = true;
           const form = seedForm(q);
           item.append(form);
-          form.querySelector('input').focus();
+          form.querySelector('textarea').focus();
         });
         actions.append(edit);
       }
