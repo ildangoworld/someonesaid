@@ -345,8 +345,11 @@ export function initCardTools(currentQuote) {
   function trialActive() {
     return hasStore && Date.now() < trialEnds;
   }
+  function isTrialTheme(option) {
+    return (option.id === 'sea' || option.id === 'photo-1') && trialActive();
+  }
   function canUse(option) {
-    return !hasStore || !option.pack || owned === true || (option.id === 'sea' && trialActive());
+    return !hasStore || !option.pack || owned === true || isTrialTheme(option);
   }
   function sendStoreAction(action) {
     if (iosStore) iosStore.postMessage(action);
@@ -559,10 +562,10 @@ export function initCardTools(currentQuote) {
       for (const {option, button, badge, empty, replace} of tiles) {
         if (!empty) button.setAttribute('aria-pressed', String(option.id === theme.id));
         const locked = !canUse(option);
-        if (empty) button.setAttribute('aria-label', option.label + (locked ? ' 추가 · 유료' : ' 추가'));
+        const badgeText = locked ? '유료' : owned !== true && isTrialTheme(option) ? '7일 체험' : '';
+        if (empty) button.setAttribute('aria-label',option.label + ' 추가' + (badgeText ? ' · ' + badgeText : ''));
         if (replace) replace.hidden = locked;
-        badge.textContent = locked ? '유료' :
-          option.id === 'sea' && owned !== true && trialActive() ? '7일 체험' : '';
+        badge.textContent = badgeText;
         badge.hidden = !badge.textContent;
       }
       pack.hidden = owned === true;
