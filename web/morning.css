@@ -809,7 +809,19 @@ html:is([data-keyboard-open],[data-native-keyboard-open]) #morning .morning-work
 .morning-timeline-heading {display:flex;align-items:center;justify-content:space-between;gap:.5rem}
 .morning-timeline-heading .morning-timeline-date {margin:0}
 
+html:is([data-keyboard-open],[data-native-keyboard-open]) .reader-app #community-dialog.quote-discussion #dialog-content > .dialog-view:has(.discussion-scroll) {
+  padding-block-end: .75rem;
+}
+html:is([data-keyboard-open],[data-native-keyboard-open]) .reader-app #community-dialog.quote-discussion .thread-composer {
+  margin-block-end: 0;
+}
 .reader-app #community-dialog.quote-discussion .discussion-fixed {flex:none;min-width:0}
+html:is([data-keyboard-open],[data-native-keyboard-open]) .reader-app #community-dialog.quote-discussion .discussion-fixed {
+  flex: 0 1 auto;
+  min-block-size: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
 .reader-app #community-dialog.quote-discussion .discussion-fixed,
 .reader-app #community-dialog.quote-discussion .comment-header {
   background: transparent;
@@ -845,6 +857,10 @@ html:is([data-keyboard-open],[data-native-keyboard-open]) #morning .morning-work
 }
 html:is([data-keyboard-open],[data-native-keyboard-open]) .reader-app #community-dialog.quote-discussion .discussion-quote .detail-quote {
   max-block-size: min(7.75em,calc(var(--discussion-visible-height) * .16));
+}
+html:is([data-keyboard-open],[data-native-keyboard-open]) .reader-app #community-dialog.quote-discussion .thread-composer.composer-editing textarea {
+  block-size: clamp(2rem,calc(var(--discussion-visible-height) * .19),3lh);
+  min-block-size: 0;
 }
 .morning-weather-dialog .morning-weather-actions {justify-content:flex-end}
 .morning-weather-source {font-size:.7rem}
