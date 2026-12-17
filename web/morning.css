@@ -466,7 +466,7 @@ html:is([data-keyboard-open],[data-native-keyboard-open]) #main[data-screen="mor
   background: linear-gradient(var(--glass-shade),transparent);
 }
 html:is([data-keyboard-open],[data-native-keyboard-open]) #community-dialog.quote-discussion::backdrop {
-  background: var(--paper);
+  background: transparent;
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
@@ -842,6 +842,9 @@ html:is([data-keyboard-open],[data-native-keyboard-open]) #morning .morning-work
   max-block-size: min(7.75em,32dvh);
   overflow: auto;
   overscroll-behavior: contain;
+}
+html:is([data-keyboard-open],[data-native-keyboard-open]) .reader-app #community-dialog.quote-discussion .discussion-quote .detail-quote {
+  max-block-size: min(7.75em,calc(var(--discussion-visible-height) * .16));
 }
 .morning-weather-dialog .morning-weather-actions {justify-content:flex-end}
 .morning-weather-source {font-size:.7rem}

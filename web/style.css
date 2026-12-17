@@ -347,10 +347,11 @@ h1, h2, h3, strong, .brand { letter-spacing: -.035em; }
   inset-block: var(--discussion-viewport-top,0px) auto;
   inline-size: var(--reader-width);
   max-inline-size: none;
-  block-size: min(
+  --discussion-visible-height: min(
     var(--visual-composer-height,100dvh),
     calc(var(--native-composer-height,100dvh) - var(--discussion-viewport-top,0px))
   );
+  block-size: var(--discussion-visible-height);
   max-block-size: none;
   border: 0;
   border-radius: 0;
@@ -1286,9 +1287,12 @@ html:is([data-keyboard-open],[data-native-keyboard-open]) .reader-app .thread-co
   overflow-y: auto;
   overscroll-behavior: contain;
 }
-html:is([data-keyboard-open],[data-native-keyboard-open]) #community-dialog.quote-discussion::backdrop {
-  background: var(--surface);
-  backdrop-filter: none;
+/* Keep the photo behind the rounded keyboard while the content fits above it. */
+html:is([data-keyboard-open],[data-native-keyboard-open]) #community-dialog.quote-discussion {
+  block-size: 100lvh;
+}
+html:is([data-keyboard-open],[data-native-keyboard-open]) #community-dialog.quote-discussion:not(:has(.composer-dismissing)) > #dialog-content {
+  block-size: var(--discussion-visible-height);
 }
 html:is([data-keyboard-open],[data-native-keyboard-open]) .reader-app :is(#weekly-composer,.thread-composer) {
   background: transparent;
