@@ -1,4 +1,4 @@
-import { renderCard, themes } from './card-tools.js';
+import { renderCard, themes } from './card-tools.js?v=share-ink-1';
 
 const form = document.querySelector('#image-form');
 const {text, author, theme, size} = form.elements;
