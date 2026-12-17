@@ -774,12 +774,14 @@ html:is([data-keyboard-open],[data-native-keyboard-open]) #morning .morning-work
   padding-block-end: var(--quote-section-gap);
 }
 .reader-app #write #weekly-list { padding-block-start: var(--list-fade-start); }
-.reader-app #community-dialog.quote-discussion .discussion-quote.weekly-item {
-  padding-block-start: 3rem;
+.discussion-quote-footer {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) auto;
+  align-items: center;
+  gap: .25rem;
 }
-.reader-app #community-dialog.quote-discussion .discussion-quote > .delete-menu {
-  inset-block-start: .125rem;
-  inset-inline: auto .25rem;
+.discussion-quote-footer .post-menu-options {
+  inset: auto 0 calc(100% + .2rem) auto;
 }
 .reader-app :is(#write,#saved,#my-quotes,#my-comments) .weekly-item .detail-quote,
 .reader-app #community-dialog.quote-discussion .discussion-quote .detail-quote {
@@ -790,6 +792,11 @@ html:is([data-keyboard-open],[data-native-keyboard-open]) #morning .morning-work
   word-break: normal;
   overflow-wrap: anywhere;
   line-break: strict;
+}
+.reader-app #write .weekly-item .detail-quote {
+  font-size: 1rem;
+  text-wrap: wrap;
+  word-break: keep-all;
 }
 .reader-app .weekly-item .detail-quote > .quote-card-link {
   text-wrap: inherit;

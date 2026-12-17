@@ -1365,8 +1365,6 @@ html:is([data-keyboard-open],[data-native-keyboard-open]) :is(#community-dialog,
   white-space: pre-line;
   overflow-wrap: anywhere;
 }
-.quote-discussion .discussion-quote { position: relative; padding-top: 2.65rem; }
-.quote-discussion .discussion-quote > .delete-menu { position: absolute; inset: .2rem .5rem auto auto; }
 .reader-app #main:is([data-screen="saved"],[data-screen="my-quotes"],[data-screen="my-comments"]) {
   padding-bottom: 0;
 }
