@@ -347,7 +347,7 @@ html:is([data-keyboard-open],[data-native-keyboard-open]) #main[data-screen="mor
   --glass-fill: color-mix(in srgb,var(--glass-ink) 12%,transparent);
   --glass-edge: color-mix(in srgb,var(--glass-ink) 30%,transparent);
   --glass-shade: color-mix(in srgb,var(--card-color,var(--paper)) 80%,transparent);
-  background: var(--card-photo,none) center top / cover, var(--card-color,var(--paper));
+  background: transparent;
   color: var(--glass-ink);
 }
 .reader-app #community-dialog.quote-discussion :is(.discussion-scroll,.discussion-header,.discussion-fixed,.thread-composer) {
@@ -465,7 +465,17 @@ html:is([data-keyboard-open],[data-native-keyboard-open]) #main[data-screen="mor
   border: 0;
   background: linear-gradient(var(--glass-shade),transparent);
 }
-html:is([data-keyboard-open],[data-native-keyboard-open]) #community-dialog.quote-discussion::backdrop {
+/* Paint the wallpaper behind the viewport-sized dialog and the keyboard. */
+html:has(#community-dialog.quote-discussion[open]) {
+  background: var(--discussion-wallpaper,none) center top / cover, var(--discussion-wallpaper-color,var(--paper));
+}
+.reader-app:has(#community-dialog.quote-discussion[open]) {
+  background: transparent;
+}
+.reader-app:has(#community-dialog.quote-discussion[open]) #main {
+  visibility: hidden;
+}
+#community-dialog.quote-discussion::backdrop {
   background: transparent;
   -webkit-backdrop-filter: none;
   backdrop-filter: none;

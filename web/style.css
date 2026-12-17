@@ -1287,14 +1287,6 @@ html:is([data-keyboard-open],[data-native-keyboard-open]) .reader-app .thread-co
   overflow-y: auto;
   overscroll-behavior: contain;
 }
-/* Keep the photo behind the rounded keyboard while the content fits above it. */
-html:is([data-keyboard-open],[data-native-keyboard-open]) #community-dialog.quote-discussion {
-  block-size: 100lvh;
-}
-html:is([data-keyboard-open],[data-native-keyboard-open]) #community-dialog.quote-discussion > #dialog-content {
-  height: var(--discussion-visible-height);
-  max-height: var(--discussion-visible-height);
-}
 html:is([data-keyboard-open],[data-native-keyboard-open]) .reader-app :is(#weekly-composer,.thread-composer) {
   background: transparent;
 }
