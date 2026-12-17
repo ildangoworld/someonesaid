@@ -2,6 +2,12 @@ const categories = await fetch('/submission-rules.json').then(response => respon
 const panel = document.querySelector('#admin-panel');
 const status = document.querySelector('#admin-status');
 const tabs = document.querySelector('.admin-tabs');
+document.addEventListener('click', event => {
+  const editor = document.activeElement;
+  if (editor?.matches('.admin-form textarea') &&
+      !event.target.closest('textarea,input,select,label,[contenteditable]')) editor.blur();
+}, {capture: true});
+
 const sections = { overview:'운영 현황', reports:'신고 내역', submissions:'등록 문장', comments:'댓글 관리', seeds:'기본 문장', members:'회원 관리' };
 let data;
 let section = 'overview';
