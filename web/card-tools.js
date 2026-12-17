@@ -60,11 +60,13 @@ function homeQuoteTypography() {
   const style = getComputedStyle(element);
   const author = getComputedStyle(document.querySelector('#quote-author'));
   const size = parseFloat(style.fontSize);
+  const shadow = style.textShadow.match(/^(rgba?\([^)]+\)) (-?[\d.]+)px (-?[\d.]+)px ([\d.]+)px$/);
   return {
     family: style.fontFamily,
     weight: style.fontWeight,
     lineSpacing: parseFloat(style.lineHeight) / size || 1.5,
     tracking: (parseFloat(style.letterSpacing) || 0) / size,
+    shadow: shadow && {color:shadow[1],x:Number(shadow[2])/size,y:Number(shadow[3])/size,blur:Number(shadow[4])/size},
     authorWeight: author.fontWeight,
     authorScale: parseFloat(author.fontSize) / size,
     authorTracking: (parseFloat(author.letterSpacing) || 0) / parseFloat(author.fontSize),
@@ -138,8 +140,17 @@ export async function renderCard(quote,theme,textScale = 1,typography) {
   }
   const lineHeight = fontSize * lineSpacing;
   const start = (textAreaHeight - blockHeight(lines.length) + fontSize) / 2;
-  context.globalAlpha = theme.image ? .9 : 1;
+  context.globalAlpha = theme.image ? .78 : 1;
+  if (theme.image && typography?.shadow) {
+    const {color,x,y,blur} = typography.shadow;
+    context.shadowColor = color;
+    context.shadowOffsetX = x * fontSize;
+    context.shadowOffsetY = y * fontSize;
+    context.shadowBlur = blur * fontSize;
+  }
   lines.forEach((line,i) => drawLine(line,start+i*lineHeight));
+  context.shadowColor = 'transparent';
+  context.shadowBlur = 0;
   if (quote.author) {
     context.font = (typography?.authorWeight ?? '500')+' '+(fontSize * authorScale)+'px '+family;
     if (supportsTracking) context.letterSpacing = (typography?.authorTracking ?? 0) * fontSize * authorScale + 'px';
