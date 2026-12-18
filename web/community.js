@@ -507,7 +507,7 @@ export function initCommunity({ navigate, shareQuote, isSaved, toggleSaved, toas
       form.append(editor, toolbar);
       bindSendButton(quote, submit);
       keepComposerExpanded(quote, form);
-      quote.addEventListener('focus', () => { quote.placeholder = '문장은 하루에 하나만 등록할 수 있어요.'; });
+      quote.addEventListener('focus', () => { quote.placeholder = '문장은 하루에 하나만 등록할 수 있어요.\n공감이 많은 문장은 다음 주 오늘의 문장으로 소개될 수 있어요.'; });
       quote.addEventListener('blur', () => { quote.placeholder = '문장을 공유해 주세요.'; });
       composer.append(form);
     }
@@ -785,7 +785,7 @@ export function initCommunity({ navigate, shareQuote, isSaved, toggleSaved, toas
 
     if (failure) screen.error.textContent = failure;
     if (notice) toast(notice);
-    const quoteActions = element('div', 'dialog-actions quote-reactions');
+    const quoteActions = element('div', 'dialog-actions quote-reactions discussion-quote-footer');
     const utilities = quoteUtilities(quote,screen);
     quoteActions.append(
       voteButtons(quote, 'quote', (...args) => vote(quote, 'quote', ...args)),
@@ -796,14 +796,13 @@ export function initCommunity({ navigate, shareQuote, isSaved, toggleSaved, toas
       refreshActivityIfOpen();
       toast('문장을 삭제했어요.');
     } : null,() => openReport(quote,screen),quote.blockable ? () => openBlock(quote,'quotes',() => dialog.close()) : null);
-    if (fromAdmin) quoteActions.append(button('신고 관리로 돌아가기', 'dialog-link', openAdmin, 'arrow-left'));
+    quoteActions.append(menu);
     const card = element('div', 'discussion-quote weekly-item');
     card.append(element('blockquote', 'detail-quote', quote.text));
     if (quote.author || quote.category) card.append(element('p', 'detail-byline', [quote.author, quote.category].filter(Boolean).join(' · ')));
     const scroll = element('div', 'discussion-scroll');
-    const footer = element('div', 'discussion-quote-footer');
-    footer.append(quoteActions,menu);
-    card.append(footer);
+    card.append(quoteActions);
+    if (fromAdmin) card.append(button('신고 관리로 돌아가기', 'dialog-link', openAdmin, 'arrow-left'));
     const fixed = element('div', 'discussion-fixed');
     fixed.append(card);
     screen.node.append(fixed, scroll);

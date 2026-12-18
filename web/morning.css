@@ -784,11 +784,8 @@ html:is([data-keyboard-open],[data-native-keyboard-open]) #morning .morning-work
   padding-block-end: var(--quote-section-gap);
 }
 .reader-app #write #weekly-list { padding-block-start: var(--list-fade-start); }
-.discussion-quote-footer {
-  display: grid;
-  grid-template-columns: minmax(0,1fr) auto;
-  align-items: center;
-  gap: .25rem;
+.discussion-quote-footer > .delete-menu {
+  margin-inline-start: 0;
 }
 .discussion-quote-footer .post-menu-options {
   inset: auto 0 calc(100% + .2rem) auto;
