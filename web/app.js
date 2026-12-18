@@ -1,4 +1,4 @@
-import { initNatureSound } from './nature-sound.js?v=7';
+import { initNatureSound } from './nature-sound.js?v=8';
 import { initCardTools } from './card-tools.js?v=nature-sound-1';
 import { icon } from './icons.js?v=nature-sound-1';
 import { initCommunity } from './community.js?v=comment-actions-1';
