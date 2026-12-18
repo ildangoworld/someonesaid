@@ -29,8 +29,7 @@ export function natureLoop(theme) {
   let gustIndex = 0;
   let low = 0;
   let mid = 0;
-  let ripple = 0;
-  for (let i = 0; i < audio.length; i++) {
+  for (let i = 0; theme !== 'morning' && i < audio.length; i++) {
     const noise = 2 * nextRandom() - 1;
     low += (noise - low) * .012;
     mid += (noise - mid) * .09;
@@ -39,10 +38,6 @@ export function natureLoop(theme) {
       const swell = (.5 + .5 * Math.sin(phase * 3 + .48 * Math.sin(phase))) ** 2.4;
       const foam = (.5 + .5 * Math.sin(phase * 3 - .6 + .48 * Math.sin(phase))) ** 5;
       audio[i] = low * (.22 + swell * 1.24) + (mid-low) * (.07 + swell * .5) + (noise-mid) * (.006 + foam * .14);
-    } else if (theme === 'morning') {
-      ripple += (noise - ripple) * .36;
-      // Keep the creek's surface ripples under the individual water bubbles.
-      audio[i] = (ripple-mid) * .17;
     } else {
       const time = i / sampleRate;
       let gust = gusts[gustIndex];
@@ -82,11 +77,26 @@ export function natureLoop(theme) {
         noteStart += duration + bird.space * (.45 + nextRandom());
       }
     }
-    for (let start = .14; start < seconds-.15; start += .035 + nextRandom() * .17) {
-      const pitch = 480 + nextRandom() * 1750;
-      const duration = .028 + nextRandom() * .062;
-      const volume = .008 + nextRandom() * .03;
-      addTone(start,duration,(t,p) => volume * Math.sin(tau * pitch * t * (1 + .16*p)));
+    // Round bubble resonances and short cascades, with no continuous noise layer.
+    function bubble(start,pitch,volume) {
+      const duration = .055 + nextRandom() * .07;
+      const sweep = .22 + nextRandom() * .26;
+      addTone(start,duration,(t,p) => {
+        const phase = tau * pitch * t * (1 + sweep*p/2);
+        return volume * (Math.sin(phase) + .16*Math.sin(phase * 1.61));
+      },(t,p) => Math.min(t/.009,1) * Math.exp(-4*p) * Math.min((1-p)*6,1));
+    }
+    for (let start = 0; start < seconds+overlap-.14; start += .035 + nextRandom() * .095) {
+      bubble(start,280 + nextRandom() * 460,.014 + nextRandom() * .03);
+    }
+    for (let start = .09; start < seconds+overlap-.4; start += .22 + nextRandom() * .51) {
+      const depth = 250 + nextRandom() * 330;
+      const count = 2 + Math.floor(nextRandom() * 3);
+      let drop = start;
+      for (let i = 0; i < count; i++) {
+        bubble(drop,depth * (.82 + nextRandom() * .66),.036 + nextRandom() * .047);
+        drop += .027 + nextRandom() * .045;
+      }
     }
   } else if (theme === 'dusk') {
     // Inharmonic partials give a small metal bell its clear, lingering ring.
