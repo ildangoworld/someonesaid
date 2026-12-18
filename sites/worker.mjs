@@ -598,7 +598,7 @@ function isAppWebView(agent) {
       /\bMobile\//.test(agent) && !/\b(?:Safari|CriOS|FxiOS|EdgiOS)\//.test(agent));
 }
 
-const experienceExpiry = Date.parse('2027-01-01T04:30:00Z');
+const experienceExpiry = Date.parse('2027-02-01T00:00:00+09:00');
 const experienceTokenHash = '78bd15935cf23528576bfff2535e7ede88181b03474aeff82d9f4c6528723f4c';
 const experienceAssets = new Set([
   '/experience.js','/app.js','/card-tools.js','/icons.js','/community.js','/morning.js',
