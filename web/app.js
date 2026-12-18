@@ -1,5 +1,6 @@
-import { initCardTools } from './card-tools.js?v=photo-trial-1';
-import { icon } from './icons.js?v=inline-tools-1';
+import { initNatureSound } from './nature-sound.js?v=1';
+import { initCardTools } from './card-tools.js?v=nature-sound-1';
+import { icon } from './icons.js?v=nature-sound-1';
 import { initCommunity } from './community.js?v=comment-actions-1';
 import { initMorning } from './morning.js?v=default-notifications-1';
 
@@ -283,6 +284,7 @@ function go(next) {
   navigate(next);
 }
 function navigate(next, focus = true) {
+  if (next !== 'today') natureSound.stop();
   page = next;
   const titles = {today:'오늘의 문장', morning:'좋은 아침', saved:'문장 보관함', widget:'위젯 추가 방법', profile:'내 정보', write:'누군가의 문장', 'my-quotes':'내가 올린 문장', 'my-comments':'내가 쓴 댓글'};
   for (const id of Object.keys(titles)) $('#' + id).hidden = id !== next;
@@ -458,7 +460,8 @@ document.addEventListener('visibilitychange', () => {
 clockTick();
 setInterval(clockTick, 15000);
 platform(/Android/.test(navigator.userAgent) ? 'android' : 'ios');
-const shareCard = initCardTools(() => currentQuote());
+const natureSound = initNatureSound($('#nature-sound'),showToast);
+const shareCard = initCardTools(() => currentQuote(),natureSound.setTheme);
 community.renderAccount();
 const morning = initMorning($('#morning'), showToast, shareCard.saveTimeline, shareCard.openPack);
 const initialURL = new URL(location.href);
