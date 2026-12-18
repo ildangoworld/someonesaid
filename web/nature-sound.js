@@ -17,6 +17,16 @@ export function natureLoop(theme) {
     random = (Math.imul(random,1664525) + 1013904223) >>> 0;
     return random / 4294967296;
   }
+  const gusts = [];
+  if (theme === 'dusk') {
+    for (let start = .65; start < seconds - 5;) {
+      const duration = 2.4 + nextRandom() * 2;
+      const strength = .23 + nextRandom() * .65;
+      gusts.push({start,duration,strength});
+      start += duration + 1.35 + nextRandom() * 3.7;
+    }
+  }
+  let gustIndex = 0;
   let low = 0;
   let mid = 0;
   let ripple = 0;
@@ -35,8 +45,12 @@ export function natureLoop(theme) {
       const flow = .83 + .12 * Math.sin(phase * 5) + .08 * Math.sin(phase * 13 + 1.2);
       audio[i] = flow * (low * .19 + (mid-low) * .23 + (ripple-mid) * .115);
     } else {
-      const gust = .55 + .33 * Math.sin(phase * 2 + .4) + .1 * Math.sin(phase * 5 + .6);
-      audio[i] = gust * (low * .53 + (mid-low) * .14 + (noise-mid) * .012);
+      const time = i / sampleRate;
+      let gust = gusts[gustIndex];
+      if (gust && time >= gust.start + gust.duration) gust = gusts[++gustIndex];
+      const progress = gust ? (time - gust.start) / gust.duration : -1;
+      const wind = progress >= 0 ? gust.strength * Math.sin(Math.PI * progress) ** 2 : 0;
+      audio[i] = low * (.19 + wind * .45) + (mid-low) * (.066 + wind * .22) + (noise-mid) * (.009 + wind * .022);
     }
   }
 
@@ -84,9 +98,14 @@ export function natureLoop(theme) {
         .17*Math.sin(tau*2638*t) * Math.exp(-5.2*t)
       ),(t,p) => Math.min(t/.012,1) * Math.min((1-p)*5,1));
     }
-    for (let start = 1.35; start < seconds-4.5; start += 3.6 + nextRandom() * 7.4) {
-      ring(start,.084 + nextRandom() * .065);
-      if (nextRandom() < .36) ring(start+.28+nextRandom()*.51,.046+nextRandom()*.025);
+    for (const {start,duration,strength} of gusts) {
+      if (strength < .37) continue;
+      // The clapper takes a moment to swing after the breeze picks up.
+      const strike = start + duration * .43 + .12 + nextRandom() * .18;
+      ring(strike,.014 + strength * .12);
+      if (strength > .68 && nextRandom() < .64) {
+        ring(strike+.25+nextRandom()*.38,.034+strength*.034);
+      }
     }
   }
 
