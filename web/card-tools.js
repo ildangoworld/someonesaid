@@ -308,7 +308,7 @@ function action(label,handler) {
   button.onclick = handler;
   return button;
 }
-export function initCardTools(currentQuote) {
+export function initCardTools(currentQuote,onThemeChange) {
   const card = document.querySelector('.immersive');
   const dialog = document.querySelector('#reader-options');
   const title = document.querySelector('#reader-options-title');
@@ -373,6 +373,7 @@ export function initCardTools(currentQuote) {
       try { localStorage.setItem(preferenceKey,next.id); } catch {}
     }
     theme = next;
+    onThemeChange(theme.id);
     card.style.setProperty('--card-color',theme.color);
     card.style.setProperty('--card-ink',theme.ink);
     card.style.setProperty('--card-photo',theme.image ? 'linear-gradient(#0009,#0009), url("'+theme.image+'")' : 'none');
