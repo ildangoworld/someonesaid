@@ -3,8 +3,8 @@ const seconds = 18;
 const overlap = 2;
 const tau = Math.PI * 2;
 const presets = {
-  morning: {seed:73, calls:[3.1,3.45,6.8,10.2,10.63,14.4,15.1]},
-  dusk: {seed:231, chimes:[4.3,4.9,11.2,12.4]},
+  morning: {seed:73, calls:[.85,1.19,1.57,4.5,4.87,8.2,8.67,11.8,12.12,15.4]},
+  dusk: {seed:231, chimes:[1.3,2.15,8.8,10.3]},
   sea: {seed:419},
 };
 
@@ -23,11 +23,14 @@ export function natureLoop(theme) {
     mid += (noise - mid) * .09;
     const phase = tau * i / length;
     if (theme === 'sea') {
-      const swell = (.5 + .5 * Math.sin(phase * 3 + .48 * Math.sin(phase))) ** 1.6;
-      audio[i] = low * (.44 + swell * .74) + (mid-low) * (.10 + swell * .39) + (noise-mid) * (.015 + swell * .065);
+      const swell = (.5 + .5 * Math.sin(phase * 3 + .48 * Math.sin(phase))) ** 2.4;
+      const foam = (.5 + .5 * Math.sin(phase * 3 - .6 + .48 * Math.sin(phase))) ** 5;
+      audio[i] = low * (.22 + swell * 1.24) + (mid-low) * (.07 + swell * .5) + (noise-mid) * (.006 + foam * .14);
+    } else if (theme === 'morning') {
+      audio[i] = low * .12 + (mid-low) * .042 + (noise-mid) * .009;
     } else {
-      const gust = .65 + .22 * Math.sin(phase * 2) + .12 * Math.sin(phase * 5 + .6);
-      audio[i] = gust * (low * .61 + (mid-low) * .2 + (noise-mid) * .035);
+      const gust = .55 + .33 * Math.sin(phase * 2 + .4) + .1 * Math.sin(phase * 5 + .6);
+      audio[i] = gust * (low * .53 + (mid-low) * .14 + (noise-mid) * .012);
     }
   }
 
@@ -40,15 +43,15 @@ export function natureLoop(theme) {
     }
   }
   calls.forEach((start,index) => {
-    const base = 1650 + (index % 4) * 210;
+    const base = [2050,2380,1880,2720][index % 4];
     addTone(start,.2 + (index % 3) * .055,(t,p) => {
       const phase = tau * (base * t + 950 * t * t + 16 * Math.sin(tau * p) / tau);
-      return .064 * (Math.sin(phase) + .13 * Math.sin(2 * phase));
+      return .17 * (Math.sin(phase) + .18 * Math.sin(2 * phase));
     });
   });
   chimes.forEach((start,index) => {
-    const pitch = [523,659,587,784][index];
-    addTone(start,2.4,(t) => .047 * Math.exp(-1.8*t) *
+    const pitch = [392,523,440,587][index];
+    addTone(start,2.4,(t) => .18 * Math.exp(-1.4*t) *
       (Math.sin(tau*pitch*t) + .32*Math.sin(tau*pitch*2.76*t)));
   });
 
@@ -65,6 +68,7 @@ export function initNatureSound(button,notify) {
   const buffers = new Map();
   let context;
   let voice;
+  let backgroundID;
   let theme = 'sea';
   let playing = false;
   button.hidden = !Context;
@@ -83,14 +87,13 @@ export function initNatureSound(button,notify) {
     source.stop(time+duration+.02);
   }
   function start() {
-    if (voice?.theme === theme || !playing || context.state !== 'running') return;
+    if (voice || !playing || context.state !== 'running') return;
     if (!buffers.has(theme)) {
       const samples = natureLoop(theme);
       const buffer = context.createBuffer(1,samples.length,sampleRate);
       buffer.getChannelData(0).set(samples);
       buffers.set(theme,buffer);
     }
-    fadeOut(.9);
     const source = context.createBufferSource();
     const gain = context.createGain();
     source.buffer = buffers.get(theme);
@@ -101,7 +104,7 @@ export function initNatureSound(button,notify) {
     gain.gain.setValueAtTime(0,time);
     gain.gain.linearRampToValueAtTime(.65,time+.9);
     source.start(time);
-    voice = {source,gain,theme};
+    voice = {source,gain};
   }
   function stop() {
     setPlaying(false);
@@ -129,8 +132,10 @@ export function initNatureSound(button,notify) {
   window.addEventListener('pagehide',stop);
   return {
     setTheme(id) {
+      if (id === backgroundID) return;
+      backgroundID = id;
+      stop();
       theme = Object.hasOwn(presets,id) ? id : 'dusk';
-      if (playing && context) start();
     },
     stop,
   };
