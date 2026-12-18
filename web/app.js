@@ -1,4 +1,4 @@
-import { initNatureSound } from './nature-sound.js?v=1';
+import { initNatureSound } from './nature-sound.js?v=2';
 import { initCardTools } from './card-tools.js?v=nature-sound-1';
 import { icon } from './icons.js?v=nature-sound-1';
 import { initCommunity } from './community.js?v=comment-actions-1';
@@ -310,7 +310,7 @@ function navigate(next, focus = true) {
 }
 const steps = {
   ios: ['잠금 화면을 길게 누르고 ‘사용자화’를 선택하세요.', '잠금 화면의 시계 아래 ‘위젯 추가’를 누르세요.', '‘누군가의 문장’ 직사각형 위젯을 추가하고 ‘완료’를 누르세요.', '홈 화면에서는 위젯 검색에서 ‘좋은 아침’을 선택하면 목표와 할 일을 볼 수 있어요. 큰 크기에는 아침 브리핑도 표시돼요.', '잠금 화면에서는 나의 목표, 오늘 할 일, 오늘 기상 시간 위젯도 선택할 수 있어요.'],
-  android: ['홈 화면 빈 곳을 길게 누르고 ‘위젯’을 선택하세요.', '‘누군가의 문장’ 위젯을 길게 눌러 원하는 곳에 놓으세요.', '‘좋은 아침’ 위젯을 추가한 뒤 크기를 키우면 아침 브리핑도 표시돼요.'],
+  android: ['홈 화면 빈 곳을 길게 누르고 ‘위젯’을 선택하세요.', '‘누군가의 문장’의 위젯을 원하는 곳에 놓으세요. 꾸미기 아이콘이 있는 위젯은 글자 크기와 배경을 바꿀 수 있어요.', '‘좋은 아침’ 위젯을 추가한 뒤 크기를 키우면 아침 브리핑도 표시돼요.'],
 };
 function platform(name) {
   const android = name === 'android';
