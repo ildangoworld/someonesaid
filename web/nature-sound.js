@@ -41,9 +41,8 @@ export function natureLoop(theme) {
       audio[i] = low * (.22 + swell * 1.24) + (mid-low) * (.07 + swell * .5) + (noise-mid) * (.006 + foam * .14);
     } else if (theme === 'morning') {
       ripple += (noise - ripple) * .36;
-      // A steady creek bed with separate low current and bright surface ripples.
-      const flow = .83 + .12 * Math.sin(phase * 5) + .08 * Math.sin(phase * 13 + 1.2);
-      audio[i] = flow * (low * .19 + (mid-low) * .23 + (ripple-mid) * .115);
+      // Keep the creek's surface ripples under the individual water bubbles.
+      audio[i] = (ripple-mid) * .17;
     } else {
       const time = i / sampleRate;
       let gust = gusts[gustIndex];
