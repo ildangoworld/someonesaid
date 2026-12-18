@@ -598,6 +598,37 @@ function isAppWebView(agent) {
       /\bMobile\//.test(agent) && !/\b(?:Safari|CriOS|FxiOS|EdgiOS)\//.test(agent));
 }
 
+const experienceExpiry = Date.parse('2027-01-01T04:30:00Z');
+const experienceTokenHash = '78bd15935cf23528576bfff2535e7ede88181b03474aeff82d9f4c6528723f4c';
+const experienceAssets = new Set([
+  '/experience.js','/app.js','/card-tools.js','/icons.js','/community.js','/morning.js',
+  '/morning-weather.js','/morning-backup.js','/tab-motion.js','/nature-sound.js','/morning.css',
+]);
+
+async function serveExperience(path,method) {
+  const match = path.match(/^\/experience\/([A-Za-z0-9_-]{32})(\/[^/]+|\/)?$/);
+  if (!match || Date.now() >= experienceExpiry || await hash(match[1]) !== experienceTokenHash) {
+    return new Response('Not found',{status:404,headers:{'Cache-Control':'no-store'}});
+  }
+  const prefix = '/experience/' + match[1] + '/';
+  const route = match[2];
+  const headers = {'Cache-Control':'no-store','Referrer-Policy':'no-referrer',
+    'X-Robots-Tag':'noindex, nofollow','X-Content-Type-Options':'nosniff'};
+  if (!route) return new Response(null,{status:307,headers:{...headers,Location:prefix}});
+  if (route === '/') {
+    const html = assets['/index.html'][1]
+      .replace(/<script type="module" src="\/app\.js[^"]*"><\/script>/,
+        '<script type="module" src="'+prefix+'experience.js"></script>')
+      .replace('href="/morning.css','href="'+prefix+'morning.css');
+    return new Response(method === 'HEAD' ? null : html,{headers:{...headers,
+      'Content-Type':'text/html; charset=utf-8',
+      'Content-Security-Policy':"default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self'; connect-src 'none'; form-action 'none'; frame-ancestors 'none'"}});
+  }
+  const asset = experienceAssets.has(route) && assets[route];
+  if (!asset) return new Response('Not found',{status:404,headers});
+  return new Response(method === 'HEAD' ? null : asset[1],{headers:{...headers,'Content-Type':asset[0]}});
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -605,6 +636,7 @@ export default {
     const agent = request.headers.get('User-Agent') || '';
     const app = isAppWebView(agent);
     const read = request.method === 'GET' || request.method === 'HEAD';
+    if (read && path.startsWith('/experience/')) return serveExperience(path,request.method);
     if (path.startsWith('/api/') || path === '/seeds.json') {
       // The released iOS widget and wake notifications also fetch daily quotes using URLSession.
       const nativeDaily = path === '/api/daily' && read && !/Mozilla\//.test(agent)
