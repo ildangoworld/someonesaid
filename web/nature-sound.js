@@ -77,19 +77,14 @@ export function natureLoop(theme) {
         noteStart += duration + bird.space * (.45 + nextRandom());
       }
     }
-    // Leave quiet gaps between clusters instead of filling them with small ripples.
-    for (let start = .2; start < seconds+overlap-.55;) {
-      const pitch = 290 + nextRandom() * 300;
-      const count = 2 + Math.floor(nextRandom() * 3);
-      for (let i = 0; i < count; i++) {
-        const duration = .045 + nextRandom() * .035;
-        const frequency = pitch * (.82 + nextRandom() * .52);
-        const volume = .039 + nextRandom() * .037;
-        addTone(start,duration,(t,p) => volume * Math.sin(tau * frequency * t * (1 + .18*p)),
-          (t,p) => Math.min(t/.008,1) * Math.exp(-3.5*p) * Math.min((1-p)*5,1));
-        start += duration + .015 + nextRandom() * .032;
-      }
-      start += .09 + nextRandom() * .26;
+    // Keep the creek flowing with individual, lightly overlapping bubble tones.
+    for (let start = .025; start < seconds+overlap-.15; start += .085 + nextRandom() * .085) {
+      const duration = .105 + nextRandom() * .038;
+      const contour = Math.sin(tau * start / 3.7);
+      const frequency = 340 + contour * 58 + nextRandom() * 160;
+      const volume = .026 + nextRandom() * .024;
+      addTone(start,duration,(t,p) => volume * Math.sin(tau * frequency * t * (1 + .15*p)),
+        (t,p) => Math.min(t/.014,1) * Math.exp(-2.8*p) * Math.min((1-p)*5,1));
     }
   } else if (theme === 'dusk') {
     // Inharmonic partials give a small metal bell its clear, lingering ring.
