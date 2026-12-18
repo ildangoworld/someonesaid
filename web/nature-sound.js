@@ -101,10 +101,15 @@ export function natureLoop(theme) {
     for (const {start,duration,strength} of gusts) {
       if (strength < .37) continue;
       // The clapper takes a moment to swing after the breeze picks up.
-      const strike = start + duration * .43 + .12 + nextRandom() * .18;
-      ring(strike,.014 + strength * .12);
-      if (strength > .68 && nextRandom() < .64) {
-        ring(strike+.25+nextRandom()*.38,.034+strength*.034);
+      const strike = start + duration * (.39 + nextRandom() * .08) + .12;
+      const volume = .014 + strength * .12;
+      ring(strike,volume);
+      if (strength > .6) {
+        const rebound = strike + .23 + nextRandom() * .37;
+        ring(rebound,volume * (.43 + nextRandom() * .25));
+        if (strength > .7) {
+          ring(rebound + .16 + nextRandom() * .48,volume * (.23 + nextRandom() * .19));
+        }
       }
     }
   }
