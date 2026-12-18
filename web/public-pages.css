@@ -1,21 +1,59 @@
 :root { color-scheme: light; font-family: system-ui, sans-serif; }
 .download-page, .image-page { margin: 0; }
 .download-page {
-  min-height: 100vh;
-  min-height: 100svh;
-  box-sizing: border-box;
-  display: grid;
-  grid-template-rows: 1fr auto;
-  justify-items: center;
-  text-align: center;
-  padding: 2rem 1.25rem;
-  color: #f6fafc;
-  background: linear-gradient(#0c223540, #0c2235bc 65%, #0c2235), #172b47 url('/assets/sea.webp') center/cover no-repeat;
+  color: #142e31;
+  background: #f6f8f4;
+  word-break: keep-all;
+  overflow-wrap: break-word;
 }
-.download-page main { align-self: center; padding: 2rem 0; }
-.download-page .app-mark { border-radius: 1rem; }
-.download-page h1 { margin: 1rem 0 .5rem; }
-.download-page p { line-height: 1.65; }
+.landing-width { width: min(calc(100% - 2.5rem), 66rem); margin-inline: auto; }
+.landing-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .35rem 1rem; min-height: 4.4rem; }
+.landing-brand { display: inline-flex; align-items: center; gap: .65rem; min-height: 44px; font-weight: 700; }
+.landing-brand img { border-radius: .55rem; }
+.download-page a { color: inherit; }
+.landing-header a { text-decoration: none; }
+.download-page nav { display: flex; flex-wrap: wrap; gap: .4rem 1.1rem; font-size: .9rem; }
+.download-page nav a { display: grid; align-items: center; min-height: 44px; text-underline-offset: .2em; }
+.landing-hero {
+  padding-block: clamp(2.5rem, 7vw, 6rem);
+  color: #f8fbfc;
+  background: linear-gradient(100deg,#122536f4,#12253691), #172b47 url('/assets/sea.webp') center 59%/cover;
+}
+.landing-split,.landing-feature { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,.8fr); gap: clamp(1.75rem,7vw,6rem); align-items: center; }
+.download-page h1,.download-page h2,.download-page h3 { line-height: 1.22; letter-spacing: -.045em; }
+.download-page h1 { margin: 0; font-size: clamp(2.85rem,7.4vw,5.3rem); }
+.download-page h2 { margin: 0; font-size: clamp(2rem,4vw,3rem); }
+.download-page h3 { margin: 0; font-size: clamp(1.35rem,3vw,2rem); }
+.download-page p,.download-page li { line-height: 1.7; }
+.landing-hero p { max-width: 30rem; color: #eef5f9; font-size: clamp(1rem,2vw,1.18rem); margin: 1.15rem 0; }
+.landing-hero .availability { font-size: .9rem; margin: .65rem 0 0; }
+.landing-phone {
+  display: block;
+  width: min(100%, 18.5rem);
+  height: auto;
+  justify-self: center;
+  border-radius: 1.55rem;
+  border: 1px solid #ffffff45;
+  box-shadow: 0 1rem 2.6rem #10242f39;
+}
+.landing-features,.landing-pricing { padding-block: clamp(3rem,8vw,6.5rem); }
+.landing-feature { margin-top: 2rem; }
+.landing-feature p { max-width: 28rem; color: #385252; }
+.landing-widget { display: block; justify-self: center; width: min(100%, 20rem); height: auto; border-radius: 1.15rem; }
+.landing-morning { margin-top: clamp(2.75rem,7vw,5.5rem); }
+.landing-pricing { background: #e7eeea; }
+.landing-plans { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 1rem; margin-block: 1.5rem; }
+.landing-plans article { padding: clamp(1rem,3vw,1.7rem); border: 1px solid #c5d4ce; border-radius: 1rem; background: #f9fbf8; }
+.landing-plans h3 { display: flex; justify-content: space-between; flex-wrap: wrap; align-items: baseline; gap: .4rem; font-size: 1.35rem; }
+.landing-plans h3 span { color: #225848; font-weight: 750; }
+.landing-plans ul { padding-inline-start: 1.15rem; margin-block: 1rem; }
+.landing-plan-note { margin: .5rem 0 0; font-size: .9rem; color: #385252; }
+.download-page footer { padding-block: 1rem; }
+@media (max-width: 660px) {
+  .landing-split,.landing-feature,.landing-plans { grid-template-columns: minmax(0,1fr); }
+  .landing-phone { width: min(100%,16rem); }
+  .landing-header { padding-block: .4rem; }
+}
 .download-page .store-link, .image-page button, #image-download {
   display: inline-flex;
   min-height: 44px;
@@ -30,9 +68,7 @@
   font-weight: 650;
   text-decoration: none;
 }
-.download-page .availability { font-size: .875rem; }
-.download-page nav { display: flex; flex-wrap: wrap; justify-content: center; gap: .75rem; font-size: .875rem; }
-.download-page nav a { color: inherit; text-underline-offset: .2em; }
+.download-page .landing-pricing .store-link { background: #215748; color: white; }
 .image-page { color: #18232c; background: #f4f6f8; }
 .image-page main { width: min(100% - 2rem, 29rem); margin: 2rem auto; }
 .image-page form, .image-page label { display: grid; gap: .4rem; }

@@ -3,20 +3,80 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="매일 만나는 문장으로 하루를 시작하고, 오늘 할 일을 기록하세요.">
+  <meta name="description" content="오늘의 문장과 위젯으로 하루를 열고, 기상 시간과 날씨, 목표와 할 일을 한곳에서 확인하세요.">
   <title>누군가의 문장 - 명언, 투두 위젯</title>
   <link rel="icon" href="/assets/mark.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/public-pages.css">
+  <link rel="stylesheet" href="/public-pages.css?v=morning-landing-1">
 </head>
 <body class="download-page">
+  <header class="landing-header landing-width">
+    <a class="landing-brand" href="/" aria-label="누군가의 문장 홈">
+      <img src="/assets/launch-mark.png" alt="" width="34" height="34">누군가의 문장
+    </a>
+    <nav aria-label="페이지 메뉴"><a href="#features">주요 기능</a><a href="#pricing">무료·유료 기능</a></nav>
+  </header>
   <main>
-    <img class="app-mark" src="/assets/launch-mark.png" alt="" width="72" height="72">
-    <h1>누군가의 문장</h1>
-    <p>매일 만나는 문장으로 하루를 시작하고,<br>오늘 할 일을 기록해 보세요.</p>
-    <a class="store-link" href="https://apps.apple.com/kr/app/id6840517204">App Store에서 다운로드</a>
-    <p class="availability">Android 출시 예정</p>
+    <section class="landing-hero" aria-labelledby="landing-title">
+      <div class="landing-width landing-split">
+        <div>
+          <h1 id="landing-title">문장 하나로<br>하루를 열어요.</h1>
+          <p>눈을 뜨면 오늘의 문장을 읽고, 날씨와 목표를 확인해요. 기상 시간부터 꼭 해내고 싶은 일까지, 좋은 아침에서 한 흐름으로 시작하세요.</p>
+          <a class="store-link" href="https://apps.apple.com/kr/app/id6840517204">App Store에서 다운로드</a>
+          <p class="availability">Android는 2주 이내 출시 예정이에요.</p>
+        </div>
+        <img class="landing-phone" src="/assets/landing/daily.webp" width="780" height="1580" alt="푸른 바다 배경에 오늘의 문장과 공유 기능이 표시된 앱 화면" fetchpriority="high">
+      </div>
+    </section>
+    <section id="features" class="landing-width landing-features" aria-labelledby="features-title">
+      <h2 id="features-title">아침을 여는 흐름</h2>
+      <div class="landing-feature">
+        <div>
+          <h3>눈에 닿는 곳에 오늘의 문장</h3>
+          <p>홈 화면과 잠금 화면 위젯에서 오늘의 문장을 확인하세요. 마음에 드는 문장은 보관하거나 이미지로 공유할 수 있어요. 나만의 문장을 사진으로 만드는 것도 가능해요.</p>
+        </div>
+        <img class="landing-widget" src="/assets/landing/widget.webp" width="656" height="416" alt="오늘의 문장이 표시된 iPhone 잠금 화면 위젯 미리보기" loading="lazy">
+      </div>
+      <div class="landing-feature landing-morning">
+        <div>
+          <h3>좋은 아침에서 오늘을 준비해요</h3>
+          <p>설정한 기상 기준 시각 이후 처음 앱을 열면 기상 시간이 기록돼요. 최근 7일의 기록과 지역 날씨를 보고, 목표를 읽고, 오늘 할 일을 하나씩 체크하세요.</p>
+          <p>지난 기록은 타임라인에서 다시 볼 수 있어요.</p>
+        </div>
+        <img class="landing-phone" src="/assets/landing/morning.webp" width="780" height="1580" alt="기상 기록 그래프, 서울 날씨, 목표와 할 일 목록이 보이는 좋은 아침 화면" loading="lazy">
+      </div>
+    </section>
+    <section id="pricing" class="landing-pricing" aria-labelledby="pricing-title">
+      <div class="landing-width">
+        <h2 id="pricing-title">무료·유료 기능</h2>
+        <div class="landing-plans">
+          <article>
+            <h3>기본 기능 <span>무료</span></h3>
+            <ul>
+              <li>오늘의 문장, 위젯, 문장 보관과 공유</li>
+              <li>좋은 아침의 기상 기록, 날씨, 목표, 타임라인</li>
+              <li>오늘 할 일 10개까지 등록</li>
+              <li>직접 문장 이미지 만들기 10회</li>
+              <li>이번 주 타임라인 사진 저장</li>
+              <li>종이·연녹색·밤 배경</li>
+            </ul>
+            <p class="landing-plan-note">첫 7일은 푸른 바다와 ‘내 사진 1’ 배경도 체험할 수 있어요.</p>
+          </article>
+          <article>
+            <h3>자연 배경 팩 <span>4,900원</span></h3>
+            <p class="landing-plan-note">앱에서 한 번 구매</p>
+            <ul>
+              <li>아침 산·저녁 숲·푸른 바다와 내 사진 배경</li>
+              <li>직접 문장 이미지 만들기 무제한</li>
+              <li>오늘 할 일 10개 초과 등록</li>
+              <li>지난주와 그 이전 타임라인 사진 저장</li>
+            </ul>
+          </article>
+        </div>
+        <a class="store-link" href="https://apps.apple.com/kr/app/id6840517204">App Store에서 다운로드</a>
+      </div>
+    </section>
   </main>
-  <footer><nav aria-label="서비스 안내">
+  <footer class="landing-width"><nav aria-label="서비스 안내">
     <a href="/privacy">개인정보처리방침</a>
     <a href="/terms">이용약관</a>
     <a href="/support">고객 지원</a>
