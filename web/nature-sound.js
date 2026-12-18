@@ -1,24 +1,27 @@
 const sampleRate = 22050;
-const seconds = 18;
 const overlap = 2;
 const tau = Math.PI * 2;
 const presets = {
-  morning: {seed:73, calls:[.85,1.19,1.57,4.5,4.87,8.2,8.67,11.8,12.12,15.4]},
-  dusk: {seed:231, chimes:[1.3,2.15,8.8,10.3]},
-  sea: {seed:419},
+  morning: {seed:73, seconds:38},
+  dusk: {seed:231, seconds:42},
+  sea: {seed:419, seconds:18},
 };
 
 export function natureLoop(theme) {
-  const {seed,calls = [],chimes = []} = presets[theme];
+  const {seed,seconds} = presets[theme];
   const length = sampleRate * seconds;
   const crossfade = sampleRate * overlap;
   const audio = new Float32Array(length + crossfade);
   let random = seed;
+  function nextRandom() {
+    random = (Math.imul(random,1664525) + 1013904223) >>> 0;
+    return random / 4294967296;
+  }
   let low = 0;
   let mid = 0;
+  let ripple = 0;
   for (let i = 0; i < audio.length; i++) {
-    random = (Math.imul(random,1664525) + 1013904223) >>> 0;
-    const noise = random / 2147483648 - 1;
+    const noise = 2 * nextRandom() - 1;
     low += (noise - low) * .012;
     mid += (noise - mid) * .09;
     const phase = tau * i / length;
@@ -27,33 +30,65 @@ export function natureLoop(theme) {
       const foam = (.5 + .5 * Math.sin(phase * 3 - .6 + .48 * Math.sin(phase))) ** 5;
       audio[i] = low * (.22 + swell * 1.24) + (mid-low) * (.07 + swell * .5) + (noise-mid) * (.006 + foam * .14);
     } else if (theme === 'morning') {
-      audio[i] = low * .12 + (mid-low) * .042 + (noise-mid) * .009;
+      ripple += (noise - ripple) * .36;
+      // A steady creek bed with separate low current and bright surface ripples.
+      const flow = .83 + .12 * Math.sin(phase * 5) + .08 * Math.sin(phase * 13 + 1.2);
+      audio[i] = flow * (low * .19 + (mid-low) * .23 + (ripple-mid) * .115);
     } else {
       const gust = .55 + .33 * Math.sin(phase * 2 + .4) + .1 * Math.sin(phase * 5 + .6);
       audio[i] = gust * (low * .53 + (mid-low) * .14 + (noise-mid) * .012);
     }
   }
 
-  function addTone(start,duration,sample) {
+  function addTone(start,duration,sample,envelope = (_,p) => Math.sin(Math.PI*p) ** 2) {
     const first = Math.round(start * sampleRate);
     const frames = Math.round(duration * sampleRate);
     for (let i = 0; i < frames; i++) {
       const progress = i / frames;
-      audio[first+i] += sample(i / sampleRate,progress) * Math.sin(Math.PI * progress) ** 2;
+      audio[first+i] += sample(i / sampleRate,progress) * envelope(i / sampleRate,progress);
     }
   }
-  calls.forEach((start,index) => {
-    const base = [2050,2380,1880,2720][index % 4];
-    addTone(start,.2 + (index % 3) * .055,(t,p) => {
-      const phase = tau * (base * t + 950 * t * t + 16 * Math.sin(tau * p) / tau);
-      return .17 * (Math.sin(phase) + .18 * Math.sin(2 * phase));
-    });
-  });
-  chimes.forEach((start,index) => {
-    const pitch = [392,523,440,587][index];
-    addTone(start,2.4,(t) => .18 * Math.exp(-1.4*t) *
-      (Math.sin(tau*pitch*t) + .32*Math.sin(tau*pitch*2.76*t)));
-  });
+  if (theme === 'morning') {
+    // Group a few notes into each bird call, with quiet space between calls.
+    const birds = [
+      {pitch:1750,sweep:-880,seconds:.35,notes:1,space:.2,harmonic:.12},
+      {pitch:2700,sweep:1250,seconds:.12,notes:3,space:.16,harmonic:.08},
+      {pitch:2050,sweep:310,seconds:.18,notes:2,space:.29,harmonic:.34},
+    ];
+    for (let start = .85; start < seconds-1.5; start += 1.65 + nextRandom() * 4.8) {
+      const bird = birds[Math.floor(nextRandom()*birds.length)];
+      let noteStart = start;
+      for (let note = 0; note < bird.notes; note++) {
+        const pitch = bird.pitch * (.91 + nextRandom() * .18) + note * 82;
+        const duration = bird.seconds * (.78 + nextRandom() * .44);
+        const volume = .09 + nextRandom() * .066;
+        addTone(noteStart,duration,(t,p) => {
+          const phase = tau * (pitch*t + bird.sweep*t*p/2 + .62*Math.sin(tau*p));
+          return volume * (Math.sin(phase) + bird.harmonic * Math.sin(2*phase));
+        });
+        noteStart += duration + bird.space * (.45 + nextRandom());
+      }
+    }
+    for (let start = .14; start < seconds-.15; start += .035 + nextRandom() * .17) {
+      const pitch = 480 + nextRandom() * 1750;
+      const duration = .028 + nextRandom() * .062;
+      const volume = .008 + nextRandom() * .03;
+      addTone(start,duration,(t,p) => volume * Math.sin(tau * pitch * t * (1 + .16*p)));
+    }
+  } else if (theme === 'dusk') {
+    // Inharmonic partials give a small metal bell its clear, lingering ring.
+    function ring(start,strength) {
+      addTone(start,3.6,(t) => strength * (
+        Math.sin(tau*746*t) * Math.exp(-1.45*t) +
+        .38*Math.sin(tau*1711*t) * Math.exp(-2.8*t) +
+        .17*Math.sin(tau*2638*t) * Math.exp(-5.2*t)
+      ),(t,p) => Math.min(t/.012,1) * Math.min((1-p)*5,1));
+    }
+    for (let start = 1.35; start < seconds-4.5; start += 3.6 + nextRandom() * 7.4) {
+      ring(start,.084 + nextRandom() * .065);
+      if (nextRandom() < .36) ring(start+.28+nextRandom()*.51,.046+nextRandom()*.025);
+    }
+  }
 
   // Overlap the tail with the head. The wrap continues the original noise stream.
   for (let i = 0; i < crossfade; i++) {
