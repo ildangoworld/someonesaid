@@ -77,26 +77,19 @@ export function natureLoop(theme) {
         noteStart += duration + bird.space * (.45 + nextRandom());
       }
     }
-    // Round bubble resonances and short cascades, with no continuous noise layer.
-    function bubble(start,pitch,volume) {
-      const duration = .055 + nextRandom() * .07;
-      const sweep = .22 + nextRandom() * .26;
-      addTone(start,duration,(t,p) => {
-        const phase = tau * pitch * t * (1 + sweep*p/2);
-        return volume * (Math.sin(phase) + .16*Math.sin(phase * 1.61));
-      },(t,p) => Math.min(t/.009,1) * Math.exp(-4*p) * Math.min((1-p)*6,1));
-    }
-    for (let start = 0; start < seconds+overlap-.14; start += .035 + nextRandom() * .095) {
-      bubble(start,280 + nextRandom() * 460,.014 + nextRandom() * .03);
-    }
-    for (let start = .09; start < seconds+overlap-.4; start += .22 + nextRandom() * .51) {
-      const depth = 250 + nextRandom() * 330;
+    // Leave quiet gaps between clusters instead of filling them with small ripples.
+    for (let start = .2; start < seconds+overlap-.55;) {
+      const pitch = 290 + nextRandom() * 300;
       const count = 2 + Math.floor(nextRandom() * 3);
-      let drop = start;
       for (let i = 0; i < count; i++) {
-        bubble(drop,depth * (.82 + nextRandom() * .66),.036 + nextRandom() * .047);
-        drop += .027 + nextRandom() * .045;
+        const duration = .045 + nextRandom() * .035;
+        const frequency = pitch * (.82 + nextRandom() * .52);
+        const volume = .039 + nextRandom() * .037;
+        addTone(start,duration,(t,p) => volume * Math.sin(tau * frequency * t * (1 + .18*p)),
+          (t,p) => Math.min(t/.008,1) * Math.exp(-3.5*p) * Math.min((1-p)*5,1));
+        start += duration + .015 + nextRandom() * .032;
       }
+      start += .09 + nextRandom() * .26;
     }
   } else if (theme === 'dusk') {
     // Inharmonic partials give a small metal bell its clear, lingering ring.
