@@ -532,7 +532,8 @@ async function handle(request, env, url) {
     }
     if (path === '/api/quotes') {
       await db.requireConsent(user);
-      const text = clean(body.text,48,'문장을 1~48자로 입력해 주세요.');
+      const maximum = submissionRules.quoteMaxLength;
+      const text = clean(body.text,maximum,`문장을 1~${maximum}자로 입력해 주세요.`);
       if (text.split('\n').length > 3) fail(400,'문장은 세 줄까지 입력할 수 있어요.');
       validateQuoteText(text);
       const id = random();

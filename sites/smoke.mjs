@@ -177,8 +177,12 @@ assert.equal((await submit('/api/me/password',{currentPassword:'wrong',password:
 assert.equal((await submit('/api/me/password',{currentPassword:'secret6',password:'better6'},account.session)).status,200);
 assert.equal((await submit('/api/login',{loginId:'travel2',password:'better6'})).data.user.loginId,'Travel2');
 assert.equal(account.data.user.communityConsent,true);
-const authored = await submit('/api/quotes',{text:'작은 길을 걸어요',category:'명언'},account.session);
+const longQuote = '가'.repeat(59)+'\n'+'é'.repeat(60);
+assert.equal((await submit('/api/quotes',{text:longQuote+'가',category:'명언'},account.session)).status,400);
+const authored = await submit('/api/quotes',{text:longQuote.normalize('NFD'),category:'명언'},account.session);
+assert.equal(authored.status,200);
 const authoredPath = '/api/quotes/'+authored.data.id;
+assert.equal((await call(authoredPath,{session:account.session})).data.text,longQuote);
 const ownedComment = await submit(authoredPath+'/comments',{text:'오늘도 꾸준히'},account.session);
 const ownedCommentPath = '/api/comments/'+ownedComment.data.id;
 assert.equal((await call(authoredPath,{session:account.session})).data.comments[0].owned,1);

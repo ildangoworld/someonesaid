@@ -147,20 +147,21 @@ class CommunityTest(unittest.TestCase):
     def test_daily_freeze_and_submission_cap(self):
         cookie = self.signup('독자')
         initial = self.request('GET', '/api/daily')[1]
-        self.assertEqual(self.request('POST', '/api/quotes', {'text': 'a' * 49, 'category': '용기'}, cookie)[0], 400)
+        self.assertEqual(self.request('POST', '/api/quotes', {'text': '가' * 121, 'category': '용기'}, cookie)[0], 400)
         self.assertEqual(self.request('POST', '/api/quotes', {'text': '\n', 'category': '용기'}, cookie)[0], 400)
-        payload = {'text': 'e\u0301' * 23 + '\n' + 'e\u0301' * 24, 'category': '용기'}
+        payload = {'text': 'e\u0301' * 59 + '\n' + '가' * 60, 'category': '용기'}
         with ThreadPoolExecutor(2) as pool:
             responses = list(pool.map(lambda _: self.request('POST', '/api/quotes', payload, cookie), range(2)))
         self.assertEqual(sorted(response[0] for response in responses), [200, 409])
         quote_id = next(response[1]['id'] for response in responses if response[0] == 200)
+        self.assertEqual(self.request('GET', f'/api/quotes/{quote_id}')[1]['text'], 'é' * 59 + '\n' + '가' * 60)
         self.assertEqual(self.request('GET', '/api/daily')[1], initial)
         self.request('POST', f'/api/quotes/{quote_id}/vote', {'value': 1}, cookie)
         self.day += timedelta(days=7-self.day.weekday())
         daily = self.request('GET', '/api/daily')[1]['quotes']
         self.assertEqual(len(daily), 3)
         self.assertEqual(daily[0]['id'], quote_id)
-        self.assertEqual(daily[0]['text'], 'é' * 23 + '\n' + 'é' * 24)
+        self.assertEqual(daily[0]['text'], 'é' * 59 + '\n' + '가' * 60)
 
     def test_weekly_feature_appears_once_in_following_week(self):
         cookie = self.signup('작성자')

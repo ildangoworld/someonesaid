@@ -1,7 +1,7 @@
 import { initNatureSound } from './nature-sound.js?v=9';
 import { initCardTools } from './card-tools.js?v=nature-sound-1';
 import { icon } from './icons.js?v=nature-sound-1';
-import { initCommunity } from './community.js?v=comment-actions-1';
+import { initCommunity } from './community.js?v=quote-limit-120';
 import { initMorning } from './morning.js?v=default-notifications-1';
 
 const $ = (selector) => document.querySelector(selector);

@@ -1,6 +1,7 @@
 import { icon } from './icons.js';
 
-const categories = fetch('/submission-rules.json').then(response => response.json()).then(rules => rules.categories).catch(() => ['명언']);
+const submissionRules = fetch('/submission-rules.json?v=quote-limit-120').then(response => response.json())
+  .catch(() => ({ categories: ['명언'], quoteMaxLength: 120 }));
 const rememberedNameKey = 'haru.account.last-name';
 function rememberedName() {
   try { return localStorage.getItem(rememberedNameKey) || ''; } catch { return ''; }
@@ -344,12 +345,12 @@ export function initCommunity({ navigate, shareQuote, isSaved, toggleSaved, toas
       composer.append(button('로그인하고 문장 쓰기','dialog-secondary',() =>
         openAuth({ after: () => { dialog.close(); openBoard(); } }),'feather'));
     } else {
-      const choices = await categories;
+      const {categories: choices, quoteMaxLength = 120} = await submissionRules;
       if (!active()) return;
       const quote = control('textarea', 'community-quote', { rows:1, autocomplete:'off', placeholder:'문장을 공유해 주세요.', value:'' });
       let category = choices[0];
-      const counter = element('span', 'dialog-hint', '0 / 48자');
-      limitText(quote,48,'문장을 48자 이내로 적어 주세요.',counter);
+      const counter = element('span', 'dialog-hint');
+      limitText(quote,quoteMaxLength,`문장을 ${quoteMaxLength}자 이내로 적어 주세요.`,counter);
       const form = element('form');
       const submit = button('한 줄 올리기');
       submit.type = 'submit';

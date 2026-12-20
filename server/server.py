@@ -624,7 +624,8 @@ class Handler(BaseHTTPRequestHandler):
 
     @staticmethod
     def submit_quote(db, user, body):
-        text = normalized(body.get('text'), 48, '문장을 1~48자로 입력해 주세요.')
+        maximum = SUBMISSION_RULES['quoteMaxLength']
+        text = normalized(body.get('text'), maximum, f'문장을 1~{maximum}자로 입력해 주세요.')
         if text.count('\n') > 2:
             raise APIError(400, '문장은 세 줄까지 입력할 수 있어요.')
         validate_quote_text(text)
