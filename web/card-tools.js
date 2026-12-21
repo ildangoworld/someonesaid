@@ -16,7 +16,8 @@ const photoKey = 'haru.theme.photo.v1';
 const customImageUsageKey = 'haru.custom-image.uses.v1';
 const freeCustomImages = 10;
 const trialKey = 'haru.theme.trial-start.v1';
-const trialLength = 7 * 24 * 60 * 60 * 1000;
+const dayMs = 24 * 60 * 60 * 1000;
+const trialLength = 7 * dayMs;
 
 function fromStorage(key) {
   try { return localStorage.getItem(key); } catch { return null; }
@@ -342,11 +343,23 @@ export function initCardTools(currentQuote,onThemeChange) {
   let storeBusy = false;
   let updateThemePicker;
   let updateImageQuota;
+  function trialDaysLeft() {
+    return hasStore ? Math.max(0, Math.ceil((trialEnds - Date.now()) / dayMs)) : 0;
+  }
   function trialActive() {
-    return hasStore && Date.now() < trialEnds;
+    return trialDaysLeft() > 0;
   }
   function isTrialTheme(option) {
-    return (option.id === 'sea' || option.id === 'photo-1') && trialActive();
+    return (option.id === 'photo-1' || (option.pack && themes.includes(option))) && trialActive();
+  }
+  function scheduleTrialUpdate() {
+    const remaining = trialEnds - Date.now();
+    if (remaining <= 0) return;
+    const nextUpdate = remaining % dayMs || dayMs;
+    setTimeout(() => {
+      reconcileTheme();
+      scheduleTrialUpdate();
+    }, nextUpdate);
   }
   function canUse(option) {
     return !hasStore || !option.pack || owned === true || isTrialTheme(option);
@@ -451,7 +464,7 @@ export function initCardTools(currentQuote,onThemeChange) {
 
   reconcileTheme();
   if (hasStore) {
-    if (trialActive()) setTimeout(reconcileTheme, trialEnds - Date.now());
+    scheduleTrialUpdate();
     window.addEventListener('haru:theme-pack', event => {
       const result = event.detail;
       if (!result) return;
@@ -486,6 +499,9 @@ export function initCardTools(currentQuote,onThemeChange) {
     show('배경');
     const request = presentation;
     const tiles = [];
+    const trialStatus = document.createElement('p');
+    trialStatus.className = 'dialog-hint';
+    trialStatus.setAttribute('role','status');
     const grid = document.createElement('div');
     grid.className = 'theme-grid';
     const picker = document.createElement('input');
@@ -553,13 +569,16 @@ export function initCardTools(currentQuote,onThemeChange) {
       tiles.push({option, button, badge, empty, replace});
       grid.append(tile);
     }
-    body.append(grid,picker);
+    body.append(trialStatus,grid,picker);
     const pack = action('자연 배경 팩 보기', () => openPack());
     pack.className = 'dialog-secondary theme-pack-entry';
     if (hasStore) body.append(pack);
 
     updateThemePicker = () => {
       if (!dialog.open || request !== presentation) return;
+      const days = trialDaysLeft();
+      trialStatus.hidden = owned === true || days === 0;
+      trialStatus.textContent = trialStatus.hidden ? '' : `무료 체험 ${days}일 남았어요.`;
       for (const {option, button, badge, empty, replace} of tiles) {
         if (!empty) button.setAttribute('aria-pressed', String(option.id === theme.id));
         const locked = !canUse(option);
