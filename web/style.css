@@ -634,9 +634,31 @@ html[data-haru-native] { --reader-width: 100vw; }
   display: grid;
   place-items: center;
 }
-.image-sharing .share-preview {
-  width: min(100%, 28rem, calc(max(12rem, 100dvh - 15rem) * var(--quote-image-ratio, 1)));
-  margin-block: 0 .65rem;
+#reader-options.image-sharing[open] {
+  position: fixed;
+  inset: calc(var(--reader-safe-top) + .5rem) 0 calc(var(--reader-safe-bottom) + .5rem);
+  margin: auto;
+  max-block-size: calc(100dvh - var(--reader-safe-top) - var(--reader-safe-bottom) - 1rem);
+  display: flex;
+  flex-direction: column;
+  padding-block: 0;
+  overflow: hidden;
+}
+#reader-options.image-sharing :is(.reader-options-content,#reader-options-body) {
+  display: flex;
+  flex-direction: column;
+  min-block-size: 0;
+}
+#reader-options.image-sharing .reader-options-header,
+#reader-options.image-sharing #reader-options-status,
+#reader-options.image-sharing #reader-options-body > :not(.share-preview) {
+  flex: none;
+}
+#reader-options.image-sharing .share-preview {
+  flex: 0 1 auto;
+  min-block-size: 0;
+  width: min(100%, 28rem, calc(50dvh * var(--quote-image-ratio, 1)));
+  margin-block: 0;
   border-radius: .8rem;
 }
 #reader-options .share-action { border: 1px solid var(--line); background: var(--paper); }
@@ -956,7 +978,8 @@ html[data-haru-native] { --reader-width: 100vw; }
 #reader-options:not(.image-sharing) .reader-options-content { padding-bottom: .4rem; }
 #reader-options.image-sharing .dialog-actions { min-height: 3.75rem; padding-top: .45rem; }
 #reader-options .share-preview { aspect-ratio: var(--quote-image-ratio, 1); overflow: hidden; background-color: var(--paper); }
-.share-preview-image { display: block; width: 100%; height: 100%; object-fit: cover; }
+.share-preview-image { display: block; width: 100%; height: 100%; object-fit: contain; }
+#reader-options.image-sharing .share-preview:not(.skeleton) { background-color: transparent; }
 #reader-options .share-preview.skeleton,.skeleton {
   background: linear-gradient(105deg,var(--pale) 35%,var(--paper) 50%,var(--pale) 65%);
   background-size: 220% 100%;
