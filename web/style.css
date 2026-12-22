@@ -1788,6 +1788,18 @@ html[data-quote-starting] .reader-app .immersive .text-block { visibility: hidde
   text-wrap: wrap;
   line-break: strict;
 }
+.reader-app .immersive .text-block:has([data-community-quote]) {
+  inline-size: 100%;
+  min-inline-size: 0;
+}
+.reader-app .immersive #quote[data-community-quote] {
+  margin-inline: auto;
+}
+.home-quote-line {
+  display: block;
+  min-block-size: 1lh;
+  text-wrap: balance;
+}
 .reader-app .immersive :is(#another-quote,#nature-sound:not([hidden])) {
   display: grid;
   place-items: center;

@@ -114,6 +114,41 @@ function clockTick() {
   $('#clock').textContent = time.format(now);
   if (loadedDate && loadedDate !== dayKey(now)) loadDaily();
 }
+const homeQuote = $('#quote');
+
+function fitCommunityQuote() {
+  if (!homeQuote.hasAttribute('data-community-quote') || !homeQuote.clientWidth) return;
+  const width = homeQuote.clientWidth - 1;
+  for (const line of homeQuote.children) {
+    line.style.fontSize = '';
+    line.style.whiteSpace = 'nowrap';
+    const range = document.createRange();
+    range.selectNodeContents(line);
+    const naturalWidth = range.getBoundingClientRect().width;
+    const scale = width / naturalWidth;
+    if (scale >= .9 && scale < 1) line.style.fontSize = scale + 'em';
+    line.style.whiteSpace = '';
+  }
+}
+
+function paintHomeQuote(quote) {
+  const text = quote?.text || '지금 공개된 문장이 없어요.';
+  const communityQuote = Boolean(quote && !quote.id.startsWith('seed-'));
+  homeQuote.toggleAttribute('data-community-quote', communityQuote);
+  if (communityQuote) {
+    homeQuote.replaceChildren(...text.split(/\r\n?|\n/).map(line => make('span','home-quote-line',line)));
+    fitCommunityQuote();
+  } else homeQuote.textContent = text;
+}
+
+new ResizeObserver(entries => {
+  const width = entries[0].contentRect.width;
+  if (width === observedQuoteWidth) return;
+  observedQuoteWidth = width;
+  fitCommunityQuote();
+}).observe(homeQuote);
+let observedQuoteWidth;
+
 function paintQuote() {
   const q = currentQuote();
   for (const id of ['#save','#share-quote','#discuss','#lock-quote']) $(id).disabled = !q;
@@ -122,12 +157,11 @@ function paintQuote() {
   $('#quote-author').hidden = !q?.author;
   $('#lock-author').textContent = quotes[0]?.author || '';
   $('#lock-author').hidden = !quotes[0]?.author;
+  paintHomeQuote(q);
   if (!q) {
-    $('#quote').textContent = '지금 공개된 문장이 없어요.';
     $('#lock-text').textContent = '새 문장을 기다리고 있어요.';
     return;
   }
-  $('#quote').textContent = q.text;
   const stored = saved.includes(q.id);
   $('#save').setAttribute('aria-pressed', stored);
   $('#save').setAttribute('aria-label', stored ? '보관함에서 빼기' : '문장 보관하기');
