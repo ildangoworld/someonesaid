@@ -1,3 +1,4 @@
+import CloudKit
 import Photos
 import StoreKit
 import SwiftUI
@@ -26,6 +27,9 @@ struct CommunityWebView: UIViewRepresentable {
         configuration.userContentController.add(context.coordinator, name: "haruMorningReminder")
         configuration.userContentController.add(context.coordinator, name: "haruWakeReminder")
         configuration.userContentController.add(context.coordinator, name: "haruMorningBackup")
+        if let production = DailyQuotes.defaultServer, ServerAddress.contains(origin, origin: production) {
+            configuration.userContentController.add(context.coordinator, name: "haruMorningCloud")
+        }
         configuration.userContentController.add(context.coordinator, name: "haruMorningWidget")
         configuration.userContentController.add(context.coordinator, name: "haruTimePicker")
         configuration.userContentController.add(context.coordinator, name: "haruThemePack")
@@ -84,6 +88,8 @@ struct CommunityWebView: UIViewRepresentable {
         browser.configuration.userContentController.removeScriptMessageHandler(forName: "haruMorningWidget")
         browser.configuration.userContentController.removeScriptMessageHandler(forName: "haruTimePicker")
         browser.configuration.userContentController.removeScriptMessageHandler(forName: "haruThemePack")
+        browser.configuration.userContentController.removeScriptMessageHandler(forName: "haruMorningCloud")
+        coordinator.cancelMorningCloud()
         coordinator.themePackUpdates?.cancel()
     }
 
@@ -102,6 +108,7 @@ struct CommunityWebView: UIViewRepresentable {
         func invalidatePageReadiness() {
             loaded = false
             pageReadiness = UUID()
+            cancelMorningCloud()
         }
         private var deliveredForeground: Date?
         var themePackUpdates: Task<Void, Never>?
@@ -276,6 +283,14 @@ struct CommunityWebView: UIViewRepresentable {
                 }
                 return
             }
+            if message.name == "haruMorningCloud" {
+                guard let browser = message.webView, let action = message.body as? String,
+                      let production = DailyQuotes.defaultServer,
+                      ServerAddress.contains(sender, origin: production) else { return }
+                if action == "sync" { syncMorningCloud(in: browser) }
+                else if action == "cancel" { cancelMorningCloud() }
+                return
+            }
             if message.name == "haruMorningBackup" {
                 if let source = message.body as? String, let browser = message.webView {
                     exportMorningBackup(source, from: browser)
@@ -363,6 +378,108 @@ struct CommunityWebView: UIViewRepresentable {
                 x: browser.bounds.midX, y: browser.bounds.midY, width: 1, height: 1
             )
             presenter.present(sheet, animated: true)
+        }
+
+        private var morningCloudTask: Task<Void, Never>?
+        private var morningCloudGeneration = UUID()
+
+        func cancelMorningCloud() {
+            morningCloudGeneration = UUID()
+            morningCloudTask?.cancel()
+            morningCloudTask = nil
+        }
+
+        private func syncMorningCloud(in browser: WKWebView) {
+            guard morningCloudTask == nil else { return }
+            let generation = morningCloudGeneration
+            let readiness = pageReadiness
+            morningCloudTask = Task { [weak self, weak browser] in
+                guard let self, let browser else { return }
+                defer {
+                    if self.morningCloudGeneration == generation { self.morningCloudTask = nil }
+                }
+                func checkPage() throws {
+                    guard !Task.isCancelled, self.pageReadiness == readiness,
+                          let url = browser.url, ServerAddress.contains(url, origin: self.origin) else {
+                        throw CancellationError()
+                    }
+                }
+                func report(_ status: String) async {
+                    guard (try? checkPage()) != nil else { return }
+                    _ = try? await browser.callAsyncJavaScript(
+                        "window.dispatchEvent(new CustomEvent('haru:morning-cloud',{detail:status}));",
+                        arguments: ["status": status], in: nil, contentWorld: .page
+                    )
+                }
+                do {
+                    let container = CKContainer.default()
+                    guard try await container.accountStatus() == .available else {
+                        await report("unavailable")
+                        return
+                    }
+                    let account = try await container.userRecordID().recordName
+                    let accountKey = "haru.morning.cloud-account.v1"
+                    if let previous = UserDefaults.standard.string(forKey: accountKey), previous != account {
+                        await report("accountChanged")
+                        return
+                    }
+
+                    let database = container.privateCloudDatabase
+                    let id = CKRecord.ID(recordName: "morning-sync-v1")
+                    let record: CKRecord
+                    do {
+                        record = try await database.record(for: id)
+                    } catch let error as CKError where error.code == .unknownItem {
+                        record = CKRecord(recordType: "MorningSync", recordID: id)
+                    }
+                    let source: String
+                    if let url = (record["snapshot"] as? CKAsset)?.fileURL {
+                        let data = try Data(contentsOf: url)
+                        guard data.count <= 8_000_000 else { await report("error"); return }
+                        guard let decoded = String(data: data, encoding: .utf8) else { await report("error"); return }
+                        source = decoded
+                    } else {
+                        source = ""
+                    }
+                    try checkPage()
+                    guard try await container.userRecordID().recordName == account else {
+                        await report("accountChanged")
+                        return
+                    }
+                    try checkPage()
+                    UserDefaults.standard.set(account, forKey: accountKey)
+                    let result = try await browser.callAsyncJavaScript(
+                        "return window.haruMergeMorningCloud?.(source) ?? null;",
+                        arguments: ["source": source], in: nil, contentWorld: .page
+                    )
+                    try checkPage()
+                    if let merged = result as? String, merged != source {
+                        let data = Data(merged.utf8)
+                        guard data.count <= 8_000_000 else { await report("error"); return }
+                        guard try await container.userRecordID().recordName == account else {
+                            await report("accountChanged")
+                            return
+                        }
+                        try checkPage()
+                        let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+                        defer { try? FileManager.default.removeItem(at: file) }
+                        try data.write(to: file, options: .completeFileProtection)
+                        record["snapshot"] = CKAsset(fileURL: file)
+                        let response = try await database.modifyRecords(
+                            saving: [record], deleting: [], savePolicy: .ifServerRecordUnchanged
+                        )
+                        guard let saved = response.saveResults[id] else { await report("error"); return }
+                        _ = try saved.get()
+                    }
+                    await report("ready")
+                } catch is CancellationError {
+                    return
+                } catch let error as CKError where error.code == .serverRecordChanged {
+                    await report("retry")
+                } catch {
+                    await report("error")
+                }
+            }
         }
 
         private weak var backupBrowser: WKWebView?

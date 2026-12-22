@@ -1,3 +1,4 @@
+import { captureMorning, mergeMorning, applyMorning, decodeMorningCloud, encodeMorningCloud } from './morning-cloud.js';
 import { animateTabPanel } from './tab-motion.js?v=1';
 import { initMorningWeather } from './morning-weather.js?v=morning-widget-1';
 import { icon } from './icons.js?v=morning-layout-1';
@@ -152,6 +153,9 @@ function chart(days, today, wake) {
 export function initMorning(container = document.querySelector('#morning'), toast = () => {}, saveTimeline = async () => {}, openPack = () => false) {
   if (!container) return { open() {}, recordVisit() {} };
   let state = readState();
+  const cloudBridge = window.webkit?.messageHandlers?.haruMorningCloud;
+  const cloudEnabledKey = 'haru.morning.cloud-enabled.v1';
+  let cloudTimer;
   let visibleDay = dayKey(new Date());
   let requestedReminder = null;
   let retryReminder = false;
@@ -242,6 +246,10 @@ export function initMorning(container = document.querySelector('#morning'), toas
   const profile = document.querySelector('#morning-profile-settings');
   profile.innerHTML = `
       <button type="button" class="profile-row" data-morning-settings-link><span>기상·알림 설정</span><i aria-hidden="true">${icon('chevron-right',16)}</i></button>
+      ${cloudBridge ? `<div class="morning-settings">
+        <label class="profile-row morning-check"><span>iCloud 동기화</span><input type="checkbox" role="switch" data-morning-cloud></label>
+        <p class="morning-note" data-morning-cloud-status role="status"></p>
+      </div>` : ''}
       <details class="morning-settings" data-morning-backup>
         <summary class="profile-row"><span>아침 기록 백업</span><i aria-hidden="true">${icon('chevron-right',16)}</i></summary>
         <div class="morning-settings-content">
@@ -432,11 +440,21 @@ export function initMorning(container = document.querySelector('#morning'), toas
     }, 80);
   }
 
+  function queueCloud(delay = 600) {
+    if (!cloudBridge || !find('cloud').checked) return;
+    clearTimeout(cloudTimer);
+    cloudTimer = setTimeout(() => {
+      if (!document.hidden && find('cloud').checked) cloudBridge.postMessage('sync');
+    }, delay);
+  }
+
   function persist(message = '') {
     try {
+      if (cloudBridge) state.cloudRecords = captureMorning(state.cloudRecords || {}, state, state.cloudRecords ? Date.now() : 0);
       localStorage.setItem(storageKey, JSON.stringify(state));
       storageError = false;
       syncWidget();
+      queueCloud();
     } catch {
       storageError = true;
     }
@@ -994,7 +1012,8 @@ export function initMorning(container = document.querySelector('#morning'), toas
     } else clearTimeout(rolloverTimer);
   });
   initMorningBackup(find('backup'), () => state, (data) => {
-    const restored = withTodos({ ...data, pendingReminder: state.pendingReminder, deniedReminder: null });
+    const restored = withTodos({ ...data, cloudRecords: state.cloudRecords, pendingReminder: state.pendingReminder, deniedReminder: null });
+    if (cloudBridge) restored.cloudRecords = captureMorning(restored.cloudRecords || {}, restored);
     localStorage.setItem(storageKey, JSON.stringify(restored));
     state = restored;
     editing = null;
@@ -1006,6 +1025,7 @@ export function initMorning(container = document.querySelector('#morning'), toas
     reconcileReminder();
     syncWakeReminder({ requestPermission: Boolean(state.wakeReminderEnabled) });
     syncWidget();
+    queueCloud();
   });
   const weather = initMorningWeather(find('weather'), forecast => {
     widgetWeather = forecast ? { ...forecast, day: dayKey(new Date()) } : null;
@@ -1125,6 +1145,59 @@ export function initMorning(container = document.querySelector('#morning'), toas
   }
   syncWakeReminder({ requestPermission });
   syncWidget();
+
+  if (cloudBridge) {
+    const toggle = find('cloud');
+    const status = find('cloud-status');
+    try { toggle.checked = localStorage.getItem(cloudEnabledKey) !== 'off'; }
+    catch { toggle.checked = true; }
+    function paintCloud(message = '') {
+      status.textContent = toggle.checked ? message || '기상 기록, 목표, 할 일을 같은 Apple 계정의 기기와 동기화해요.' : '';
+      status.hidden = !toggle.checked;
+    }
+    toggle.onchange = () => {
+      try { localStorage.setItem(cloudEnabledKey, toggle.checked ? 'on' : 'off'); }
+      catch { toggle.checked = !toggle.checked; toast('동기화 설정을 저장할 수 없어요.'); }
+      clearTimeout(cloudTimer);
+      if (!toggle.checked) cloudBridge.postMessage('cancel');
+      paintCloud();
+      queueCloud(0);
+    };
+    window.haruMergeMorningCloud = source => {
+      if (!toggle.checked || editorOpen || !goalForm.hidden) return null;
+      const remote = decodeMorningCloud(source);
+      const local = captureMorning(state.cloudRecords || {},state,state.cloudRecords ? Date.now() : 0);
+      const records = mergeMorning(local,remote);
+      if (JSON.stringify(records) !== JSON.stringify(state.cloudRecords)) {
+        const changed = JSON.stringify(local) !== JSON.stringify(records);
+        const next = changed ? applyMorning(state,records) : {...state};
+        next.cloudRecords = records;
+        localStorage.setItem(storageKey, JSON.stringify(next));
+        state = next;
+        if (changed) {
+          renderGoal();
+          renderTask();
+          renderHistory();
+          syncWidget();
+          reconcileReminder();
+          syncWakeReminder();
+        }
+      }
+      return encodeMorningCloud(records);
+    };
+    window.addEventListener('haru:morning-cloud', ({detail}) => {
+      paintCloud({
+        unavailable:'iCloud에 로그인하면 동기화할 수 있어요.',
+        accountChanged:'Apple 계정이 바뀌었어요. 기존 계정으로 돌아가면 동기화가 재개돼요.',
+        error:'iCloud 동기화를 잠시 완료할 수 없어요. 기록은 이 기기에 저장돼요.',
+      }[detail] || '');
+      queueCloud(detail === 'retry' ? 1500 : 60000);
+    });
+    window.addEventListener('haru:foreground', () => queueCloud(0));
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) queueCloud(0); });
+    paintCloud();
+    queueCloud(0);
+  }
 
   return {
     open() {

@@ -43,3 +43,9 @@ xcodebuild -project Haru.xcodeproj -scheme Haru -configuration Release \
 7. Check VoiceOver, larger Dynamic Type, dark mode, and the signed-device App Group. Reading and settings controls use system text sizing and the native screens add no custom motion.
 
 Swift syntax and the checked-in project configuration were checked in the cloud workspace. The Xcode build and simulator/device smoke tests require a Mac.
+
+## Good Morning iCloud sync
+
+The iOS app uses the default CloudKit container `iCloud.com.ildangoworld.haru` with its private database. Enable iCloud with CloudKit for the app ID, associate that container, and regenerate the app provisioning profile. The widget target requires no CloudKit capability. If overriding the app bundle ID for testing, provision the matching `iCloud.<bundle identifier>` container. The native bridge is exposed on the configured default server origin and the updated web bundle must be released with the native build.
+
+On a signed development device, let the first sync create the `MorningSync` record type with its `snapshot` asset field. Deploy that schema to Production in CloudKit Console before a TestFlight build. On two devices with the same iCloud account, check first sync with existing records, concurrent changes, visit merging, offline editing, deletion, and the switch under 내 정보. Check that a different Apple account on an already linked device cannot receive the previous account’s local records. CloudKit production schema and signed multi-device testing are pending on a Mac.
