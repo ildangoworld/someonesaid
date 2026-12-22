@@ -15,6 +15,9 @@ const preferenceKey = 'haru.theme.v1';
 const photoKey = 'haru.theme.photo.v1';
 const customImageUsageKey = 'haru.custom-image.uses.v1';
 const freeCustomImages = 10;
+const imageFormatKey = 'haru.quote-image-format.v1';
+const imageWidth = 1080;
+const imageHeights = {square: imageWidth, portrait: 2400};
 const trialKey = 'haru.theme.trial-start.v1';
 const dayMs = 24 * 60 * 60 * 1000;
 const trialLength = 7 * dayMs;
@@ -75,18 +78,19 @@ function homeQuoteTypography() {
   };
 }
 
-export async function renderCard(quote,theme,textScale = 1) {
+export async function renderCard(quote,theme,textScale = 1,format = 'square') {
   const typography = homeQuoteTypography();
   const canvas = document.createElement('canvas');
-  canvas.width = 1080;
-  canvas.height = 1350;
+  const height = format === 'portrait' ? imageHeights.portrait : imageHeights.square;
+  canvas.width = imageWidth;
+  canvas.height = height;
   const context = canvas.getContext('2d');
   context.fillStyle = theme.color;
-  context.fillRect(0,0,1080,1350);
+  context.fillRect(0,0,imageWidth,height);
   if (theme.image) {
-    cover(context,await loadImage(theme.image),1080,1350);
+    cover(context,await loadImage(theme.image),imageWidth,height);
     context.fillStyle = '#0009';
-    context.fillRect(0,0,1080,1350);
+    context.fillRect(0,0,imageWidth,height);
   }
   const {family,weight,authorFamily,authorWeight} = typography;
   const supportsTracking = 'letterSpacing' in context;
@@ -117,7 +121,7 @@ export async function renderCard(quote,theme,textScale = 1) {
   context.textAlign = 'center';
   context.textBaseline = 'middle';
   const paragraphs = quote.text.split(/\r?\n/);
-  const textAreaHeight = 1160;
+  const textAreaHeight = height - 190;
   const textAreaPadding = 64;
   const lineSpacing = typography.lineSpacing;
   const authorScale = typography.authorScale;
@@ -163,10 +167,10 @@ export async function renderCard(quote,theme,textScale = 1) {
   }
   context.globalAlpha = 1;
   const mark = await loadImage('/assets/mark.svg');
-  context.drawImage(mark,512,1204,56,56);
+  context.drawImage(mark,512,height - 146,56,56);
   if (supportsTracking) context.letterSpacing = '0px';
   context.font = '600 30px '+family;
-  context.fillText(imageBrand,540,1285,920);
+  context.fillText(imageBrand,540,height - 65,920);
   return new Promise((resolve,reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('Image export failed')),'image/jpeg',.9));
 }
 async function saveTimelineImage(theme, date, key, entries, briefing) {
@@ -343,6 +347,7 @@ export function initCardTools(currentQuote,onThemeChange) {
   let storeBusy = false;
   let updateThemePicker;
   let updateImageQuota;
+  let updateImageFormat;
   function trialDaysLeft() {
     return hasStore ? Math.max(0, Math.ceil((trialEnds - Date.now()) / dayMs)) : 0;
   }
@@ -419,6 +424,7 @@ export function initCardTools(currentQuote,onThemeChange) {
   function show(label) {
     presentation++;
     updateImageQuota = undefined;
+    updateImageFormat = undefined;
     clearPreview();
     title.textContent = label;
     dialog.classList.toggle('image-sharing',label === '이미지로 공유');
@@ -476,6 +482,7 @@ export function initCardTools(currentQuote,onThemeChange) {
       reconcileTheme();
       updatePackControls();
       updateImageQuota?.();
+      updateImageFormat?.();
       if (packDialog.open) {
         packStatus.textContent = {
           purchased: '이제 팩의 모든 기능을 사용할 수 있어요.',
@@ -667,6 +674,9 @@ export function initCardTools(currentQuote,onThemeChange) {
     reconcileTheme();
     show('이미지로 공유');
     const request = presentation;
+    const preferredFormat = () => owned === true && fromStorage(imageFormatKey) === 'portrait' ? 'portrait' : 'square';
+    let format = preferredFormat();
+    let selectedInDialog = false;
     const previewSlot = document.createElement('div');
     previewSlot.className = 'share-preview skeleton';
     previewSlot.setAttribute('aria-busy','true');
@@ -692,7 +702,49 @@ export function initCardTools(currentQuote,onThemeChange) {
     const value = document.createElement('span');
     value.textContent = '100%';
     sizeLabel.append(caption,size,value);
-    previewSlot.after(sizeLabel);
+    const formats = document.createElement('div');
+    formats.className = 'quote-image-formats';
+    formats.setAttribute('role','group');
+    formats.setAttribute('aria-label','이미지 비율');
+    const square = action('정방형', () => selectFormat('square'));
+    const portrait = action('세로 · 유료', () => {
+      if (owned !== true) {
+        openPack('자연 배경 팩으로 배경화면용 세로 이미지를 만들 수 있어요.');
+        return;
+      }
+      selectFormat('portrait');
+    });
+    formats.append(square);
+    if (hasStore) formats.append(portrait);
+    previewSlot.after(formats,sizeLabel);
+
+    function paintFormat() {
+      square.setAttribute('aria-pressed',String(format === 'square'));
+      portrait.setAttribute('aria-pressed',String(format === 'portrait'));
+      portrait.textContent = owned === true ? '세로' : '세로 · 유료';
+      previewSlot.style.setProperty('--quote-image-ratio',String(imageWidth / imageHeights[format]));
+    }
+    function selectFormat(next) {
+      selectedInDialog = true;
+      changeFormat(next);
+    }
+    function changeFormat(next) {
+      if (next === format) return;
+      format = next;
+      paintFormat();
+      previewSlot.replaceChildren();
+      previewSlot.classList.add('skeleton');
+      previewSlot.setAttribute('aria-busy','true');
+      actions.replaceChildren();
+      clearTimeout(renderTimer);
+      void drawPreview(Number(size.value) / 100,++renderVersion);
+    }
+    updateImageFormat = () => {
+      if (!dialog.open || request !== presentation) return;
+      changeFormat(owned === true && selectedInDialog ? format : preferredFormat());
+      paintFormat();
+    };
+    paintFormat();
     size.addEventListener('input', () => {
       value.textContent = size.value + '%';
       size.setAttribute('aria-valuetext',value.textContent);
@@ -712,9 +764,11 @@ export function initCardTools(currentQuote,onThemeChange) {
       const active = () => dialog.open && request === presentation && version === renderVersion;
       if (!active()) return;
       status.textContent = '';
+      const renderedFormat = format;
+      const canExport = () => active() && (renderedFormat === 'square' || owned === true);
       let url;
       try {
-        const [blob, shareInfo] = await Promise.all([renderCard(quote,themeAtOpen,scale),shareInfoRequest]);
+        const [blob, shareInfo] = await Promise.all([renderCard(quote,themeAtOpen,scale,renderedFormat),shareInfoRequest]);
         if (!active()) return;
         const shareText = shareInfo.download ? appName + '\n' + shareInfo.download : appName;
         const file = new File([blob],'누군가의 문장.jpg',{type:'image/jpeg'});
@@ -724,7 +778,10 @@ export function initCardTools(currentQuote,onThemeChange) {
         preview.alt = quote.text;
         preview.className = 'share-preview-image';
         await preview.decode();
-        if (!active()) return;
+        if (!canExport()) return;
+        if (owned === true) {
+          try { localStorage.setItem(imageFormatKey,renderedFormat); } catch {}
+        }
         if (!counted && edit && hasStore && owned === false) {
           if (imagesUsed() >= freeCustomImages) {
             openImagePack();
@@ -746,8 +803,10 @@ export function initCardTools(currentQuote,onThemeChange) {
         save.setAttribute('aria-label','사진으로 저장');
         save.innerHTML = icon('download');
         const nativeShare = (operation) => {
+          if (!canExport()) return;
           const reader = new FileReader();
           reader.onload = () => {
+            if (!canExport()) return;
             const payload = String(reader.result).split(',')[1];
             if (window.webkit?.messageHandlers?.haruShare) {
               const channel = operation === 'save' ? 'haruSave' : 'haruShare';
