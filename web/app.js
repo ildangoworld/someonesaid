@@ -1,4 +1,4 @@
-import { initNatureSound } from './nature-sound.js?v=9';
+import { initNatureSound } from './nature-sound.js?v=morning-creek-1';
 import { initCardTools } from './card-tools.js?v=quote-image-fit-2';
 import { icon } from './icons.js?v=nature-sound-1';
 import { initCommunity } from './community.js?v=quote-limit-120';

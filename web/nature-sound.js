@@ -7,7 +7,7 @@ const presets = {
   sea: {seed:419, seconds:18},
 };
 
-export function natureLoop(theme) {
+export function natureLoop(theme, creek) {
   const {seed,seconds} = presets[theme];
   const length = sampleRate * seconds;
   const crossfade = sampleRate * overlap;
@@ -77,15 +77,6 @@ export function natureLoop(theme) {
         noteStart += duration + bird.space * (.45 + nextRandom());
       }
     }
-    // Keep the creek flowing with individual, lightly overlapping bubble tones.
-    for (let start = .025; start < seconds+overlap-.15; start += .085 + nextRandom() * .085) {
-      const duration = .105 + nextRandom() * .038;
-      const contour = Math.sin(tau * start / 3.7);
-      const frequency = 340 + contour * 58 + nextRandom() * 160;
-      const volume = .026 + nextRandom() * .024;
-      addTone(start,duration,(t,p) => volume * Math.sin(tau * frequency * t * (1 + .15*p)),
-        (t,p) => Math.min(t/.014,1) * Math.exp(-2.8*p) * Math.min((1-p)*5,1));
-    }
   } else if (theme === 'dusk') {
     // Inharmonic partials give a small metal bell its clear, lingering ring.
     function ring(start,strength) {
@@ -116,7 +107,19 @@ export function natureLoop(theme) {
     const phase = (Math.PI / 2) * i / (crossfade-1);
     audio[i] = audio[length+i] * Math.cos(phase) + audio[i] * Math.sin(phase);
   }
-  return audio.subarray(0,length);
+  const loop = audio.subarray(0,length);
+  if (theme === 'morning' && creek?.length) {
+    // Four creek cycles fit one bird-call sequence, so both layers wrap together.
+    const creekFrames = length / 4;
+    for (let i = 0; i < length; i++) {
+      const position = (i % creekFrames) * creek.length / creekFrames;
+      const frame = Math.floor(position);
+      const fraction = position - frame;
+      const water = creek[frame] * (1 - fraction) + creek[(frame + 1) % creek.length] * fraction;
+      loop[i] = loop[i] * .38 + water * .8;
+    }
+  }
+  return loop;
 }
 
 export function initNatureSound(button,notify) {
@@ -142,10 +145,26 @@ export function initNatureSound(button,notify) {
     gain.gain.linearRampToValueAtTime(0,time+duration);
     source.stop(time+duration+.02);
   }
-  function start() {
+  let creekRequest;
+  async function loadCreek() {
+    creekRequest ??= (async () => {
+      const response = await fetch('/assets/morning-creek.wav');
+      if (!response.ok) throw new Error('Creek audio unavailable');
+      const audio = await context.decodeAudioData(await response.arrayBuffer());
+      return audio.getChannelData(0);
+    })();
+    try {
+      return await creekRequest;
+    } catch (error) {
+      creekRequest = undefined;
+      throw error;
+    }
+  }
+
+  function start(creek) {
     if (voice || !playing || context.state !== 'running') return;
     if (!buffers.has(theme)) {
-      const samples = natureLoop(theme);
+      const samples = natureLoop(theme,creek);
       const buffer = context.createBuffer(1,samples.length,sampleRate);
       buffer.getChannelData(0).set(samples);
       buffers.set(theme,buffer);
@@ -177,7 +196,9 @@ export function initNatureSound(button,notify) {
     try {
       context ??= new Context();
       await context.resume();
-      if (request === operation && playing) start();
+      if (request !== operation || !playing) return;
+      const creek = theme === 'morning' && !buffers.has(theme) ? await loadCreek() : undefined;
+      if (request === operation && playing) start(creek);
     } catch {
       if (request !== operation || !playing) return;
       stop();
