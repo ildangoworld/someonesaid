@@ -120,6 +120,11 @@ assert.equal((await submit('/api/admin/manage',formatted,reader.session)).status
 assert.equal((await submit('/api/admin/manage',{...formatted,text:'다른 문장'},operator.session)).status,400);
 assert.equal((await submit('/api/admin/manage',formatted,operator.session)).status,200);
 assert.equal(sqlite.prepare('SELECT text FROM quotes WHERE id=?').get(formatted.id).text,formatted.text);
+const edit = {action:'edit-daily-text',id:formatted.id,originalText:formatted.text,text:'한 문장.\n새 구절을 보탰어요.'};
+assert.equal((await submit('/api/admin/manage',edit,reader.session)).status,403);
+assert.equal((await submit('/api/admin/manage',edit,operator.session)).status,200);
+assert.equal((await call(path,{session:reader.session})).data.text,edit.text);
+assert.equal((await submit('/api/admin/manage',edit,operator.session)).status,409);
 const editedSeed = {action:'seed',id:active[0].id,text:'첫 구절\n다음 구절',author:'출처',category:'명언'};
 assert.equal((await submit('/api/admin/manage',editedSeed,operator.session)).status,200);
 assert.equal(sqlite.prepare('SELECT text FROM quotes WHERE id=?').get(editedSeed.id).text,editedSeed.text);

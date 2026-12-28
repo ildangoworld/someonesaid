@@ -73,13 +73,13 @@ function quoteTextField(text = '', label = '문장') {
   field.append(el('span',label),input,el('small','줄을 나눌 곳에서 Enter를 눌러 주세요.','dialog-hint'));
   return field;
 }
-function lineBreakEditor(quote) {
+function dailyQuoteEditor(quote) {
   const form = el('form','','dialog-form admin-form');
-  const field = quoteTextField(quote.text,'오늘의 문장 줄바꿈');
-  form.append(field,el('button','줄바꿈 저장','dialog-primary'));
+  const field = quoteTextField(quote.text,'오늘의 문장 편집 · 400자 이내');
+  form.append(field,el('button','문장 저장','dialog-primary'));
   form.onsubmit = event => {
     event.preventDefault();
-    mutate({action:'line-breaks',id:quote.id,text:field.querySelector('textarea').value});
+    mutate({action:'edit-daily-text',id:quote.id,originalText:quote.text,text:field.querySelector('textarea').value});
   };
   return form;
 }
@@ -202,7 +202,7 @@ function render() {
       const item = row(quote.text,'홈 첫 문장 · 위젯 · 기상 알림 · ' + quote.author);
       const edit = button('줄바꿈 편집',() => {
         edit.hidden = true;
-        const form = lineBreakEditor(quote);
+        const form = dailyQuoteEditor(quote);
         item.append(form);
         form.querySelector('textarea').focus();
       });

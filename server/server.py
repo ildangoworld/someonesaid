@@ -789,12 +789,14 @@ class Handler(BaseHTTPRequestHandler):
             db.execute('DELETE FROM hidden_comments WHERE comment_id=?', (target,))
         elif action == 'review-comment' and isinstance(target, str) and type(body.get('reporter')) is int:
             db.execute('UPDATE comment_reports SET reviewed=1 WHERE comment_id=? AND user_id=?', (target, body['reporter']))
-        elif action == 'line-breaks' and isinstance(target, str):
-            text = normalized(body.get('text'), 400, '줄바꿈을 확인해 주세요.').replace('\r\n', '\n').replace('\r', '\n')
+        elif action in ('line-breaks', 'edit-daily-text') and isinstance(target, str):
+            text = normalized(body.get('text'), 400, '문장을 1~400자로 입력해 주세요.').replace('\r\n', '\n').replace('\r', '\n')
             quote = db.execute('SELECT text FROM quotes WHERE id=?', (target,)).fetchone()
             if quote is None:
                 raise APIError(404, '문장을 찾을 수 없어요.')
-            if ''.join(text.split()) != ''.join(unicodedata.normalize('NFC', quote['text']).split()):
+            if action == 'edit-daily-text' and body.get('originalText') != quote['text']:
+                raise APIError(409, '문장이 변경됐어요. 새로고침한 뒤 다시 시도해 주세요.')
+            if action == 'line-breaks' and ''.join(text.split()) != ''.join(unicodedata.normalize('NFC', quote['text']).split()):
                 raise APIError(400, '문장 내용은 그대로 두고 줄바꿈만 바꿔 주세요.')
             if not db.execute('UPDATE quotes SET text=? WHERE id=? AND text=?',
                               (text, target, quote['text'])).rowcount:

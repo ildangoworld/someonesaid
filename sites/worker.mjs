@@ -246,12 +246,13 @@ class Community {
       await this.run('DELETE FROM hidden_comments WHERE comment_id=?',id);
     } else if (action === 'review-comment' && typeof id === 'string' && Number.isInteger(body.reporter)) {
       await this.run('UPDATE comment_reports SET reviewed=1 WHERE comment_id=? AND user_id=?',id,body.reporter);
-    } else if (action === 'line-breaks' && typeof id === 'string') {
-      const text = clean(body.text,400,'줄바꿈을 확인해 주세요.').replace(/\r\n?/g,'\n');
+    } else if (['line-breaks','edit-daily-text'].includes(action) && typeof id === 'string') {
+      const text = clean(body.text,400,'문장을 1~400자로 입력해 주세요.').replace(/\r\n?/g,'\n');
       const quote = await this.first('SELECT text FROM quotes WHERE id=?',id);
       if (!quote) fail(404,'문장을 찾을 수 없어요.');
       const withoutWhitespace = value => value.normalize('NFC').replace(/\s+/gu,'');
-      if (withoutWhitespace(text) !== withoutWhitespace(quote.text)) fail(400,'문장 내용은 그대로 두고 줄바꿈만 바꿔 주세요.');
+      if (action === 'edit-daily-text' && body.originalText !== quote.text) fail(409,'문장이 변경됐어요. 새로고침한 뒤 다시 시도해 주세요.');
+      if (action === 'line-breaks' && withoutWhitespace(text) !== withoutWhitespace(quote.text)) fail(400,'문장 내용은 그대로 두고 줄바꿈만 바꿔 주세요.');
       const result = await this.run('UPDATE quotes SET text=? WHERE id=? AND text=?',text,id,quote.text);
       if (!result.meta.changes) fail(409,'문장이 변경됐어요. 새로고침한 뒤 다시 시도해 주세요.');
     } else if (action === 'seed') {
