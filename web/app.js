@@ -513,6 +513,7 @@ $('#copy-practice').onclick = () => {
   practiceForm.hidden = false;
   practiceComplete.hidden = true;
   practice.showModal();
+  $("#copy-practice-title").focus({preventScroll:true});
 };
 practiceInput.oninput = () => { practiceStatus.textContent = ''; };
 practiceForm.onsubmit = event => {
