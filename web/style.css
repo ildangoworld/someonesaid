@@ -1879,6 +1879,7 @@ html:is([data-keyboard-open],[data-native-keyboard-open]) #copy-practice-dialog 
   overflow: auto;
 }
 #copy-practice-dialog button { min-height: 44px; }
+#copy-practice-dialog .reader-options-header .round { border: 0; background: transparent; }
 .morning-copy-marker { display: grid; place-items: center; min-height: 12px; }
 
 #copy-practice-dialog [hidden] { display: none; }
