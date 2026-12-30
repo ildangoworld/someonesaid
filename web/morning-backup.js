@@ -25,7 +25,7 @@ export function parseMorningBackup(source) {
     const routineChecks = Object.fromEntries(Object.entries(day.routineChecks).filter(([id, checked]) =>
       ids.has(id) && typeof checked === 'boolean'));
     const events = day.events.map(event => {
-      if (!object(event) || !['visit','routine','task','edit','delete','complete','undo'].includes(event.kind) || !instant(event.at) ||
+      if (!object(event) || !['visit','routine','task','edit','delete','complete','undo','copy-practice'].includes(event.kind) || !instant(event.at) ||
           (event.label != null && !text(event.label, 120)) || (event.time != null && !clock.test(event.time))) {
         throw new Error('타임라인 기록이 올바르지 않아요.');
       }

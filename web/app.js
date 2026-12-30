@@ -2,7 +2,7 @@ import { initNatureSound } from './nature-sound.js?v=morning-creek-1';
 import { initCardTools } from './card-tools.js?v=quote-image-fit-2';
 import { icon } from './icons.js?v=nature-sound-1';
 import { initCommunity } from './community.js?v=quote-limit-120';
-import { initMorning } from './morning.js?v=default-notifications-1';
+import { initMorning } from './morning.js?v=copy-practice-1';
 
 const $ = (selector) => document.querySelector(selector);
 document.querySelectorAll('[data-icon]').forEach((node) => { node.innerHTML = icon(node.dataset.icon); });
@@ -151,7 +151,7 @@ let observedQuoteWidth;
 
 function paintQuote() {
   const q = currentQuote();
-  for (const id of ['#save','#share-quote','#discuss','#lock-quote']) $(id).disabled = !q;
+  for (const id of ['#save','#share-quote','#discuss','#lock-quote','#copy-practice']) $(id).disabled = !q;
   $('#another-quote').disabled = !q || changingQuote;
   $('#quote-author').textContent = q?.author || '';
   $('#quote-author').hidden = !q?.author;
@@ -498,6 +498,40 @@ const natureSound = initNatureSound($('#nature-sound'),showToast);
 const shareCard = initCardTools(() => currentQuote(),natureSound.setTheme);
 community.renderAccount();
 const morning = initMorning($('#morning'), showToast, shareCard.saveTimeline, shareCard.openPack);
+const practice = $('#copy-practice-dialog');
+const practiceForm = practice.querySelector('.dialog-form');
+const practiceInput = practiceForm.querySelector('textarea');
+const practiceOriginal = practiceForm.querySelector('blockquote');
+const practiceStatus = practiceForm.querySelector('[role="status"]');
+const practiceComplete = practice.querySelector('[data-copy-practice-complete]');
+const comparableText = text => text.normalize('NFC').replace(/\s+/gu,'');
+$('#copy-practice').onclick = () => {
+  const quote = currentQuote();
+  if (!quote || practice.open) return;
+  practiceInput.value = practiceStatus.textContent = '';
+  practiceOriginal.textContent = quote.text;
+  practiceForm.hidden = false;
+  practiceComplete.hidden = true;
+  practice.showModal();
+};
+practiceInput.oninput = () => { practiceStatus.textContent = ''; };
+practiceForm.onsubmit = event => {
+  event.preventDefault();
+  if (!practice.open || practiceForm.hidden) return;
+  if (comparableText(practiceInput.value) !== comparableText(practiceOriginal.textContent)) {
+    practiceStatus.textContent = '원문과 다른 글자나 문장부호가 있는지 확인해 주세요.';
+    return;
+  }
+  if (!morning.recordCopyPractice?.()) return;
+  practiceInput.blur();
+  practiceInput.value = '';
+  practiceForm.hidden = true;
+  practiceComplete.hidden = false;
+  practiceComplete.querySelector('button').focus();
+};
+practice.addEventListener('close', () => {
+  if (!practice.open) practiceInput.value = '';
+});
 const initialURL = new URL(location.href);
 if (initialURL.searchParams.get('page') === 'morning') {
   initialURL.searchParams.delete('page');

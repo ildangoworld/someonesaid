@@ -1862,3 +1862,23 @@ html[data-native-launch] .reader-app #today:has(#reader-splash:not([hidden])) #a
   background: var(--green);
   color: var(--paper);
 }
+
+#copy-practice-dialog {
+  max-height: calc(min(var(--visual-composer-height,100dvh), var(--native-composer-height,100dvh)) - var(--reader-safe-top) - var(--reader-safe-bottom) - 1rem);
+}
+html:is([data-keyboard-open],[data-native-keyboard-open]) #copy-practice-dialog {
+  position: fixed;
+  inset: calc(var(--discussion-viewport-top,0px) + var(--reader-safe-top) + .5rem) 0 auto;
+  margin: 0 auto;
+}
+#copy-practice-dialog blockquote {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-block-size: 24dvh;
+  overflow: auto;
+}
+#copy-practice-dialog button { min-height: 44px; }
+.morning-copy-marker { display: grid; place-items: center; min-height: 12px; }
+
+#copy-practice-dialog [hidden] { display: none; }

@@ -1,7 +1,7 @@
 import { animateTabPanel } from './tab-motion.js?v=1';
 import { initMorningWeather } from './morning-weather.js?v=morning-widget-1';
 import { icon } from './icons.js?v=morning-layout-1';
-import { initMorningBackup } from './morning-backup.js?v=wake-reminder-1';
+import { initMorningBackup } from './morning-backup.js?v=copy-practice-1';
 
 const storageKey = 'haru.morning.v1';
 const reminderId = 'haru.morning.task';
@@ -143,6 +143,14 @@ function chart(days, today, wake) {
     const value = make('span', '', time);
     if (time === '—') value.setAttribute('aria-label', '기록 없음');
     item.append(date, value);
+    const copied = days[key]?.events?.some(event => event.kind === 'copy-practice');
+    const marker = make('span','morning-copy-marker');
+    if (copied) {
+      marker.innerHTML = icon('feather',12);
+      marker.setAttribute('role','img');
+      marker.setAttribute('aria-label','필사 완료');
+    } else marker.setAttribute('aria-hidden','true');
+    item.append(marker);
     week.append(item);
   }
   figure.append(week);
@@ -739,7 +747,7 @@ export function initMorning(container = document.querySelector('#morning'), toas
   }
 
   function renderTimeline() {
-    const labels = { visit: '기상 시간', routine: '할 일 추가', task: '할 일 추가', edit: '할 일 수정', complete: '완료' };
+    const labels = { 'copy-practice': '문장 필사', visit: '기상 시간', routine: '할 일 추가', task: '할 일 추가', edit: '할 일 수정', complete: '완료' };
     const sortedEvents = key => (state.days[key]?.events ?? []).filter(event => Object.hasOwn(labels,event.kind))
       .sort((a,b) => b.at.localeCompare(a.at));
     const daysWithEvents = [...new Set([visibleDay,...Object.keys(state.days)])]
@@ -1133,6 +1141,18 @@ export function initMorning(container = document.querySelector('#morning'), toas
       queueDayRefresh();
       reconcileReminder();
       renderHistory();
+    },
+    recordCopyPractice() {
+      ensureDay();
+      const events = todayData().events;
+      log('copy-practice');
+      persist();
+      if (storageError) {
+        events.pop();
+        return false;
+      }
+      renderHistory();
+      return true;
     },
     recordVisit,
   };
