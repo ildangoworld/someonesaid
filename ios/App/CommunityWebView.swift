@@ -24,6 +24,7 @@ struct CommunityWebView: UIViewRepresentable {
         configuration.userContentController.add(context.coordinator, name: "haruSave")
         configuration.userContentController.add(context.coordinator, name: "haruBookmark")
         configuration.userContentController.add(context.coordinator, name: "haruMorningReminder")
+        configuration.userContentController.add(context.coordinator, name: "haruTaskReminders")
         configuration.userContentController.add(context.coordinator, name: "haruWakeReminder")
         configuration.userContentController.add(context.coordinator, name: "haruMorningBackup")
         configuration.userContentController.add(context.coordinator, name: "haruMorningWidget")
@@ -84,6 +85,7 @@ struct CommunityWebView: UIViewRepresentable {
         browser.configuration.userContentController.removeScriptMessageHandler(forName: "haruMorningWidget")
         browser.configuration.userContentController.removeScriptMessageHandler(forName: "haruTimePicker")
         browser.configuration.userContentController.removeScriptMessageHandler(forName: "haruThemePack")
+        browser.configuration.userContentController.removeScriptMessageHandler(forName: "haruTaskReminders")
         coordinator.themePackUpdates?.cancel()
     }
 
@@ -297,6 +299,16 @@ struct CommunityWebView: UIViewRepresentable {
                         "window.dispatchEvent(new CustomEvent('haru:wake-reminder',{detail:{status:'\(status)'}}))",
                         completionHandler: nil
                     )
+                }
+                return
+            }
+            if message.name == "haruTaskReminders" {
+                guard let items = message.body as? [[String: Any]], items.count <= 32,
+                      let browser = message.webView else { return }
+                Self.morningReminder.updateTasks(items) { [weak self, weak browser] in
+                    guard let self, let browser, let url = browser.url,
+                          ServerAddress.contains(url, origin: self.origin) else { return }
+                    browser.evaluateJavaScript("window.dispatchEvent(new Event('haru:task-reminders-denied'))", completionHandler: nil)
                 }
                 return
             }
@@ -535,6 +547,47 @@ private final class ThemePackStore {
 @MainActor
 private final class MorningReminder {
     private var operation: Task<Void, Never>?
+
+    private var taskOperation: Task<Void, Never>?
+
+    func updateTasks(_ items: [[String: Any]], denied: @escaping () -> Void) {
+        let previous = taskOperation
+        previous?.cancel()
+        taskOperation = Task {
+            await previous?.value
+            guard !Task.isCancelled else { return }
+            let center = UNUserNotificationCenter.current()
+            let prefix = HaruAppDelegate.taskReminderPrefix
+            let pending = await center.pendingNotificationRequests().filter { $0.identifier.hasPrefix(prefix) }
+            guard !Task.isCancelled else { return }
+            let desired = items.compactMap { item -> UNNotificationRequest? in
+                guard let id = item["id"] as? String,
+                      id.range(of: #"^[A-Za-z0-9_.-]{1,100}$"#, options: .regularExpression) != nil,
+                      let label = item["label"] as? String, !label.isEmpty, label.count <= 120,
+                      let at = item["at"] as? Double, at.isFinite else { return nil }
+                let date = Date(timeIntervalSince1970: at / 1000)
+                guard date > Date() else { return nil }
+                let content = UNMutableNotificationContent()
+                content.title = "할 일 알림"
+                content.body = label
+                content.sound = .default
+                let parts = Calendar.current.dateComponents([.year,.month,.day,.hour,.minute,.second], from: date)
+                return UNNotificationRequest(identifier: prefix + id, content: content,
+                    trigger: UNCalendarNotificationTrigger(dateMatching: parts, repeats: false))
+            }
+            let ids = Set(desired.map(\.identifier))
+            center.removePendingNotificationRequests(withIdentifiers: pending.map(\.identifier).filter { !ids.contains($0) })
+            guard !desired.isEmpty else { return }
+            guard (try? await center.requestAuthorization(options: [.alert,.sound])) == true else {
+                if !Task.isCancelled { denied() }
+                return
+            }
+            for request in desired {
+                guard !Task.isCancelled else { return }
+                try? await center.add(request)
+            }
+        }
+    }
 
     func update(_ rawDate: Any?, count: Int?, daily: Bool, report: @escaping (String) -> Void) {
         let date: Date?

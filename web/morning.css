@@ -916,3 +916,13 @@ html:is([data-keyboard-open],[data-native-keyboard-open]) .reader-app #community
 }
 .morning-timeline-week-title { margin: 0; font-size: 1rem; }
 .morning-timeline-week .morning-timeline-date { margin-block: .65rem .15rem; font-size: .82rem; color: var(--muted); }
+
+#morning .morning-task.morning-swipe-content:has(.morning-task-time) {
+  grid-template-columns: auto minmax(0,1fr) auto auto;
+}
+#morning .morning-task-time, #morning .morning-task-clear {
+  min-height: 44px;
+  max-width: 100%;
+  color: inherit;
+  background: transparent;
+}

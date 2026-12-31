@@ -2,7 +2,7 @@ import { initNatureSound } from './nature-sound.js?v=morning-creek-1';
 import { initCardTools } from './card-tools.js?v=quote-image-fit-2';
 import { icon } from './icons.js?v=nature-sound-1';
 import { initCommunity } from './community.js?v=quote-limit-120';
-import { initMorning } from './morning.js?v=copy-practice-1';
+import { initMorning } from './morning.js?v=task-reminders-1';
 
 const $ = (selector) => document.querySelector(selector);
 document.querySelectorAll('[data-icon]').forEach((node) => { node.innerHTML = icon(node.dataset.icon); });
