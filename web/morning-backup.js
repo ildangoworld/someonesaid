@@ -53,7 +53,7 @@ export function parseMorningBackup(source) {
           !text(item.label,120) || (item.doneOn != null && (!dateKey.test(item.doneOn) || !instant(item.doneOn)))) {
         throw new Error('할 일이 올바르지 않아요.');
       }
-      return { id:item.id, label:item.label, doneOn:item.doneOn ?? null, ...(instant(item.reminderAt) ? {reminderAt:item.reminderAt} : {}) };
+      return { id:item.id, label:item.label, doneOn:item.doneOn ?? null };
     });
     if (new Set(todos.map(item => item.id)).size !== todos.length) throw new Error('중복 할 일이 있어요.');
   }

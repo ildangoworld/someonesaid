@@ -100,7 +100,6 @@ public final class MainActivity extends ComponentActivity {
     private boolean pendingReminderDaily;
     private WebView pendingReminderBrowser;
     private boolean askingNotificationPermission;
-    private java.util.function.Consumer<Boolean> pendingTaskPermission;
     private java.util.function.Consumer<Boolean> pendingWakePermission;
     private final androidx.activity.result.ActivityResultLauncher<String> notificationPermission =
             registerForActivityResult(new ActivityResultContracts.RequestPermission(), granted -> {
@@ -108,9 +107,6 @@ public final class MainActivity extends ComponentActivity {
                 var resolveWake = pendingWakePermission;
                 pendingWakePermission = null;
                 if (resolveWake != null) resolveWake.accept(granted);
-                var resolveTask = pendingTaskPermission;
-                pendingTaskPermission = null;
-                if (resolveTask != null) resolveTask.accept(granted);
                 if (pendingReminderAt == null) return;
                 long at = pendingReminderAt;
                 WebView browser = pendingReminderBrowser;
@@ -137,6 +133,7 @@ public final class MainActivity extends ComponentActivity {
     protected void onCreate(Bundle state) {
         launchStarted = android.os.SystemClock.uptimeMillis();
         super.onCreate(state);
+        MorningReminder.clearLegacyTasks(this);
         store = new Quotes(this);
         readIntent(getIntent());
         if (state != null && !requestedMorning) {
@@ -348,7 +345,7 @@ public final class MainActivity extends ComponentActivity {
         browser.setOverScrollMode(View.OVER_SCROLL_NEVER);
         browser.getSettings().setJavaScriptEnabled(true);
         browser.getSettings().setSupportZoom(false);
-        browser.getSettings().setUserAgentString(browser.getSettings().getUserAgentString() + " HaruAndroid HaruNativeSplash HaruMorning HaruTaskReminders HaruBackup HaruMorningWidget HaruWakeReminder HaruThemePack"
+        browser.getSettings().setUserAgentString(browser.getSettings().getUserAgentString() + " HaruAndroid HaruNativeSplash HaruMorning HaruBackup HaruMorningWidget HaruWakeReminder HaruThemePack"
                 + (BuildConfig.CLOSED_TEST_PASS ? " HaruClosedTestPass15" : ""));
         browser.setWebChromeClient(new WebChromeClient() {
             @Override
@@ -391,25 +388,6 @@ public final class MainActivity extends ComponentActivity {
                     return true;
                 }
                 if ("haru-morning".equals(url.getScheme())) {
-                    if (request.isForMainFrame() && hasTrustedPage(view) && "task-reminders".equals(url.getHost())) {
-                        String items = url.getQueryParameter("items");
-                        if (!MorningReminder.updateTasks(MainActivity.this, items)) {
-                            var activity = MainActivity.this;
-                            if (Build.VERSION.SDK_INT >= 33
-                                    && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-                                pendingTaskPermission = granted -> {
-                                    if (!hasTrustedPage(view)) return;
-                                    if (granted) MorningReminder.rescheduleTasks(activity);
-                                    else view.evaluateJavascript("window.dispatchEvent(new Event('haru:task-reminders-denied'))", null);
-                                };
-                                askNotificationPermission();
-                            } else {
-                                view.evaluateJavascript("window.dispatchEvent(new Event('haru:task-reminders-denied'))", null);
-                            }
-                        }
-                        return true;
-                    }
-
                     if (hasTrustedPage(view) && "reminder".equals(url.getHost())
                             && url.getPathSegments().size() == 1
                             && MorningReminder.ID.equals(url.getLastPathSegment())) {

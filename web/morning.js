@@ -1,7 +1,7 @@
 import { animateTabPanel } from './tab-motion.js?v=1';
 import { initMorningWeather } from './morning-weather.js?v=morning-widget-1';
 import { icon } from './icons.js?v=morning-layout-1';
-import { initMorningBackup } from './morning-backup.js?v=task-reminders-1';
+import { initMorningBackup } from './morning-backup.js?v=summary-reminder-1';
 
 const storageKey = 'haru.morning.v1';
 const reminderId = 'haru.morning.task';
@@ -168,23 +168,16 @@ export function initMorning(container = document.querySelector('#morning'), toas
   let rolloverTimer;
 
   const ios = window.webkit?.messageHandlers?.haruMorningReminder;
-  const taskBridge = window.webkit?.messageHandlers?.haruTaskReminders;
-  const androidTasks = /\bHaruTaskReminders\b/.test(navigator.userAgent);
-  let taskReminderTimer;
-  function syncTaskReminders() {
-    if (!taskBridge && !androidTasks) return;
-    const reminders = state.todos.filter(task => !task.doneOn && Date.parse(task.reminderAt) > Date.now())
-      .sort((a,b) => Date.parse(a.reminderAt)-Date.parse(b.reminderAt))
-      .slice(0,32).map(task => ({id:task.id, label:task.label, at:Date.parse(task.reminderAt)}));
-    if (taskBridge) taskBridge.postMessage(reminders);
-    else {
-      clearTimeout(taskReminderTimer);
-      taskReminderTimer = setTimeout(() => {
-        location.href = 'haru-morning://task-reminders?items=' + encodeURIComponent(JSON.stringify(reminders));
-      }, 100);
+  // Clear schedules on installed versions that still implement the old bridge.
+  function clearLegacyTaskReminders() {
+    const bridge = window.webkit?.messageHandlers?.haruTaskReminders;
+    if (bridge) bridge.postMessage([]);
+    else if (/\bHaruTaskReminders\b/.test(navigator.userAgent)) {
+      location.href = 'haru-morning://task-reminders?items=%5B%5D';
     }
   }
-  window.addEventListener('haru:task-reminders-denied', () => toast('기기 설정에서 알림을 허용해 주세요.'));
+  setTimeout(clearLegacyTaskReminders, 250);
+  window.addEventListener('haru:foreground', () => setTimeout(clearLegacyTaskReminders, 250));
   const android = /\bHaruMorning\b/.test(navigator.userAgent);
   const nativeReminders = Boolean(ios || android);
   const iosWake = window.webkit?.messageHandlers?.haruWakeReminder;
@@ -462,7 +455,6 @@ export function initMorning(container = document.querySelector('#morning'), toas
       localStorage.setItem(storageKey, JSON.stringify(state));
       storageError = false;
       syncWidget();
-      syncTaskReminders();
     } catch {
       storageError = true;
     }
@@ -709,33 +701,6 @@ export function initMorning(container = document.querySelector('#morning'), toas
       label.setAttribute('aria-label', task.label + ' 수정');
       const content = make('div','morning-task morning-swipe-content');
       content.append(check,label);
-      if ((taskBridge || androidTasks) && !task.doneOn && editing !== task.id) {
-        const time = make('input','morning-task-time');
-        time.type = 'time';
-        time.setAttribute('aria-label',task.label + ' 알림 시각');
-        time.value = Date.parse(task.reminderAt) > Date.now() ? localTime(new Date(task.reminderAt)) : '';
-        time.onchange = () => {
-          if (timePattern.test(time.value)) {
-            const now = new Date();
-            const next = civilDate(dayKey(now),time.value);
-            if (next <= now) next.setDate(next.getDate()+1);
-            task.reminderAt = next.toISOString();
-            persist(next.getDate() === now.getDate() ? '오늘 ' + time.value + ' 알림을 설정했어요.' : '내일 ' + time.value + ' 알림을 설정했어요.');
-          } else {
-            delete task.reminderAt;
-            persist();
-          }
-          renderTask();
-        };
-        content.append(time);
-        if (time.value) {
-          content.append(button('morning-task-clear','해제',() => {
-            delete task.reminderAt;
-            persist('할 일 알림을 해제했어요.');
-            renderTask();
-          }));
-        }
-      }
       swipeDelete(row,content,task.label,() => deleteTask(task));
       list.append(row);
       if (editorOpen && editing === task.id) label.replaceWith(taskForm);
@@ -1022,7 +987,6 @@ export function initMorning(container = document.querySelector('#morning'), toas
     if (force || status === 'scheduled' || status === 'cancelled') reconcileReminder({ force });
   });
   window.addEventListener('haru:foreground', (event) => {
-    syncTaskReminders();
     syncWakeReminder();
     recordVisit(Number.isFinite(event.detail?.at) ? new Date(event.detail.at) : new Date());
   });
@@ -1051,7 +1015,6 @@ export function initMorning(container = document.querySelector('#morning'), toas
     const restored = withTodos({ ...data, pendingReminder: state.pendingReminder, deniedReminder: null });
     localStorage.setItem(storageKey, JSON.stringify(restored));
     state = restored;
-    syncTaskReminders();
     editing = null;
     statusText = '';
     syncSettings();

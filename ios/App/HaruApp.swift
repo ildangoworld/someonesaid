@@ -15,7 +15,6 @@ struct HaruApp: App {
 @MainActor
 final class HaruAppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
     nonisolated static let wakeReminderPrefix = "haru.morning.wake."
-    nonisolated static let taskReminderPrefix = "haru.morning.todo."
     nonisolated static let morningReminderID = "haru.morning.task"
     nonisolated static let openMorning = Notification.Name("HaruOpenMorning")
     var hasMorningRoute = false
@@ -24,7 +23,13 @@ final class HaruAppDelegate: NSObject, UIApplicationDelegate, UNUserNotification
         _ application: UIApplication,
         didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
     ) -> Bool {
-        UNUserNotificationCenter.current().delegate = self
+        let center = UNUserNotificationCenter.current()
+        center.delegate = self
+        Task {
+            let ids = await center.pendingNotificationRequests()
+                .map(\.identifier).filter { $0.hasPrefix("haru.morning.todo.") }
+            center.removePendingNotificationRequests(withIdentifiers: ids)
+        }
         return true
     }
 
@@ -40,7 +45,7 @@ final class HaruAppDelegate: NSObject, UIApplicationDelegate, UNUserNotification
         didReceive response: UNNotificationResponse
     ) async {
         let id = response.notification.request.identifier
-        guard id == Self.morningReminderID || id.hasPrefix(Self.wakeReminderPrefix) || id.hasPrefix(Self.taskReminderPrefix),
+        guard id == Self.morningReminderID || id.hasPrefix(Self.wakeReminderPrefix),
               response.actionIdentifier == UNNotificationDefaultActionIdentifier else { return }
         await MainActor.run {
             hasMorningRoute = true
