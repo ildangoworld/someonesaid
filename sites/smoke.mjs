@@ -32,7 +32,10 @@ for (const path of ['/', '/index.html', '/q/seed-01']) {
   const landing = await browser(path);
   assert.equal(landing.status,200);
   assert.match(landing.headers.get('vary'),/User-Agent/i);
-  assert.match(await landing.text(),/apps\.apple\.com\/kr\/app\/id6840517204/);
+  const html = await landing.text();
+  assert.equal((html.match(/play\.google\.com\/store\/apps\/details\?id=app\.haru\.quote&amp;pcampaignid=web_share/g) || []).length,2);
+  assert.doesNotMatch(html,/출시 예정/);
+  assert.match(html,/apps\.apple\.com\/kr\/app\/id6840517204/);
 }
 for (const agent of [android, ios]) {
   const response = await browser('/',{headers:{'User-Agent':agent}});
